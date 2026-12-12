@@ -1,0 +1,112 @@
+import { create } from 'zustand';
+import type { FocusKind, GameState, HeirloomOwned } from './game/types';
+import * as E from './game/engine';
+import { clearSave, loadGame, loadSettings, saveGame, saveSettings, type Settings } from './game/save';
+import { audio } from './audio/audio';
+
+export type Screen = 'menu' | 'newgame' | 'game';
+export type Overlay = null | 'tree' | 'chronicle' | 'pause' | 'settings' | 'intro' | 'about';
+
+interface Store {
+  screen: Screen;
+  game: GameState | null;
+  draft: GameState | null; // new-game setup
+  settings: Settings;
+  overlay: Overlay;
+  selectedId: string | null;
+  relic: HeirloomOwned | null;
+  focusPicker: FocusKind | null;
+  toast: string | null;
+  hasSave: boolean;
+  // actions
+  setScreen: (s: Screen) => void;
+  setOverlay: (o: Overlay) => void;
+  startDraft: (name?: string) => void;
+  rerollDraft: (name?: string) => void;
+  confirmFounder: (id: string) => void;
+  continueGame: () => void;
+  apply: (fn: (g: GameState) => GameState, sound?: Parameters<typeof audio.sfx>[0]) => void;
+  advance: (focus?: FocusKind) => void;
+  setFocus: (f: FocusKind) => void;
+  select: (id: string | null) => void;
+  setRelic: (h: HeirloomOwned | null) => void;
+  setFocusPicker: (f: FocusKind | null) => void;
+  showToast: (t: string) => void;
+  manualSave: () => void;
+  toMenu: () => void;
+  updateSettings: (p: Partial<Settings>) => void;
+}
+
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
+
+export const useStore = create<Store>((set, get) => ({
+  screen: 'menu',
+  game: null,
+  draft: null,
+  settings: loadSettings(),
+  overlay: null,
+  selectedId: null,
+  relic: null,
+  focusPicker: null,
+  toast: null,
+  hasSave: !!loadGame(),
+
+  setScreen: (screen) => set({ screen }),
+  setOverlay: (overlay) => { audio.sfx('click'); set({ overlay }); },
+  startDraft: (name) => set({ draft: E.createGame((Math.random() * 1e9) | 0, name), screen: 'newgame' }),
+  rerollDraft: (name) => set({ draft: E.createGame((Math.random() * 1e9) | 0, name) }),
+  confirmFounder: (id) => {
+    const d = get().draft; if (!d) return;
+    const g = E.chooseFounder(d, id);
+    saveGame(g);
+    audio.sfx('chime');
+    set({ game: g, draft: null, screen: 'game', overlay: get().settings.introSeen ? null : 'intro', selectedId: null, hasSave: true });
+  },
+  continueGame: () => {
+    const g = loadGame(); if (!g) return;
+    audio.sfx('chime');
+    set({ game: g, screen: 'game', overlay: null, selectedId: null });
+  },
+  apply: (fn, sound) => {
+    const g = get().game; if (!g) return;
+    const next = fn(g);
+    if (next === g) return;
+    if (sound) audio.sfx(sound);
+    if (next.phase === 'ending' && g.phase !== 'ending') audio.sfx(next.ending?.kind === 'extinct' ? 'death' : 'era');
+    saveGame(next);
+    const sel = get().selectedId;
+    set({ game: next, selectedId: sel && next.characters[sel]?.status === 'alive' ? sel : null, hasSave: true });
+  },
+  advance: (focus) => {
+    const g = get().game; if (!g || !E.canAdvance(g)) return;
+    const next = E.advanceTurn(g, focus);
+    const died = Object.values(next.characters).some((c) => c.status === 'dead' && g.characters[c.id]?.status === 'alive');
+    const born = Object.keys(next.characters).length > Object.keys(g.characters).length;
+    audio.sfx(died ? 'death' : born ? 'birth' : 'turn');
+    saveGame(next);
+    set({ game: next, focusPicker: null, selectedId: get().selectedId && next.characters[get().selectedId!]?.status === 'alive' ? get().selectedId : null });
+  },
+  setFocus: (f) => { audio.sfx('click'); get().apply((g) => E.setFocus(g, f)); },
+  select: (id) => { if (id) audio.sfx('click'); set({ selectedId: id, relic: null }); },
+  setRelic: (relic) => { if (relic) audio.sfx('click'); set({ relic, selectedId: null }); },
+  setFocusPicker: (focusPicker) => { if (focusPicker) audio.sfx('click'); set({ focusPicker }); },
+  showToast: (t) => {
+    if (toastTimer) clearTimeout(toastTimer);
+    set({ toast: t });
+    toastTimer = setTimeout(() => set({ toast: null }), 2600);
+  },
+  manualSave: () => {
+    const g = get().game; if (!g) return;
+    const ok = saveGame(g);
+    get().showToast(ok ? 'Игра сохранена' : 'Не удалось сохранить игру');
+  },
+  toMenu: () => { set({ screen: 'menu', overlay: null, selectedId: null, relic: null, hasSave: !!loadGame() }); },
+  updateSettings: (p) => {
+    const s = { ...get().settings, ...p };
+    saveSettings(s);
+    audio.setVolumes(s.music, s.sfx);
+    set({ settings: s });
+  },
+}));
+
+export function newGameFromScratch() { clearSave(); }

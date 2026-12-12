@@ -1,0 +1,160 @@
+import { useState } from 'react';
+import { useStore } from '../store';
+import * as E from '../game/engine';
+import { EVENT_MAP } from '../game/data/events';
+import { ERAS, HEIRLOOMS, TRAITS } from '../game/data/core';
+import type { GameState, Pending } from '../game/types';
+import { Portrait } from './icons';
+import { ageWord } from '../scene/Character';
+
+function Traits({ ids }: { ids: string[] }) {
+  return <div className="traits">{ids.map((t) => <span key={t} className={'trait' + (t === 'frail' || t === 'restless' ? ' bad' : '')} title={TRAITS[t as keyof typeof TRAITS].desc}>{TRAITS[t as keyof typeof TRAITS].name}</span>)}</div>;
+}
+
+function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event' }> }) {
+  const apply = useStore((s) => s.apply);
+  const def = EVENT_MAP[p.eventId];
+  const actor = p.actorId ? g.characters[p.actorId] : undefined;
+  return (
+    <div className="modal event-modal" role="dialog" aria-label={def.title}>
+      <div className="modal-kicker">{ERAS[g.era].name} · год рода {g.year}</div>
+      <h2>{def.title}</h2>
+      {actor && (
+        <div className="actor-line">
+          <Portrait c={actor} age={E.ageOf(g, actor)} era={g.era} size={40} />
+          <div><b>{actor.name}</b><span>{E.relationToHead(g, actor)}, {E.ageOf(g, actor)} {ageWord(E.ageOf(g, actor))}</span></div>
+        </div>
+      )}
+      <p className="story">{E.fillText(g, def.text, p.actorId, p.heirloom)}</p>
+      <div className="choices">
+        {def.choices.map((ch, i) => {
+          const av = E.choiceAvailable(g, ch);
+          return (
+            <button key={i} className="choice" disabled={!av.ok} onClick={() => apply((s) => E.resolveEvent(s, i), 'choice')}>
+              <span className="choice-label">{E.fillText(g, ch.label, p.actorId, p.heirloom)}</span>
+              <span className="hints">
+                {!av.ok && <em className="hint bad">{av.why}</em>}
+                {E.effectHints(ch).map((h, j) => <em key={j} className={'hint ' + (h.good ? 'good' : 'bad')}>{h.text}</em>)}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function MarriageCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'marriage' }> }) {
+  const apply = useStore((s) => s.apply);
+  const who = g.characters[p.actorId];
+  return (
+    <div className="modal" role="dialog" aria-label="Сватовство">
+      <div className="modal-kicker">Сватовство</div>
+      <h2>{who.name} ищет {who.sex === 'm' ? 'невесту' : 'жениха'}</h2>
+      <p className="story">{who.name} ({E.ageOf(g, who)} {ageWord(E.ageOf(g, who))}) в возрасте, когда пора создавать семью. Соседи предлагают две партии. Черты супруга могут перейти к детям.</p>
+      <div className="cands">
+        {p.candidates.map((c, i) => (
+          <button key={i} className="cand" onClick={() => apply((s) => E.resolveMarriage(s, i), 'chime')}>
+            <Portrait c={{ id: 'cand' + i, look: c.look, sex: c.sex } as never} age={c.age} era={g.era} size={56} />
+            <b>{c.name}</b>
+            <span>{c.age} {ageWord(c.age)}{c.noble ? ' · знатный род' : ''}</span>
+            <Traits ids={c.traits} />
+          </button>
+        ))}
+      </div>
+      <button className="btn ghost" onClick={() => apply((s) => E.resolveMarriage(s, null), 'click')}>Пока не время</button>
+    </div>
+  );
+}
+
+function SuccessionCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'succession' }> }) {
+  const apply = useStore((s) => s.apply);
+  const cands = E.successionCandidates(g);
+  const [heir, setHeir] = useState(cands[0]?.id);
+  const [test, setTest] = useState<E.Testament>('equal');
+  const dead = g.characters[p.deceasedId];
+  return (
+    <div className="modal wide" role="dialog" aria-label="Наследие">
+      <div className="modal-kicker">Смена поколений</div>
+      <h2>{dead.name} {dead.sex === 'm' ? 'ушёл' : 'ушла'} из жизни</h2>
+      <div className="actor-line">
+        <Portrait c={dead} age={E.ageOf(g, dead)} era={g.era} size={48} dead />
+        <div><b>{dead.name}</b><span>{dead.sex === 'm' ? 'прожил' : 'прожила'} {E.ageOf(g, dead)} {ageWord(E.ageOf(g, dead))} · {dead.deathCause}</span></div>
+      </div>
+      <p className="story">Род должен выбрать нового главу. Наследник примет реликвии ({g.heirlooms.map((h) => HEIRLOOMS[h.id].name).join(', ') || 'нет'}) и, если был близок с предшественником, переймёт одну из его черт.</p>
+      <h3>Наследник</h3>
+      <div className="heirs">
+        {cands.map((c) => {
+          const a = E.ageOf(g, c);
+          return (
+            <button key={c.id} className={'heir' + (heir === c.id ? ' on' : '')} onClick={() => setHeir(c.id)}>
+              <Portrait c={c} age={a} era={g.era} size={46} />
+              <div className="heir-info">
+                <b>{c.name}</b>
+                <span>{E.relationTo(g, c, dead)} · {a} {ageWord(a)}{a < 16 ? ' · юн' : ''}</span>
+                <Traits ids={c.traits} />
+                <div className="loyal" title="Доверие к роду"><i style={{ width: `${(c.loyalty + 100) / 2}%` }} /></div>
+              </div>
+            </button>
+          );
+        })}
+      </div>
+      <h3>Завет</h3>
+      <div className="testaments">
+        {E.TESTAMENTS.map((t) => (
+          <button key={t.id} className={'testament' + (test === t.id ? ' on' : '')} onClick={() => setTest(t.id)}>
+            <b>{t.name}</b><span>{t.desc}</span>
+          </button>
+        ))}
+      </div>
+      <button className="btn primary big" disabled={!heir} onClick={() => heir && apply((s) => E.resolveSuccession(s, heir, test), 'chime')}>Утвердить наследника</button>
+    </div>
+  );
+}
+
+function EraCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'era' }> }) {
+  const apply = useStore((s) => s.apply);
+  const e = ERAS[p.to];
+  return (
+    <div className="era-overlay" role="dialog" aria-label={e.name}>
+      <div className="era-card">
+        <div className="modal-kicker">Минули века · {e.epoch}</div>
+        <h1>{e.name}</h1>
+        <p>{e.intro}</p>
+        <p className="muted">Реликвии рода ({g.heirlooms.length}) и традиции ({g.traditions.length}) переходят в новую эпоху. Дом перестроится вместе с миром.</p>
+        <button className="btn primary big" onClick={() => apply((s) => E.resolveEra(s), 'era')}>Войти в новую эпоху</button>
+      </div>
+    </div>
+  );
+}
+
+function FinaleCard({ g }: { g: GameState }) {
+  const apply = useStore((s) => s.apply);
+  return (
+    <div className="modal wide finale" role="dialog" aria-label="Последняя глава">
+      <div className="modal-kicker">Последняя глава</div>
+      <h2>Наследие рода {g.familyName}</h2>
+      <p className="story">От костра под скалой до звёзд за окном прошло {g.year} лет. Сменилось {g.heads.length} глав рода. Теперь {E.head(g).name} должен{E.head(g).sex === 'f' ? 'на' : ''} решить, каким будет итог всей истории.</p>
+      <div className="choices">
+        {E.FINALE_CHOICES.map((c) => (
+          <button key={c.id} className="choice" onClick={() => apply((s) => E.resolveFinale(s, c.id), 'era')}>
+            <span className="choice-label">{c.label}</span><span className="hints"><em className="hint">{c.desc}</em></span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+export function QueueModal() {
+  const g = useStore((s) => s.game);
+  if (!g || g.phase !== 'play' || !g.queue.length) return null;
+  const p = g.queue[0];
+  const body = p.kind === 'event' ? <EventCard g={g} p={p} />
+    : p.kind === 'marriage' ? <MarriageCard g={g} p={p} />
+    : p.kind === 'succession' ? <SuccessionCard g={g} p={p} />
+    : p.kind === 'era' ? <EraCard g={g} p={p} />
+    : <FinaleCard g={g} />;
+  if (p.kind === 'era') return body;
+  return <div className="modal-wrap" key={g.turn + ':' + g.queue.length}>{body}</div>;
+}

@@ -1,0 +1,207 @@
+import { useEffect, useState } from 'react';
+import { useStore } from '../store';
+import * as E from '../game/engine';
+import { ERAS, FOCUS_ORDER, FOCUS_STAT, HEIRLOOMS, STAT_DESC, STAT_NAMES, TRADITIONS, TRAITS } from '../game/data/core';
+import type { StatKey } from '../game/types';
+import { FocusIcon, Icon, Portrait, StatIcon } from './icons';
+import { ageWord } from '../scene/Character';
+
+const STATS: StatKey[] = ['wealth', 'knowledge', 'honor', 'unity'];
+
+function StatChip({ k, v, prev }: { k: StatKey; v: number; prev?: number }) {
+  const [flash, setFlash] = useState<number | null>(null);
+  useEffect(() => {
+    if (prev === undefined || prev === v) return;
+    setFlash(v - prev);
+    const id = setTimeout(() => setFlash(null), 1800);
+    return () => clearTimeout(id);
+  }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const low = k !== 'knowledge' && v <= 15;
+  return (
+    <div className={'stat' + (low ? ' low' : '')} data-tip={`${STAT_NAMES[k]}: ${STAT_DESC[k]}`}>
+      <StatIcon k={k} />
+      <div className="stat-body">
+        <span className="stat-name">{STAT_NAMES[k]}</span>
+        <b>{v}</b>
+      </div>
+      {k !== 'knowledge' && <div className="stat-bar"><i style={{ width: `${v}%` }} /></div>}
+      {flash !== null && <span className={'flash ' + (flash > 0 ? 'up' : 'down')}>{flash > 0 ? '+' : ''}{flash}</span>}
+    </div>
+  );
+}
+
+function usePrev<T>(v: T) {
+  const [p, setP] = useState<T>(v);
+  const [cur, setCur] = useState<T>(v);
+  if (v !== cur) { setP(cur); setCur(v); }
+  return p;
+}
+
+export function Hud() {
+  const g = useStore((s) => s.game)!;
+  const setOverlay = useStore((s) => s.setOverlay);
+  const advance = useStore((s) => s.advance);
+  const setFocus = useStore((s) => s.setFocus);
+  const select = useStore((s) => s.select);
+  const selectedId = useStore((s) => s.selectedId);
+  const prevStats = usePrev(g.stats);
+  const h = E.head(g);
+  const era = ERAS[g.era];
+  const prog = E.eraProgress(g);
+  const blocked = g.queue.length > 0;
+  const gain = E.focusGain(g, g.focus);
+  const alive = E.living(g).sort((a, b) => (a.id === g.headId ? -1 : b.id === g.headId ? 1 : E.ageOf(g, b) - E.ageOf(g, a)));
+  const gen = Math.max(...Object.values(g.characters).filter((c) => c.blood).map((c) => c.generation)) + 1;
+
+  return (
+    <div className="hud">
+      <div className="hud-top">
+        <div className="panel crest">
+          <div className="crest-emblem"><Icon name="crown" size={26} /></div>
+          <div>
+            <div className="crest-title">Род {g.familyName}</div>
+            <div className="crest-sub">{era.name} · {era.epoch}</div>
+            <div className="crest-sub">Год рода {g.year} · поколений: {gen} · глава: <b>{h.name}</b></div>
+            <div className="era-progress" data-tip={prog.label}><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? `К эпохе «${ERAS[g.era + 1].name}»` : 'К финалу'}</span></div>
+          </div>
+        </div>
+        <div className="panel stats">
+          {STATS.map((k) => <StatChip key={k} k={k} v={g.stats[k]} prev={prevStats[k]} />)}
+        </div>
+        <div className="top-buttons">
+          <button className="icon-btn" onClick={() => setOverlay('tree')} data-tip="Древо рода (T)"><Icon name="tree" /></button>
+          <button className="icon-btn" onClick={() => setOverlay('chronicle')} data-tip="Летопись и эпохи (L)"><Icon name="scroll" /></button>
+          <button className="icon-btn" onClick={() => setOverlay('pause')} data-tip="Меню (Esc)"><Icon name="menu" /></button>
+        </div>
+      </div>
+
+      {g.traditions.length > 0 && (
+        <div className="traditions">
+          {g.traditions.map((t) => <span key={t} className="tradition" data-tip={TRADITIONS[t].desc}>{TRADITIONS[t].name}</span>)}
+        </div>
+      )}
+
+      <TurnReport />
+      <CharacterPanel />
+      <RelicPanel />
+
+      <div className="hud-bottom">
+        <div className="panel family-strip">
+          {alive.map((c) => {
+            const a = E.ageOf(g, c);
+            return (
+              <button key={c.id} className={'fam' + (selectedId === c.id ? ' on' : '') + (c.id === g.headId ? ' head' : '')} onClick={() => select(selectedId === c.id ? null : c.id)} data-tip={`${c.name}, ${a} ${ageWord(a)} — ${E.relationToHead(g, c)}`}>
+                <Portrait c={c} age={a} era={g.era} size={40} />
+                {c.id === g.headId && <span className="fam-crown"><Icon name="crown" size={12} /></span>}
+              </button>
+            );
+          })}
+        </div>
+        <div className="panel actions">
+          <div className="focus-row">
+            {FOCUS_ORDER.map((k) => (
+              <button key={k} className={'focus' + (g.focus === k ? ' on' : '')} onClick={() => setFocus(k)} data-tip={era.focusDesc[k]}>
+                <FocusIcon k={k} />
+                <span className="focus-name">{era.focusNames[k]}</span>
+                <span className="focus-stat">{STAT_NAMES[FOCUS_STAT[k]]}</span>
+              </button>
+            ))}
+          </div>
+          <div className="advance-col">
+            <div className="advance-hint">+{gain.amount} {STAT_NAMES[gain.stat].toLowerCase()} · −{E.upkeep(g)} достатка на пропитание</div>
+            <button className="btn primary advance" disabled={blocked} onClick={() => advance()}>
+              Прожить 5 лет <Icon name="next" size={18} />
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function TurnReport() {
+  const g = useStore((s) => s.game)!;
+  const [hiddenKey, setHiddenKey] = useState('');
+  const key = `${g.turn}:${g.lastResult?.text ?? ''}`;
+  if (hiddenKey === key || (!g.lastResult && !g.lastSummary) || g.queue.length) return null;
+  return (
+    <div className="panel report">
+      <button className="x" onClick={() => setHiddenKey(key)} aria-label="Закрыть"><Icon name="close" size={14} /></button>
+      {g.lastResult && <><h4>{g.lastResult.title}</h4><p>{g.lastResult.text}</p></>}
+      {g.lastSummary && g.lastSummary.lines.length > 0 && (
+        <>
+          <h4>Минуло пять лет · год {g.lastSummary.year}</h4>
+          <ul>{g.lastSummary.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function CharacterInfo({ id, readOnly = false }: { id: string; readOnly?: boolean }) {
+  const g = useStore((s) => s.game)!;
+  const apply = useStore((s) => s.apply);
+  const select = useStore((s) => s.select);
+  const c = g.characters[id];
+  if (!c) return null;
+  const a = E.ageOf(g, c);
+  const inter = E.interactionFor(g, c);
+  const link = (cid?: string) => { const x = cid ? g.characters[cid] : undefined; return x ? <button className="link" onClick={() => select(x.id)}>{x.name}{x.status === 'dead' ? ' †' : ''}</button> : '—'; };
+  const kids = Object.values(g.characters).filter((k) => k.fatherId === c.id || k.motherId === c.id);
+  const status = c.status === 'dead' ? `умер${c.sex === 'f' ? 'ла' : ''}: ${c.deathCause}` : c.status === 'left' ? 'покинул' + (c.sex === 'f' ? 'а' : '') + ' дом, основав ветвь рода' : E.stageOf(a) === 'child' ? 'ребёнок' : E.stageOf(a) === 'youth' ? 'юность' : E.stageOf(a) === 'elder' ? 'старейшина' : 'взрослый';
+  return (
+    <div className="char-info">
+      <div className="char-head">
+        <Portrait c={c} age={a} era={g.era} size={64} dead={c.status === 'dead'} />
+        <div>
+          <h3>{c.name} {c.id === g.headId && <span className="badge">Глава рода</span>}</h3>
+          <div className="muted">{c.status === 'alive' ? `${a} ${ageWord(a)}` : `прожил${c.sex === 'f' ? 'а' : ''} ${a} ${ageWord(a)}`} · {E.relationToHead(g, c)} · {c.blood ? `поколение ${c.generation + 1}` : 'вошл' + (c.sex === 'f' ? 'а' : 'ёл') + ' в род'}</div>
+          <div className="muted small">{status}</div>
+        </div>
+      </div>
+      <div className="traits">{c.traits.length ? c.traits.map((t) => <span key={t} className={'trait' + (t === 'frail' || t === 'restless' ? ' bad' : '')} data-tip={TRAITS[t].desc}>{TRAITS[t].name}</span>) : <span className="muted small">Черты ещё не проявились</span>}</div>
+      {c.status === 'alive' && c.id !== g.headId && (
+        <div className="loyal-row"><span>Доверие к главе</span><div className="loyal"><i style={{ width: `${(c.loyalty + 100) / 2}%` }} /></div></div>
+      )}
+      <dl className="kin">
+        <dt>Родители</dt><dd>{link(c.fatherId)}{c.fatherId && c.motherId ? ', ' : ''}{c.motherId ? link(c.motherId) : ''}</dd>
+        <dt>Супруг(а)</dt><dd>{link(c.spouseId)}</dd>
+        <dt>Дети</dt><dd>{kids.length ? kids.map((k, i) => <span key={k.id}>{i ? ', ' : ''}{link(k.id)}</span>) : '—'}</dd>
+      </dl>
+      {c.notes.length > 0 && <ul className="notes">{c.notes.slice(-5).map((n, i) => <li key={i}><span>{n.year}</span>{n.text}</li>)}</ul>}
+      {!readOnly && inter && (
+        <button className="btn interact" disabled={g.interactedThisTurn || g.queue.length > 0} onClick={() => apply((s) => E.interact(s, c.id), 'choice')} data-tip={inter.desc}>
+          {g.interactedThisTurn ? 'Время с семьёй в этом ходу уже потрачено' : inter.label}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function CharacterPanel() {
+  const id = useStore((s) => s.selectedId);
+  const select = useStore((s) => s.select);
+  if (!id) return null;
+  return (
+    <div className="panel side">
+      <button className="x" onClick={() => select(null)} aria-label="Закрыть"><Icon name="close" size={14} /></button>
+      <CharacterInfo id={id} />
+    </div>
+  );
+}
+
+function RelicPanel() {
+  const r = useStore((s) => s.relic);
+  const setRelic = useStore((s) => s.setRelic);
+  if (!r) return null;
+  const d = HEIRLOOMS[r.id];
+  return (
+    <div className="panel side relic-panel">
+      <button className="x" onClick={() => setRelic(null)} aria-label="Закрыть"><Icon name="close" size={14} /></button>
+      <div className="modal-kicker"><Icon name="relic" size={14} /> Реликвия рода</div>
+      <h3>{d.name}</h3>
+      <p>{d.desc}</p>
+      <p className="muted small">Появилась в эпоху «{ERAS[r.era].name}», год рода {r.year}. Связана с именем: {r.by}.</p>
+    </div>
+  );
+}
