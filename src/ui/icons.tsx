@@ -1,7 +1,7 @@
 import type { Character, FocusKind, StatKey } from '../game/types';
 
-import { PAINTED } from '../scene/textures';
-import { portraitFor } from '../scene/Character';
+import { useEffect, useState } from 'react';
+import { cachedPortrait, portraitKey, renderPortrait } from '../scene/models';
 
 const sw = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
 
@@ -47,12 +47,25 @@ export function Icon({ name, size = 20 }: { name: 'tree' | 'scroll' | 'menu' | '
 }
 
 
-export function Portrait({ c, age, size = 44, dead = false }: { c: Character; age: number; era: number; size?: number; dead?: boolean }) {
+/** Portrait rendered from the character's own 3D model — the face in the UI is the face in the world. */
+export function Portrait({ c, age, era, size = 44, dead = false }: { c: Character; age: number; era: number; size?: number; dead?: boolean }) {
+  const key = portraitKey(c, age, era);
+  const [src, setSrc] = useState<string | undefined>(() => cachedPortrait(key));
+  useEffect(() => {
+    let alive = true;
+    const hit = cachedPortrait(key);
+    if (hit) { setSrc(hit); return; }
+    renderPortrait(c, age, era).then((u) => alive && setSrc(u)).catch(() => {});
+    return () => { alive = false; };
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" style={{ filter: dead ? 'grayscale(1) brightness(0.7)' : undefined }} aria-hidden>
-      <defs><clipPath id={'pc' + c.id}><circle cx="24" cy="24" r="22" /></clipPath></defs>
-      <circle cx="24" cy="24" r="23" fill="#2a1d13" />
-      <image href={PAINTED[portraitFor(c, age)]} x="1" y="1" width="46" height="46" preserveAspectRatio="xMidYMid slice" clipPath={`url(#pc${c.id})`} />
+      <defs>
+        <clipPath id={'pc' + c.id}><circle cx="24" cy="24" r="22" /></clipPath>
+        <radialGradient id={'pg' + c.id} cx="50%" cy="35%" r="70%"><stop offset="0" stopColor="#6a5036" /><stop offset="1" stopColor="#1d1510" /></radialGradient>
+      </defs>
+      <circle cx="24" cy="24" r="23" fill={`url(#pg${c.id})`} />
+      {src && <image href={src} x="1" y="1" width="46" height="46" clipPath={`url(#pc${c.id})`} />}
       <circle cx="24" cy="24" r="22.5" fill="none" stroke={dead ? '#666' : '#c9a050'} strokeWidth="2" />
     </svg>
   );

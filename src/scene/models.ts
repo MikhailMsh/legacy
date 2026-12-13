@@ -1,0 +1,142 @@
+// Rigged, animated characters: KayKit Adventurers (CC0, Kay Lousberg). Loaded once, cloned per family member.
+import * as THREE from 'three';
+import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+import type { Character } from '../game/types';
+
+export type ModelName = 'barbarian' | 'rogue' | 'mage' | 'knight';
+const loader = new GLTFLoader();
+const cache = new Map<ModelName, Promise<GLTF>>();
+export function loadModel(name: ModelName): Promise<GLTF> {
+  if (!cache.has(name)) cache.set(name, loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`));
+  return cache.get(name)!;
+}
+export function preloadModels() { (['barbarian', 'rogue', 'mage', 'knight'] as ModelName[]).forEach((n) => void loadModel(n).catch(() => {})); }
+
+export interface Look3D { model: ModelName; scale: number; hide: RegExp; tintVariant: number }
+export function lookFor(c: Pick<Character, 'sex' | 'look' | 'id'>, age: number, era: number): Look3D {
+  const child = age < 14, elder = age >= 58;
+  const v = c.look.cloth;
+  if (child) return { model: c.sex === 'm' ? 'barbarian' : 'rogue', scale: 0.5 + age * 0.03, hide: /(Hat|Cape|Helmet)/, tintVariant: v };
+  if (elder) return { model: 'mage', scale: 0.95, hide: /(Hat|Cape)/, tintVariant: v };
+  if (c.sex === 'f') return { model: 'rogue', scale: (age < 18 ? 0.9 : 1) * c.look.build, hide: era >= 4 ? /(Cape)/ : /^$/, tintVariant: v };
+  const model: ModelName = era === 3 ? 'knight' : 'barbarian';
+  return { model, scale: (age < 18 ? 0.9 : 1) * c.look.build, hide: model === 'knight' ? /(Helmet|Cape)/ : era >= 4 ? /(Hat|Cape)/ : /(Hat)/, tintVariant: v };
+}
+
+// ── era recolouring of the shared texture atlas (skin tones are preserved) ──
+const ERA_TINT: [number, number, number, number][] = [
+  // r, g, b, strength
+  [0.55, 0.38, 0.24, 0.55], // furs & leather
+  [0.78, 0.66, 0.46, 0.5],  // linen
+  [0.92, 0.88, 0.8, 0.5],   // white chitons
+  [0, 0, 0, 0],             // medieval: original colours
+  [0.3, 0.28, 0.32, 0.5],   // dark wool
+  [0.3, 0.45, 0.7, 0.45],   // denim & modern colours
+  [0.86, 0.95, 1.0, 0.6],   // white suits
+];
+const texCache = new Map<string, THREE.Texture>();
+function isSkin(r: number, g: number, b: number) {
+  const max = Math.max(r, g, b), min = Math.min(r, g, b);
+  const l = (max + min) / 2, s = max === min ? 0 : (max - min) / (255 - Math.abs(max + min - 255));
+  let h = 0;
+  if (max !== min) { if (max === r) h = ((g - b) / (max - min)) % 6; else if (max === g) h = (b - r) / (max - min) + 2; else h = (r - g) / (max - min) + 4; h *= 60; if (h < 0) h += 360; }
+  return h >= 10 && h <= 40 && s > 0.2 && s < 0.75 && l > 110 && l < 235;
+}
+export function eraTexture(base: THREE.Texture, key: string, era: number, variant: number): THREE.Texture {
+  const k = `${key}|${era}|${variant}`;
+  const hit = texCache.get(k); if (hit) return hit;
+  const img = base.image as HTMLImageElement | ImageBitmap;
+  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+  const g = cv.getContext('2d')!; g.drawImage(img as CanvasImageSource, 0, 0);
+  const t = ERA_TINT[era];
+  if (t[3] > 0 || variant) {
+    const d = g.getImageData(0, 0, cv.width, cv.height); const p = d.data;
+    const hueShift = ((variant % 4) - 1.5) * 0.06;
+    for (let i = 0; i < p.length; i += 4) {
+      const r = p[i], gg = p[i + 1], b = p[i + 2];
+      if (isSkin(r, gg, b)) continue;
+      const l = (0.3 * r + 0.59 * gg + 0.11 * b) / 255;
+      let nr = r, ng = gg, nb = b;
+      if (t[3] > 0) { nr = r * (1 - t[3]) + t[0] * 255 * (0.35 + l) * t[3]; ng = gg * (1 - t[3]) + t[1] * 255 * (0.35 + l) * t[3]; nb = b * (1 - t[3]) + t[2] * 255 * (0.35 + l) * t[3]; }
+      p[i] = Math.min(255, nr * (1 + hueShift)); p[i + 1] = Math.min(255, ng); p[i + 2] = Math.min(255, nb * (1 - hueShift));
+    }
+    g.putImageData(d, 0, 0);
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace; tex.flipY = base.flipY; tex.magFilter = base.magFilter; tex.minFilter = base.minFilter;
+  texCache.set(k, tex);
+  return tex;
+}
+
+/** Ready-to-use instance: cloned skeleton, era texture, hidden props, normalised height. */
+export function instantiate(gltf: GLTF, name: ModelName, look: Look3D, era: number) {
+  const root = skeletonClone(gltf.scene) as THREE.Group;
+  root.traverse((o) => {
+    if (look.hide.test(o.name)) o.visible = false;
+    const m = o as THREE.SkinnedMesh;
+    if (m.isMesh) {
+      m.castShadow = true; m.frustumCulled = false;
+      const src = m.material as THREE.MeshStandardMaterial;
+      const mat = src.clone();
+      if (src.map) mat.map = eraTexture(src.map, name, era, look.tintVariant);
+      mat.roughness = 0.8; mat.metalness = 0;
+      m.material = mat;
+    }
+  });
+  // normalise: adult ≈ 1.75 units tall
+  const box = new THREE.Box3().setFromObject(root);
+  const h = box.max.y - box.min.y || 1;
+  root.scale.setScalar((1.75 / h) * look.scale);
+  return root;
+}
+
+// ── portraits rendered from the same 3D model, so the UI face is the face you see in the world ──
+let pr: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
+const portraitCache = new Map<string, string>();
+const pending = new Map<string, Promise<string>>();
+export function portraitKey(c: Pick<Character, 'sex' | 'look' | 'id'>, age: number, era: number) {
+  const l = lookFor(c, age, era);
+  return `${l.model}|${era}|${l.tintVariant}|${l.hide.source}|${age < 14 ? 'c' : age >= 58 ? 'e' : 'a'}`;
+}
+export function cachedPortrait(key: string) { return portraitCache.get(key); }
+export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'>, age: number, era: number): Promise<string> {
+  const key = portraitKey(c, age, era);
+  if (portraitCache.has(key)) return Promise.resolve(portraitCache.get(key)!);
+  if (pending.has(key)) return pending.get(key)!;
+  const look = lookFor(c, age, era);
+  const job = loadModel(look.model).then((gltf) => {
+    if (!pr) {
+      const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+      renderer.setSize(160, 160); renderer.outputColorSpace = THREE.SRGBColorSpace;
+      const scene = new THREE.Scene();
+      scene.add(new THREE.HemisphereLight('#fff1d8', '#3a2418', 1.6));
+      const key = new THREE.DirectionalLight('#ffd9a8', 2.2); key.position.set(1.5, 2, 2.5); scene.add(key);
+      const rim = new THREE.DirectionalLight('#9fc4ff', 1.2); rim.position.set(-2, 1.5, -1.5); scene.add(rim);
+      pr = { renderer, scene, cam: new THREE.PerspectiveCamera(30, 1, 0.01, 50) };
+    }
+    const inst = instantiate(gltf, look.model, { ...look, scale: 1 }, era);
+    const mixer = new THREE.AnimationMixer(inst);
+    const idle = gltf.animations.find((a) => a.name === 'Idle');
+    if (idle) { mixer.clipAction(idle).play(); mixer.update(0.4); }
+    pr.scene.add(inst);
+    inst.updateMatrixWorld(true);
+    // frame the face: find the head bone (or fall back to the top of the visible body)
+    let headObj: THREE.Object3D | undefined;
+    inst.traverse((o) => { if (!headObj && (o as THREE.Bone).isBone && /^head$/i.test(o.name)) headObj = o; });
+    if (!headObj) inst.traverse((o) => { if (!headObj && (o as THREE.Bone).isBone && /head/i.test(o.name)) headObj = o; });
+    const head = new THREE.Vector3();
+    if (headObj) headObj.getWorldPosition(head); else head.set(0, 1.35, 0);
+    head.y += 0.12;
+    pr.cam.position.set(head.x + 0.25, head.y + 0.05, head.z + 1.15);
+    pr.cam.lookAt(head.x, head.y - 0.02, head.z);
+    pr.renderer.render(pr.scene, pr.cam);
+    const url = pr.renderer.domElement.toDataURL('image/png');
+    pr.scene.remove(inst);
+    portraitCache.set(key, url);
+    pending.delete(key);
+    return url;
+  });
+  pending.set(key, job);
+  return job;
+}

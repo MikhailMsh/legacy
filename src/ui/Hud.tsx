@@ -5,6 +5,7 @@ import { ERAS, ERA_GOALS, FOCUS_ORDER, FOCUS_STAT, HEIRLOOMS, STAT_DESC, STAT_NA
 import type { StatKey } from '../game/types';
 import { FocusIcon, Icon, Portrait, StatIcon } from './icons';
 import { ageWord } from '../scene/Character';
+import { audio } from '../audio/audio';
 
 const STATS: StatKey[] = ['wealth', 'knowledge', 'honor', 'unity'];
 
@@ -80,6 +81,7 @@ export function Hud() {
           <button className="icon-btn" onClick={() => setOverlay('tree')} data-tip="Древо рода (T)"><Icon name="tree" /></button>
           <button className="icon-btn" onClick={() => setOverlay('chronicle')} data-tip="Летопись и эпохи (L)"><Icon name="scroll" /></button>
           <button className="icon-btn" onClick={() => setOverlay('pause')} data-tip="Меню (Esc)"><Icon name="menu" /></button>
+          <MuteButton />
         </div>
       </div>
 
@@ -214,5 +216,18 @@ function RelicPanel() {
       <p>{d.desc}</p>
       <p className="muted small">Появилась в эпоху «{ERAS[r.era].name}», год рода {r.year}. Связана с именем: {r.by}.</p>
     </div>
+  );
+}
+
+export function MuteButton({ floating = false }: { floating?: boolean }) {
+  const muted = useStore((s) => s.settings.muted);
+  const update = useStore((s) => s.updateSettings);
+  return (
+    <button className={'icon-btn' + (floating ? ' mute-btn' : '')} onClick={() => { audio.init(); update({ muted: !muted }); }} data-tip={muted ? 'Включить звук' : 'Выключить звук'} aria-label={muted ? 'Включить звук' : 'Выключить звук'}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M4 9v6h4l5 4V5L8 9z" />
+        {muted ? <path d="M16 9l5 6M21 9l-5 6" /> : <path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" />}
+      </svg>
+    </button>
   );
 }
