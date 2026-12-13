@@ -1,17 +1,20 @@
 // Rigged, animated characters: KayKit Adventurers (CC0, Kay Lousberg). Loaded once, cloned per family member.
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Character } from '../game/types';
 
-export type ModelName = 'barbarian' | 'rogue' | 'mage' | 'knight';
-const loader = new GLTFLoader();
+export type ModelName = 'barbarian' | 'rogue' | 'mage';
+const MODEL_URLS = import.meta.glob('../../public/models/*.glb', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const urlFor = (n: ModelName) => Object.entries(MODEL_URLS).find(([k]) => k.endsWith(`/${n}.glb`))?.[1] ?? `${import.meta.env.BASE_URL}models/${n}.glb`;
+const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<ModelName, Promise<GLTF>>();
 export function loadModel(name: ModelName): Promise<GLTF> {
-  if (!cache.has(name)) cache.set(name, loader.loadAsync(`${import.meta.env.BASE_URL}models/${name}.glb`));
+  if (!cache.has(name)) cache.set(name, loader.loadAsync(urlFor(name)));
   return cache.get(name)!;
 }
-export function preloadModels() { (['barbarian', 'rogue', 'mage', 'knight'] as ModelName[]).forEach((n) => void loadModel(n).catch(() => {})); }
+export function preloadModels() { (['barbarian', 'rogue', 'mage'] as ModelName[]).forEach((n) => void loadModel(n).catch(() => {})); }
 
 export interface Look3D { model: ModelName; scale: number; hide: RegExp; tintVariant: number }
 export function lookFor(c: Pick<Character, 'sex' | 'look' | 'id'>, age: number, era: number): Look3D {
@@ -20,8 +23,7 @@ export function lookFor(c: Pick<Character, 'sex' | 'look' | 'id'>, age: number, 
   if (child) return { model: c.sex === 'm' ? 'barbarian' : 'rogue', scale: 0.5 + age * 0.03, hide: /(Hat|Cape|Helmet)/, tintVariant: v };
   if (elder) return { model: 'mage', scale: 0.95, hide: /(Hat|Cape)/, tintVariant: v };
   if (c.sex === 'f') return { model: 'rogue', scale: (age < 18 ? 0.9 : 1) * c.look.build, hide: era >= 4 ? /(Cape)/ : /^$/, tintVariant: v };
-  const model: ModelName = era === 3 ? 'knight' : 'barbarian';
-  return { model, scale: (age < 18 ? 0.9 : 1) * c.look.build, hide: model === 'knight' ? /(Helmet|Cape)/ : era >= 4 ? /(Hat|Cape)/ : /(Hat)/, tintVariant: v };
+  return { model: 'barbarian', scale: (age < 18 ? 0.9 : 1) * c.look.build, hide: era >= 4 ? /(Hat|Cape)/ : /(Hat)/, tintVariant: v };
 }
 
 // ── era recolouring of the shared texture atlas (skin tones are preserved) ──
