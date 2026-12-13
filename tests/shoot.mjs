@@ -1,5 +1,5 @@
 import { chromium } from 'playwright';
-const url = process.env.URL || 'http://127.0.0.1:5173/';
+const url = process.env.URL || "http://127.0.0.1:5173/";
 const out = process.argv[2] || 'tests/shots';
 const eras = (process.env.ERAS || '0').split(',').map(Number);
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
