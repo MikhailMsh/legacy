@@ -280,14 +280,6 @@ export function portraitFor(c: { sex: 'm' | 'f'; look: Character['look'] }, age:
   return h === 2 ? 'portrait_f3' : h === 4 ? 'portrait_f2' : h === 1 || h === 3 ? 'portrait_f1' : 'portrait_f0';
 }
 
-const FACES = { m: ['face_m0', 'face_m1', 'face_m2', 'face_m3', 'face_m4'], f: ['face_f0', 'face_f1', 'face_f2', 'face_f3'] };
-export function faceFor(c: { id: string; sex: 'm' | 'f' }, age: number): string {
-  if (age < 14) return 'face_c0';
-  if (age >= 58) return c.sex === 'm' ? 'face_e0' : 'face_g0';
-  let h = 0; for (const ch of c.id) h = (h * 31 + ch.charCodeAt(0)) % 9973;
-  const list = FACES[c.sex];
-  return list[h % list.length];
-}
 
 export function ageWord(n: number) {
   const a = n % 100, b = n % 10;
