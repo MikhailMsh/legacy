@@ -253,7 +253,7 @@ function Ancient() {
   const upper = mat('#ffffff', { map: 'plaster', rep: [3, 1] });
   return (
     <group>
-      <Island floor="mosaic" floorRep={[1, 1]} grass="#6b7a3a" />
+      <Island floor="mosaic" floorRep={[2, 2]} grass="#6b7a3a" />
       <Walls h={4} m={upper} top={mat('#e9e1d0')} />
       <B p={[0, 0.65, -4.98]} s={[10.2, 1.3, 0.05]} c="#9b3a22" />
       <B p={[-4.98, 0.65, 0.15]} s={[0.05, 1.3, 10.1]} c="#9b3a22" />
@@ -320,7 +320,7 @@ function Medieval() {
   const beam = mat('#4a2c18', { map: 'planks', rep: [0.3, 1] });
   return (
     <group>
-      <Island floor="planks" floorRep={[2.5, 2.5]} />
+      <Island floor="planks" floorRep={[1.8, 1.8]} floorColor="#fff2dc" />
       <Walls h={4.2} m={plaster} />
       {[-4.8, -2.4, 2.4, 4.6].map((x) => <B key={'v' + x} p={[x, 2.1, -4.96]} s={[0.22, 4.2, 0.12]} m={beam} />)}
       {[-2.4, 0, 2.4, 4.8].map((z) => <B key={'vl' + z} p={[-4.96, 2.1, z]} s={[0.12, 4.2, 0.22]} m={beam} />)}
@@ -616,7 +616,7 @@ function Future() {
   const glow = mat('#4fd6e8', { basic: true });
   return (
     <group>
-      <Island floor="floorfuture" floorRep={[1, 1]} grass="#3f6a4a" />
+      <Island floor="floorfuture" floorRep={[2.5, 2.5]} grass="#3f6a4a" />
       <Walls h={4.4} m={mat('#ffffff', { map: 'panel', rep: [3, 1] })} />
       {[0.15, 3.3].map((y) => <B key={y} p={[0, y, -4.97]} s={[10.2, 0.05, 0.03]} m={glow} cast={false} />)}
       {[0.15, 3.3].map((y) => <B key={'l' + y} p={[-4.97, y, 0.15]} s={[0.03, 0.05, 10.1]} m={glow} cast={false} />)}

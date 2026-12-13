@@ -1,5 +1,11 @@
 import * as THREE from 'three';
 
+// Hand-painted textures generated in Figma AI (see README). Fallback: procedural canvas painters below.
+const files = import.meta.glob('../assets/tex/*.jpg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+export const PAINTED: Record<string, string> = {};
+for (const [path, url] of Object.entries(files)) PAINTED[path.split('/').pop()!.replace('.jpg', '')] = url;
+const loader = new THREE.TextureLoader();
+
 // Procedurally painted textures, generated once and cached.
 type Painter = (g: CanvasRenderingContext2D, w: number, h: number, r: () => number) => void;
 
@@ -225,6 +231,13 @@ export function tex(name: string, repeat: [number, number] = [1, 1], size = 512)
   const hit = cache.get(key);
   if (hit) return hit;
   let base = cache.get(name + '|base');
+  if (!base && PAINTED[name]) {
+    base = loader.load(PAINTED[name]);
+    base.colorSpace = THREE.SRGBColorSpace;
+    base.wrapS = base.wrapT = THREE.RepeatWrapping;
+    base.anisotropy = 8;
+    cache.set(name + '|base', base);
+  }
   if (!base) {
     const c = document.createElement('canvas');
     c.width = c.height = size;
@@ -237,9 +250,14 @@ export function tex(name: string, repeat: [number, number] = [1, 1], size = 512)
     base.anisotropy = 4;
     cache.set(name + '|base', base);
   }
-  const t = base.clone();
+  let t: THREE.Texture;
+  if (PAINTED[name]) {
+    t = loader.load(PAINTED[name]); // own instance per repeat: avoids cloning an image that is still loading
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = 8;
+  } else { t = base!.clone(); t.needsUpdate = true; }
   t.repeat.set(repeat[0], repeat[1]);
-  t.needsUpdate = true;
   cache.set(key, t);
   return t;
 }
@@ -252,6 +270,8 @@ export function mat(color: string, o: MatOpts = {}): THREE.Material {
   const hit = mcache.get(key);
   if (hit) return hit;
   let m: THREE.Material;
+  // painted textures already carry their colour: soften tints so they don't turn muddy
+  if (o.map && PAINTED[o.map] && o.map !== 'fabric') color = '#' + new THREE.Color(color).lerp(new THREE.Color('#ffffff'), o.map === 'fur' ? 0.45 : 0.62).getHexString();
   if (o.basic) {
     m = new THREE.MeshBasicMaterial({ color, transparent: o.opacity !== undefined, opacity: o.opacity ?? 1, toneMapped: false, depthWrite: o.opacity === undefined, side: o.side ?? THREE.FrontSide });
   } else {

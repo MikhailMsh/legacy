@@ -72,7 +72,7 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
   const elder = age >= 55;
   const child = age < 14;
   const scale = (child ? 0.5 + age * 0.034 : age < 18 ? 0.94 : elder ? 0.97 : 1) * c.look.build * 1.18;
-  const headScale = child ? 1.32 - age * 0.022 : 1;
+  const headScale = (child ? 1.32 - age * 0.022 : 1) * 1.12;
   const skin = SKIN[c.look.skin % SKIN.length];
   const hairCol = age >= 68 ? '#e8e6e0' : age >= 55 ? '#b8b2a8' : HAIR[c.look.hair % HAIR.length];
   const o = outfitFor(era, c, age);
@@ -180,7 +180,7 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
           {[[-0.1, legL], [0.1, legR]].map(([x, ref], i) => (
             <group key={i} ref={ref as React.RefObject<THREE.Group>} position={[x as number, 0.72, 0]}>
               <mesh position={[0, -0.3, 0]} material={era === 2 ? m.skin : m.bottom} castShadow><cylinderGeometry args={[0.07, 0.075, 0.6, 10]} /></mesh>
-              <mesh position={[0, -0.66, 0.035]} material={m.boots} castShadow><boxGeometry args={[0.13, 0.12, 0.24]} /></mesh>
+              <mesh position={[0, -0.65, 0.045]} material={m.boots} castShadow><boxGeometry args={[0.17, 0.15, 0.3]} /></mesh>
               {(era === 0 || era === 3) && <mesh position={[0, -0.52, 0]} material={era === 0 ? m.top : m.boots}><cylinderGeometry args={[0.085, 0.08, 0.2, 10]} /></mesh>}
             </group>
           ))}
@@ -195,19 +195,20 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
           {/* fur mantle / cape */}
           {(era === 0 && age >= 16) && <mesh position={[0, 1.18, -0.02]} scale={[1.25, 0.55, 0.95]} material={mat('#c9a77a', { map: 'fur' })} castShadow><sphereGeometry args={[0.22, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>}
           {(era === 3 && isHead) && <mesh position={[0, 0.75, -0.16]} rotation={[0.08, 0, 0]} material={mat('#7a1f1a', { map: 'fabric', side: THREE.DoubleSide })} castShadow><cylinderGeometry args={[0.25, 0.36, 0.95, 12, 1, true, Math.PI * 0.6, Math.PI * 0.8]} /></mesh>}
+          {age >= 16 && era !== 5 && era !== 2 && [-1, 1].map((sx) => <mesh key={'sp' + sx} position={[sx * 0.25, 1.2, 0]} scale={[1, 0.7, 1]} material={era === 0 ? mat('#c9a77a', { map: 'fur' }) : era === 6 ? mat('#cfd8de', { metal: 0.4, rough: 0.4 }) : m.top} castShadow><sphereGeometry args={[0.11, 10, 8]} /></mesh>)}
           {/* arms */}
           {[[-1, armL], [1, armR]].map(([sx, ref], i) => (
             <group key={i} ref={ref as React.RefObject<THREE.Group>} position={[(sx as number) * 0.27, 1.19, 0]} rotation={[0, 0, (sx as number) * 0.08]}>
               <mesh position={[0, -0.15, 0]} material={o.sleeves === 'skin' && era !== 0 ? m.top : sleeve} castShadow><cylinderGeometry args={[0.065, 0.06, 0.3, 8]} /></mesh>
               <mesh position={[0, -0.42, 0]} material={sleeve} castShadow><cylinderGeometry args={[0.058, 0.05, 0.28, 8]} /></mesh>
-              <mesh position={[0, -0.6, 0]} material={m.skin}><sphereGeometry args={[0.058, 10, 8]} /></mesh>
+              <mesh position={[0, -0.61, 0]} material={m.skin}><sphereGeometry args={[0.078, 10, 8]} /></mesh>
               {elder && (sx as number) === 1 && <mesh position={[0, -0.25, 0.08]} material={mat('#6b4a30')} castShadow><cylinderGeometry args={[0.02, 0.025, 1.5, 6]} /></mesh>}
             </group>
           ))}
           {/* head */}
           <mesh position={[0, 1.29, 0]} material={m.skin}><cylinderGeometry args={[0.06, 0.07, 0.1, 8]} /></mesh>
           <group ref={headRef} position={[0, 1.46, 0]} scale={headScale}>
-            <mesh scale={[1, 1.08, 1]} material={m.skin} castShadow><sphereGeometry args={[0.17, 18, 14]} /></mesh>
+            <mesh scale={[1.05, 1.1, 1.02]} material={m.skin} castShadow><sphereGeometry args={[0.17, 18, 14]} /></mesh>
             {[-1, 1].map((sx) => <mesh key={'e' + sx} position={[sx * 0.058, 0.02, 0.152]} material={m.eye}><sphereGeometry args={[0.024, 8, 6]} /></mesh>)}
             {[-1, 1].map((sx) => <mesh key={'w' + sx} position={[sx * 0.064, 0.03, 0.16]} material={m.white}><sphereGeometry args={[0.008, 6, 4]} /></mesh>)}
             {[-1, 1].map((sx) => <mesh key={'b' + sx} position={[sx * 0.06, 0.075, 0.155]} rotation={[0, 0, sx * -0.15]} material={m.hair}><boxGeometry args={[0.06, 0.014, 0.02]} /></mesh>)}
