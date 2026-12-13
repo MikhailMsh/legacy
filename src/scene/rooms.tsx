@@ -6,7 +6,7 @@ import type { FocusKind } from '../game/types';
 import { mat } from './textures';
 import {
   Amphora, B, Banner, Barrel, Basket, Bed, Bench, Bookcase, Bush, Candle, Chest, Column, Crate, Cyl, Fern, Fire, P, Pine, Pot,
-  GltfProp, PottedPlant, Rock, Rug, Smoke, Sph, Stool, Table, Torch, Tree, Window, latheGeo, Forest, type V3 } from './kit';
+  GltfProp, PottedPlant, Rock, Rug, Smoke, Sph, Stool, Table, Torch, Tree, Window, latheGeo, Forest, Moss, type V3 } from './kit';
 
 // ───────── station interaction context ─────────
 export interface StationApi { hovered: FocusKind | null; setHovered: (k: FocusKind | null) => void; pick: (k: FocusKind) => void }
@@ -133,7 +133,7 @@ function Cave({ pr }: { pr: Progress }) {
       {cliffLeft.map(([z, , s, seed], i) => <P key={'lt' + i} d={i + 3}><Rock p={[-5.6, 4.2, z + 0.3]} s={[1.0, 0.8, s * 0.85]} seed={seed + 30} color="#7d6e62" /></P>)}
       <P d={6}><Rock p={[-4.6, 4.8, -4.6]} s={[1.8, 0.7, 1.8]} seed={77} color="#7a6b5f" /></P>
       {/* moss & hanging roots */}
-      {[[-3, 3.9, -4.6], [1.4, 3.6, -4.6], [-4.6, 3.7, 2.2]].map((q, i) => <Bush key={i} p={q as V3} s={0.7} />)}
+      {[[-3, 3.9, -4.6], [1.4, 3.6, -4.6], [-4.6, 3.7, 2.2]].map((q, i) => <Moss key={i} p={q as V3} s={0.8} />)}
 
       {/* hearth: campfire */}
       <St k="hearth">

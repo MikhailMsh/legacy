@@ -108,6 +108,16 @@ export function Bush({ p, s = 1 }: { p: V3; s?: number; c?: string; flowers?: st
   const v = Math.abs(Math.round(p[0] * 5 + p[2] * 2)) % names.length;
   return <group position={p}><GltfProp name={names[v]} p={[0, 0, 0]} h={0.75 * s} r={[0, p[0], 0]} /><GltfProp name="grass_1_a" p={[0.45, 0, 0.3]} h={0.35} /></group>;
 }
+/** Moss clinging to rock: soft, flattened, irregular — not a bush. */
+export function Moss({ p, s = 1 }: { p: V3; s?: number }) {
+  return (
+    <group position={p} scale={s}>
+      <mesh geometry={rockGeo(11, 1)} scale={[0.55, 0.12, 0.42]} material={mat('#4f6e34', { flat: true, rough: 1 })} />
+      <mesh geometry={rockGeo(12, 1)} position={[0.32, -0.06, 0.1]} scale={[0.3, 0.08, 0.26]} material={mat('#5d7d3c', { flat: true, rough: 1 })} />
+      {[[-0.2, -0.1, 0.2], [0.15, -0.12, 0.25], [0.35, -0.14, 0.05]].map((q, i) => <mesh key={i} position={q as V3} scale={[0.02, 0.35 + i * 0.1, 0.02]} material={mat('#5a4630', { rough: 1 })}><cylinderGeometry args={[1, 0.6, 1, 4]} /></mesh>)}
+    </group>
+  );
+}
 export function Fern({ p, s = 1, c = '#4f7d33' }: { p: V3; s?: number; c?: string }) {
   return (
     <group position={p} scale={s}>
@@ -391,6 +401,37 @@ const FOREST: Record<'wild' | 'park' | 'colony', ForestKind[]> = {
 };
 function mulberry(seed: number) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
+// ───────── Roads and the world on the horizon ─────────
+type Far = [string, number, number, number, number]; // name, x, z, height, rotation
+const HORIZON: Record<number, { road?: 'dirt' | 'stone' | 'asphalt'; far: Far[] }> = {
+  0: { far: [] },
+  1: { road: 'dirt', far: [['building_home_A_red', 1.4, -12.2, 2.2, 0.4], ['building_home_B_yellow', -1.0, -14.2, 2.4, -0.3], ['building_grain', -5.7, -11.2, 1.6, 0.2], ['building_home_A_blue', -4.1, -10.9, 2.2, 1.0], ['building_home_B_yellow', -8.2, -9.5, 2.2, 2.2]] },
+  2: { road: 'dirt', far: [['building_market_yellow', 1.4, -12.5, 2.6, 0.3], ['building_tower_A_blue', -0.6, -14.9, 4.2, 0], ['building_home_A_red', -5.9, -11.5, 2.2, 1.2], ['building_church_blue', -5.4, -11.6, 4.0, 0.8], ['building_home_B_yellow', -9.5, -8.2, 2.4, 2.0], ['building_watermill_red', -11.6, -2.7, 2.8, 1.6]] },
+  3: { road: 'stone', far: [['building_castle_blue', -6.8, -12.9, 7.5, 0.7], ['building_windmill_red', 2.1, -12.9, 4.4, 0.4], ['building_tavern_green', -5.9, -11.9, 2.8, 1.4], ['building_blacksmith_red', -0.8, -14.9, 2.6, -0.2], ['building_church_blue', -11.6, -6.1, 4.6, 1.9], ['building_home_A_red', -2.7, -11.6, 2.4, 0.2], ['building_lumbermill_green', -12.2, 1.4, 2.8, 1.2]] },
+  4: { road: 'stone', far: [['building_C_withoutBase', 2.1, -12.9, 7, 0], ['building_E_withoutBase', -1.0, -15.3, 8, -0.2], ['watertower', -6.1, -11.5, 5, 0], ['building_A_withoutBase', -4.8, -11.6, 7, 0.4], ['building_G_withoutBase', -9.5, -8.8, 8, 1.2], ['building_windmill_red', -12.2, -2.0, 4.2, 1.5]] },
+  5: { road: 'asphalt', far: [['building_C_withoutBase', 2.4, -12.5, 9, 0], ['building_E_withoutBase', -0.6, -15.3, 11, -0.2], ['building_H_withoutBase', -6.4, -12.2, 8, 1.6], ['building_G_withoutBase', -4.1, -11.6, 12, 0.3], ['building_A_withoutBase', -8.8, -9.5, 10, 1.0], ['building_E_withoutBase', -12.2, -3.4, 11, 1.6], ['watertower', -5.4, -15.6, 5, 0]] },
+  6: { far: [['basemodule_A', 1.4, -12.9, 3.2, 0.3], ['structure_low', -2.0, -14.9, 2.2, 0], ['windturbine_tall', -5.4, -10.9, 9, 0], ['drill_structure', -10.2, -7.5, 5, 1.0], ['lander_A', -6.1, -12.2, 2.4, 1.2]] },
+};
+const ROAD_X = 3.0;
+function Road({ kind }: { kind: 'dirt' | 'stone' | 'asphalt' }) {
+  const len = 16, z0 = -6.4;
+  if (kind === 'asphalt') return <group>{Array.from({ length: 8 }, (_, i) => <GltfProp key={i} name="road_straight" p={[ROAD_X, -0.04, z0 - 1 - i * 2]} s={1} />)}</group>;
+  return (
+    <mesh rotation={[-Math.PI / 2, 0, Math.PI / 2]} position={[ROAD_X, -0.015, z0 - len / 2]} receiveShadow material={mat(kind === 'dirt' ? '#8a6a46' : '#9a948a', { map: kind === 'dirt' ? 'dirt' : 'flagstone', rep: [8, 1] })}>
+      <planeGeometry args={[len, 1.8]} />
+    </mesh>
+  );
+}
+export function Horizon({ era }: { era: number }) {
+  const h = HORIZON[era] ?? HORIZON[0];
+  return (
+    <group>
+      {h.road && <Road kind={h.road} />}
+      {h.far.map(([n, x, z, hh, r], i) => <GltfProp key={n + i} name={n} p={[x, -0.03, z]} h={hh} r={[0, r, 0]} />)}
+    </group>
+  );
+}
+
 export function Forest({ era }: { era: number }) {
   const ref = useRef<THREE.Group>(null);
   useEffect(() => {
@@ -405,6 +446,8 @@ export function Forest({ era }: { era: number }) {
       const a = rnd() * Math.PI * 2, r = 8 + rnd() * 10;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (Math.abs(x) < 7.4 && Math.abs(z) < 7.4) continue;
+      if (HORIZON[era]?.road && z < -5 && Math.abs(x - ROAD_X) < 2.2) continue; // the road
+      if ((HORIZON[era]?.far ?? []).some(([, bx, bz, bh]) => Math.hypot(x - bx, z - bz) < 2.2 + bh * 0.3)) continue; // buildings
       let pickW = rnd() * total, kind = kinds[0];
       for (const k of kinds) { pickW -= k.weight; if (pickW <= 0) { kind = k; break; } }
       const front = x + z > -1 && Math.abs(x - z) < 13; // on the camera's side: nothing tall may hide the house
@@ -450,6 +493,7 @@ export function Forest({ era }: { era: number }) {
         <circleGeometry args={[22, 48]} />
       </mesh>
       <group ref={ref} />
+      <Horizon era={era} />
     </group>
   );
 }
