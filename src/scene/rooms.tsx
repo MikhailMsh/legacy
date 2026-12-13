@@ -91,7 +91,38 @@ function Lantern({ p, c = '#ffcf87', s = 1 }: { p: V3; c?: string; s?: number })
 }
 
 // ───────── 0: Cave ─────────
-function Cave() {
+let rayTex: THREE.Texture | null = null;
+function rayTexture() {
+  if (rayTex) return rayTex;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 256;
+  const g = c.getContext('2d')!;
+  for (let y = 0; y < 256; y++) {
+    const fy = Math.pow(1 - y / 256, 0.8) * (y < 20 ? y / 20 : 1);
+    const grd = g.createLinearGradient(0, 0, 64, 0);
+    grd.addColorStop(0, 'rgba(255,230,170,0)'); grd.addColorStop(0.5, `rgba(255,230,170,${fy})`); grd.addColorStop(1, 'rgba(255,230,170,0)');
+    g.fillStyle = grd; g.fillRect(0, y, 64, 1);
+  }
+  rayTex = new THREE.CanvasTexture(c);
+  return rayTex;
+}
+function SunRays() {
+  const ref = useRef<THREE.Group>(null);
+  useFrame(({ clock }) => { ref.current?.children.forEach((c, i) => { if ((c as THREE.Mesh).isMesh) ((c as THREE.Mesh).material as THREE.MeshBasicMaterial).opacity = 0.22 + Math.sin(clock.elapsedTime * 0.5 + i * 1.9) * 0.08; }); });
+  const m = () => new THREE.MeshBasicMaterial({ map: rayTexture(), transparent: true, opacity: 0.25, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false, side: THREE.DoubleSide });
+  return (
+    <group ref={ref}>
+      {[[2.2, 1.2, 0.5], [1.0, 2.4, 0.8], [3.2, 2.8, 0.35], [0.0, 0.5, 0.6], [1.8, 3.6, 0.45]].map(([x, z, w], i) => (
+        <mesh key={i} position={[x + 1.2, 2.4, z + 1.2]} rotation={[0, Math.PI / 4, -0.55]} material={m()}>
+          <planeGeometry args={[w, 6]} />
+        </mesh>
+      ))}
+      <pointLight position={[2.5, 2.2, 2.5]} color="#ffdca0" intensity={2.4} distance={9} decay={1.5} />
+    </group>
+  );
+}
+
+export interface Progress { fire: boolean; turn: number; married: boolean; kids: boolean; did: Record<string, boolean> }
+function Cave({ pr }: { pr: Progress }) {
   const cliffBack: [number, number, number, number][] = [[-4.4, 1.4, 1.7, 1], [-2.6, 1.6, 1.5, 2], [-0.8, 1.3, 1.6, 3], [1.1, 1.5, 1.5, 4], [3.0, 1.3, 1.6, 5], [4.8, 1.0, 1.3, 6]];
   const cliffLeft: [number, number, number, number][] = [[-3.0, 1.5, 1.5, 7], [-1.2, 1.3, 1.6, 8], [0.7, 1.6, 1.5, 9], [2.6, 1.4, 1.6, 10], [4.4, 1.1, 1.4, 11]];
   return (
@@ -111,9 +142,11 @@ function Cave() {
           {Array.from({ length: 9 }, (_, i) => <Rock key={i} p={[Math.cos(i * 0.7) * 0.62, 0.08, Math.sin(i * 0.7) * 0.62]} s={[0.2, 0.15, 0.2]} seed={i + 90} color="#6e655e" />)}
           <Cyl p={[0, 0.12, 0]} r={0.06} h={0.9} c="#3d2a1c" rot={[0, 0.4, Math.PI / 2 - 0.2]} />
           <Cyl p={[0, 0.12, 0]} r={0.06} h={0.9} c="#4a3222" rot={[0, -0.9, Math.PI / 2 - 0.2]} />
-          <Sph p={[0, 0.06, 0]} r={0.25} s={[1, 0.3, 1]} m={mat('#ff6a1a', { emissive: '#ff4a00', ei: 1.5 })} />
-          <Fire p={[0, 0.08, 0]} s={1.05} intensity={9} dist={14} />
-          <Smoke p={[0, 1.4, 0]} s={0.7} />
+          {pr.fire ? <>
+            <Sph p={[0, 0.06, 0]} r={0.25} s={[1, 0.3, 1]} m={mat('#ff6a1a', { emissive: '#ff4a00', ei: 1.5 })} />
+            <Fire p={[0, 0.08, 0]} s={1.05} intensity={9} dist={14} />
+            <Smoke p={[0, 1.4, 0]} s={0.7} />
+          </> : <Sph p={[0, 0.04, 0]} r={0.28} s={[1, 0.2, 1]} c="#3a3330" />}
         </P>
         <P d={6}><Cyl p={[1.15, 0.18, 1.2]} r={0.2} h={0.36} c="#5a3c26" /></P>
         <P d={7}><B p={[-1.2, 0.15, 1.2]} s={[0.9, 0.3, 0.35]} m={mat('#5a3c26', { map: 'planks', rep: [0.4, 0.2] })} r={[0, 0.7, 0]} /></P>
@@ -121,7 +154,8 @@ function Cave() {
 
       {/* craft: hide rack, baskets, spears */}
       <St k="craft">
-        <P d={5} position={[3.2, 0, -3.1]}>
+        {!pr.did.craft && <P d={5}><Rock p={[3.2, 0.25, -3.1]} s={[0.6, 0.35, 0.5]} seed={61} color="#8a7a6c" /></P>}
+        {pr.did.craft && <P d={5} position={[3.2, 0, -3.1]}>
           {[-0.8, 0.8].map((x) => <Cyl key={x} p={[x, 0.9, 0]} r={0.05} h={1.8} c="#5a3c26" rot={[0, 0, x > 0 ? -0.08 : 0.08]} />)}
           <Cyl p={[0, 1.75, 0]} r={0.05} h={1.8} c="#5a3c26" rot={[0, 0, Math.PI / 2]} />
           <mesh position={[0, 1.15, 0]} castShadow material={mat('#ffffff', { map: 'fur', side: THREE.DoubleSide })}><planeGeometry args={[1.3, 1.1, 4, 4]} /></mesh>
@@ -129,13 +163,13 @@ function Cave() {
           <Basket p={[-1.1, 0, 0.7]} s={0.8} />
           <Cyl p={[0.2, 0.55, 0.9]} r={0.12} h={0.15} c="#7a2a1a" rot={[0.3, 0, 0]} />
           <Crate p={[1.3, 0, -0.4]} s={0.7} r={0.4} />
-        </P>
+        </P>}
       </St>
 
       {/* lore: painted wall */}
       <St k="lore">
         <P d={6} position={[-1.6, 0, -3.95]}>
-          <mesh position={[0, 1.25, -0.15]} rotation={[-0.12, 0, 0.03]} castShadow receiveShadow material={mat('#ffffff', { map: 'caveart' })}><boxGeometry args={[2.4, 2.4, 0.3]} /></mesh>
+          <mesh position={[0, 1.25, -0.15]} rotation={[-0.12, 0, 0.03]} castShadow receiveShadow material={pr.did.lore ? mat('#ffffff', { map: 'caveart' }) : mat('#9a8676', { map: 'rock', flat: true })}><boxGeometry args={[2.4, 2.4, 0.3]} /></mesh>
           <Pot p={[-0.8, 0, 0.5]} s={0.9} c="#9b3a1a" />
           <Pot p={[-0.4, 0, 0.6]} s={0.6} c="#c47a2a" />
           <Rock p={[0.8, 0.2, 0.5]} s={[0.4, 0.25, 0.35]} seed={95} />
@@ -144,29 +178,27 @@ function Cave() {
 
       {/* community: totem */}
       <St k="community">
-        <P d={7} position={[3.9, 0, 2.9]}>
-          {['#7a4a2a', '#8a5a32', '#6b3a20', '#9a6a3a'].map((c, i) => (
-            <group key={i} position={[0, 0.4 + i * 0.6, 0]}>
-              <Cyl p={[0, 0, 0]} r={0.3 - i * 0.03} h={0.6} c={c} seg={8} />
-              <Sph p={[0.1, 0.1, 0.25 - i * 0.02]} r={0.06} c="#e8d8b0" />
-              <Sph p={[-0.1, 0.1, 0.25 - i * 0.02]} r={0.06} c="#e8d8b0" />
-            </group>
-          ))}
-          <Skull p={[0, 2.95, 0]} s={0.9} r={0.6} />
+        {!pr.did.community && <P d={7}><Cyl p={[3.9, 0.3, 2.9]} r={0.3} h={0.6} c="#5a3c26" seg={7} /></P>}
+        {pr.did.community && <P d={7} position={[3.9, 0, 2.9]}>
+          <mesh position={[0, 1.3, 0]} castShadow material={mat('#ffffff', { map: 'totem', rep: [1, 1.4] })}><cylinderGeometry args={[0.26, 0.32, 2.6, 8]} /></mesh>
+          {[-1, 1].map((sx) => <mesh key={sx} position={[sx * 0.5, 2.15, 0]} rotation={[0, 0, sx * -0.35]} castShadow material={mat('#ffffff', { map: 'totem', rep: [0.5, 0.3], flat: true })}><boxGeometry args={[0.7, 0.16, 0.12]} /></mesh>)}
+          <Cyl p={[0, 0.05, 0]} r={0.45} h={0.1} c="#6e655e" seg={8} />
+          <Skull p={[0, 2.85, 0]} s={0.9} r={0.6} />
           {[-1, 1].map((sx) => <B key={sx} p={[sx * 0.45, 1.9, 0]} s={[0.5, 0.12, 0.05]} c="#9b2a1a" r={[0, 0, sx * 0.3]} />)}
-        </P>
+        </P>}
       </St>
 
       {/* beds & life */}
-      <P d={8}><B p={[1.1, 0.08, -3.7]} s={[1.8, 0.12, 1.0]} m={mat('#ffffff', { map: 'fur' })} /></P>
-      <P d={9}><B p={[-3.3, 0.08, -2.4]} s={[1.0, 0.12, 1.7]} m={mat('#c9a77a', { map: 'fur' })} r={[0, 0.2, 0]} /></P>
-      <P d={10} position={[-2.8, 0, 3.8]}>
+      {pr.married && <P d={8}><B p={[1.1, 0.08, -3.7]} s={[1.8, 0.12, 1.0]} m={mat('#ffffff', { map: 'fur' })} /></P>}
+      {pr.kids && <P d={9}><B p={[-3.3, 0.08, -2.4]} s={[1.0, 0.12, 1.7]} m={mat('#c9a77a', { map: 'fur' })} r={[0, 0.2, 0]} /></P>}
+      {pr.turn >= 2 && <P d={10} position={[-2.8, 0, 3.8]}>
         <mesh position={[0, 0.7, 0]} rotation={[0, Math.PI / 4, 0]} castShadow material={mat('#b0875a', { map: 'fur', flat: true })}><coneGeometry args={[1.0, 1.5, 4, 1, true]} /></mesh>
         <Cyl p={[0, 1.5, 0]} r={0.03} h={0.6} c="#5a3c26" />
-      </P>
+      </P>}
+      {!pr.fire && <SunRays />}
       <P d={11}><Skull p={[0.4, 3.3, -4.55]} s={1.1} /></P>
-      <Torch p={[2.6, 2.1, -4.85]} wall />
-      <Torch p={[-4.85, 2.1, -2.4]} />
+      {pr.fire && pr.turn >= 1 && <Torch p={[2.6, 2.1, -4.85]} wall />}
+      {pr.fire && pr.turn >= 2 && <Torch p={[-4.85, 2.1, -2.4]} />}
       {[[2.0, 0.08, 1.6], [-2.0, 0.08, -0.6]].map((q, i) => <P key={i} d={12 + i}><Cyl p={q as V3} r={0.05} h={0.8} c="#e6dcc6" rot={[Math.PI / 2, i, 0.3]} /></P>)}
       {/* outside */}
       <Pine p={[-6.8, 0, -6.6]} s={1.8} />
@@ -183,7 +215,7 @@ function Cave() {
 }
 
 // ───────── 1: Village ─────────
-function Village() {
+function Village(_: { pr: Progress }) {
   const wall = mat('#ffffff', { map: 'adobe', rep: [3, 1.2] });
   return (
     <group>
@@ -249,7 +281,7 @@ function Village() {
 }
 
 // ───────── 2: Ancient ─────────
-function Ancient() {
+function Ancient(_: { pr: Progress }) {
   const upper = mat('#ffffff', { map: 'plaster', rep: [3, 1] });
   return (
     <group>
@@ -315,7 +347,7 @@ function Ancient() {
 }
 
 // ───────── 3: Medieval ─────────
-function Medieval() {
+function Medieval(_: { pr: Progress }) {
   const plaster = mat('#ffffff', { map: 'plaster', rep: [3, 1] });
   const beam = mat('#4a2c18', { map: 'planks', rep: [0.3, 1] });
   return (
@@ -421,7 +453,7 @@ function Clock({ p }: { p: V3 }) {
     </group>
   );
 }
-function Industrial() {
+function Industrial(_: { pr: Progress }) {
   return (
     <group>
       <Island floor="parquet" floorRep={[2, 2]} grass="#4a5a3a" />
@@ -499,7 +531,7 @@ function Industrial() {
 }
 
 // ───────── 5: Modern ─────────
-function Modern() {
+function Modern(_: { pr: Progress }) {
   const screenRef = useRef<THREE.MeshStandardMaterial>(null);
   useFrame(({ clock }) => { if (screenRef.current) screenRef.current.emissiveIntensity = 1.2 + Math.sin(clock.elapsedTime * 3) * 0.15; });
   return (
@@ -612,7 +644,7 @@ function Drone() {
     </group>
   );
 }
-function Future() {
+function Future(_: { pr: Progress }) {
   const glow = mat('#4fd6e8', { basic: true });
   return (
     <group>
@@ -674,11 +706,11 @@ function Future() {
   );
 }
 
-export function EraRoom({ era }: { era: number }) {
+export function EraRoom({ era, pr }: { era: number; pr: Progress }) {
   const R = [Cave, Village, Ancient, Medieval, Industrial, Modern, Future][era] ?? Cave;
   return (
     <group>
-      <R />
+      {era === 0 ? <Cave pr={pr} /> : <R pr={pr} />}
       <RelicShelf era={era} />
       <Sparkles count={40} scale={[9, 3.5, 9]} position={[0, 2, 0]} size={2.2} speed={0.15} opacity={0.5} color={era === 6 ? '#bff6ff' : '#ffd9a0'} />
     </group>

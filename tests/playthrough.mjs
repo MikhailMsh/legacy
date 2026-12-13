@@ -32,6 +32,7 @@ while (steps++ < 400) {
   if (await vis('.cands')) { if (!seen.has('mar')) { seen.add('mar'); await shot('marriage'); } await page.locator('.cand').first().click(); continue; }
   if (await vis('.finale')) { await shot('finale'); await page.locator('.finale .choice').first().click(); continue; }
   if (await vis('.event-modal')) {
+    if (await page.getByText('Первый огонь').count()) { await page.locator('.event-modal .choice').first().click(); continue; }
     const n = await page.locator('.event-modal .choice:not([disabled])').count();
     await page.locator('.event-modal .choice:not([disabled])').nth(steps % n).click(); continue;
   }

@@ -1,5 +1,6 @@
 import type { Character, FocusKind, StatKey } from '../game/types';
-import { HAIR, SKIN } from '../scene/Character';
+import { HAIR, SKIN, faceFor } from '../scene/Character';
+import { PAINTED } from '../scene/textures';
 
 const sw = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
 
@@ -62,11 +63,11 @@ export function Portrait({ c, age, era, size = 44, dead = false }: { c: Characte
       <circle cx="24" cy="24" r="23" fill={`url(#pg${c.id})`} />
       {long && <path d={`M${24 - hr - 2} 22 Q24 ${child ? 2 : 4} ${24 + hr + 2} 22 L${24 + hr} 38 L${24 - hr} 38 Z`} fill={hair} />}
       <path d="M8 48 Q8 34 24 33 Q40 34 40 48 Z" fill={cloth} />
-      <circle cx="24" cy={child ? 23 : 21} r={hr} fill={skin} />
-      <path d={`M${24 - hr - 1} ${child ? 21 : 19} Q24 ${child ? 2 : 2} ${24 + hr + 1} ${child ? 21 : 19} Q24 ${child ? 12 : 11} ${24 - hr - 1} ${child ? 21 : 19}Z`} fill={hair} />
-      {c.look.beard && age >= 20 && <path d={`M${24 - hr + 2} 24 Q24 ${age >= 55 ? 40 : 37} ${24 + hr - 2} 24 Q24 30 ${24 - hr + 2} 24Z`} fill={hair} />}
-      <circle cx="19.5" cy={child ? 24 : 22} r="1.6" fill="#1a1410" />
-      <circle cx="28.5" cy={child ? 24 : 22} r="1.6" fill="#1a1410" />
+      <clipPath id={'fc' + c.id}><ellipse cx="24" cy={child ? 23 : 21} rx={hr} ry={hr * 1.1} /></clipPath>
+      <rect x={24 - hr} y={(child ? 23 : 21) - hr * 1.1} width={hr * 2} height={hr * 2.2} fill={skin} />
+      <image href={PAINTED[faceFor(c, age)]} x={24 - hr * 1.18} y={(child ? 23 : 21) - hr * 1.25} width={hr * 2.36} height={hr * 2.5} preserveAspectRatio="xMidYMid slice" clipPath={`url(#fc${c.id})`} />
+      <path d={`M${24 - hr - 1.5} ${child ? 19 : 17} Q24 ${child ? 1 : 0} ${24 + hr + 1.5} ${child ? 19 : 17} Q24 ${child ? 9 : 8} ${24 - hr - 1.5} ${child ? 19 : 17}Z`} fill={hair} />
+      {c.look.beard && age >= 20 && <path d={`M${24 - hr + 1} 25 Q24 ${age >= 55 ? 42 : 38} ${24 + hr - 1} 25 Q24 32 ${24 - hr + 1} 25Z`} fill={hair} />}
       <circle cx="24" cy="24" r="23" fill="none" stroke={dead ? '#666' : '#c9a050'} strokeWidth="1.5" />
     </svg>
   );

@@ -3,7 +3,7 @@ import type {
   Look, Pending, Sex, Stage, StatKey, TraitId, TraditionId,
 } from './types';
 import {
-  ALL_TRAITS, ERAS, ERA_GOALS, FAMILY_NAMES, FIRST_DISCOVERY, FINALE_AFTER, FINAL_ERA, FOCUS_STAT, GOOD_TRAITS, HEIRLOOMS,
+  ALL_TRAITS, ERAS, ERA_GOALS, FAMILY_NAMES, FIRST_DISCOVERY, familyTitleFor, surnameOf, FINALE_AFTER, FINAL_ERA, FOCUS_STAT, GOOD_TRAITS, HEIRLOOMS,
   MAX_TRADITIONS, MAX_TURNS_IN_ERA, MIN_TURNS_IN_ERA, NAMES, STAT_NAMES, TRADITIONS, TRAITS, YEARS_PER_TURN,
 } from './data/core';
 import { EVENTS, EVENT_MAP } from './data/events';
@@ -32,7 +32,11 @@ export function stageOf(age: number): Stage {
 export const living = (s: GameState) => Object.values(s.characters).filter((c) => c.status === 'alive');
 export const livingBlood = (s: GameState) => living(s).filter((c) => c.blood);
 export const head = (s: GameState) => s.characters[s.headId];
-export const familyTitle = (s: GameState) => `Род ${s.familyName}`;
+/** Has the family made its first fire yet? */
+export const hasFire = (s: GameState) => !!s.flags.fire || s.turn > 0 || s.era > 0;
+export const familyTitle = (s: GameState) => familyTitleFor(s.familyName, s.era);
+/** Name with surname once surnames exist (industrial era onwards). */
+export const fullName = (s: GameState, c: Character) => (s.era >= 4 && (c.blood || c.spouseId) ? `${c.name} ${surnameOf(s.familyName, c.sex)}` : c.name);
 
 export function fillText(s: GameState, text: string, actorId?: string, heirloom?: HeirloomId): string {
   const a = actorId ? s.characters[actorId] : undefined;
@@ -58,11 +62,15 @@ function randomLook(s: GameState, sex: Sex, parents?: Character[]): Look {
   };
 }
 
+const pendingNames = new Set<string>();
 function eraName(s: GameState, sex: Sex): string {
-  const used = new Set(living(s).map((c) => c.name));
+  // avoid every name ever used in the family (and names offered in the current proposal)
+  const used = new Set([...Object.values(s.characters).map((c) => c.name), ...pendingNames]);
   const list = NAMES[s.era][sex];
   const free = list.filter((n) => !used.has(n));
-  return pick(s, free.length ? free : list);
+  const name = free.length ? pick(s, free) : pick(s, list) + ' ' + ['II', 'III', 'IV', 'V'][randInt(s, 0, 3)];
+  pendingNames.add(name);
+  return name;
 }
 
 function randomTraits(s: GameState, n: number, pool: TraitId[] = ALL_TRAITS): TraitId[] {
@@ -123,6 +131,7 @@ export const relationToHead = (s: GameState, c: Character) => relationTo(s, c, h
 
 // ───────── New game ─────────
 export function createGame(seed: number, familyName?: string): GameState {
+  pendingNames.clear();
   const s: GameState = {
     version: SAVE_VERSION, seed, rng: seed | 0, familyName: familyName || '',
     year: 0, turn: 0, era: 0, turnsInEra: 0,
@@ -176,7 +185,7 @@ export function focusGain(s: GameState, focus: FocusKind): { stat: StatKey; amou
 
 export function upkeep(s: GameState) {
   const n = living(s).length;
-  return Math.round(n * 1.05);
+  return Math.round(n * 1.3);
 }
 
 export function canAdvance(s: GameState) { return s.phase === 'play' && s.queue.length === 0; }
@@ -190,7 +199,7 @@ function deathChance(s: GameState, c: Character): number {
   if (c.id === s.headId && (s.turn <= 6 || livingBlood(s).length <= 1)) p *= s.turn <= 6 ? 0 : 0.3; // the story needs its founder
   if (a >= 58 && s.era >= 5) p *= 0.8; // medicine
   for (const t of c.traits) p *= TRAITS[t].mortality ?? 1;
-  if (s.stats.wealth < 10) p *= 1.6;
+  if (s.stats.wealth < 10) p *= 2.2;
   return clamp(p, 0, 0.92);
 }
 
@@ -284,6 +293,7 @@ export function setFocus(prev: GameState, focus: FocusKind): GameState {
 
 export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   if (!canAdvance(prev)) return prev;
+  pendingNames.clear();
   const s = structuredClone(prev);
   if (focus) s.focus = focus;
   s.turn++; s.year += YEARS_PER_TURN; s.turnsInEra++; s.eraTurns[s.era]++;
@@ -292,6 +302,7 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   const lines: string[] = [];
 
   // 1. Work
+  s.flags['did_' + s.focus] = true;
   const g = focusGain(s, s.focus);
   addStat(s, g.stat, g.amount);
   addStat(s, 'knowledge', 3); // time itself teaches
@@ -302,8 +313,18 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
 
   // 2. Hardship
   if (s.stats.wealth <= 8) {
-    addStat(s, 'unity', -6);
-    lines.push('Нужда: запасы почти иссякли, в доме растут болезни и раздоры.');
+    addStat(s, 'unity', -8);
+    addStat(s, 'honor', -3);
+    lines.push('ГОЛОД: запасы иссякли. Болезни косят слабых, в доме раздор.');
+  }
+  // grudges come due: deeply offended relatives leave and take a share
+  for (const c of living(s)) {
+    if (c.id === s.headId || c.loyalty > -30 || ageOf(s, c) < 16 || livingBlood(s).length < 3) continue;
+    if (rand(s) < 0.3) {
+      addStat(s, 'wealth', -8);
+      lines.push(`${c.name} не простил${c.sex === 'm' ? '' : 'а'} обиды и ушл${c.sex === 'm' ? 'ёл' : 'а'}, забрав часть запасов.`);
+      makeLeave(s, c, 'Ушёл в обиде, забрав часть запасов.');
+    }
   }
 
   // 3. Deaths
@@ -348,7 +369,9 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
     s.queue.push({ kind: 'finale' });
     return s;
   }
-  const ev = pickEvent(s);
+  const crisis = pickCrisis(s);
+  if (crisis) s.queue.push(crisis);
+  const ev = crisis && rand(s) < 0.5 ? null : pickEvent(s);
   if (ev) s.queue.push(ev);
   const mar = pickMarriage(s);
   if (mar) s.queue.push(mar);
@@ -385,9 +408,27 @@ function eventEligible(s: GameState, e: GameEventDef): boolean {
   return true;
 }
 
+function pickCrisis(s: GameState): Pending | null {
+  if (s.turn < 3) return null;
+  const weak = (['wealth', 'honor', 'unity'] as StatKey[]).filter((k) => s.stats[k] < 22).length;
+  const p = 0.24 + weak * 0.14 + Math.min(s.era, 4) * 0.02;
+  if (rand(s) > p) return null;
+  const recent = s.seenEvents.slice(-6);
+  const pool = EVENTS.filter((e) => e.crisis && eventEligible(s, e) && !recent.includes(e.id));
+  if (!pool.length) return null;
+  const weights = pool.map((e) => e.weight ?? 1);
+  let r = rand(s) * weights.reduce((a, b) => a + b, 0);
+  let chosen = pool[0];
+  for (let i = 0; i < pool.length; i++) { r -= weights[i]; if (r <= 0) { chosen = pool[i]; break; } }
+  s.seenEvents.push(chosen.id);
+  const actor = chosen.actor ? pick(s, actorsFor(s, chosen.actor)) : undefined;
+  const heirloom = chosen.needsHeirloom ? pick(s, s.heirlooms).id : undefined;
+  return { kind: 'event', eventId: chosen.id, actorId: actor?.id, heirloom };
+}
+
 function pickEvent(s: GameState): Pending | null {
   const recent = s.seenEvents.slice(-4);
-  const pool = EVENTS.filter((e) => eventEligible(s, e) && !recent.includes(e.id));
+  const pool = EVENTS.filter((e) => !e.crisis && eventEligible(s, e) && !recent.includes(e.id));
   if (!pool.length) return null;
   // era-specific events are favoured
   const weights = pool.map((e) => (e.weight ?? 1) * (e.eras ? 3 : 1));
@@ -421,7 +462,7 @@ function pickMarriage(s: GameState): Pending | null {
   return { kind: 'marriage', actorId: who.id, candidates: [makeCandidate(s, sex, ageOf(s, who)), makeCandidate(s, sex, ageOf(s, who))] };
 }
 
-export function choiceAvailable(s: GameState, ch: Choice): { ok: boolean; why?: string } {
+export function choiceAvailable(s: GameState, ch: Choice, crisis = false): { ok: boolean; why?: string } {
   const r = ch.req;
   if (r?.stat && s.stats[r.stat[0]] < r.stat[1]) return { ok: false, why: `Нужно: ${STAT_NAMES[r.stat[0]]} ${r.stat[1]}+` };
   if (r?.flag && !s.flags[r.flag]) return { ok: false, why: 'Недоступно' };
@@ -429,7 +470,7 @@ export function choiceAvailable(s: GameState, ch: Choice): { ok: boolean; why?: 
   if (r?.single && singles(s).length === 0) return { ok: false, why: 'Нет свободных женихов и невест' };
   if (ch.effects.some((e) => e.t === 'leave') && livingBlood(s).length < 3) return { ok: false, why: 'Род слишком мал, чтобы расходиться' };
   // auto-guard costly choices
-  for (const e of ch.effects) if (e.t === 'stat' && e.k === 'wealth' && e.v < -4 && s.stats.wealth < -e.v && !r?.stat) return { ok: false, why: `Нужно: Достаток ${-e.v}+` };
+  if (!crisis) for (const e of ch.effects) if (e.t === 'stat' && e.k === 'wealth' && e.v < -4 && s.stats.wealth < -e.v && !r?.stat) return { ok: false, why: `Нужно: Достаток ${-e.v}+` };
   return { ok: true };
 }
 
@@ -522,7 +563,7 @@ export function resolveEvent(prev: GameState, choiceIndex: number): GameState {
   if (!top || top.kind !== 'event') return prev;
   const def = EVENT_MAP[top.eventId];
   const ch = def.choices[choiceIndex];
-  if (!ch || !choiceAvailable(prev, ch).ok) return prev;
+  if (!ch || !choiceAvailable(prev, ch, !!def.crisis).ok) return prev;
   const s = structuredClone(prev);
   s.queue.shift();
   const actor = top.actorId ? s.characters[top.actorId] : undefined;
@@ -624,6 +665,8 @@ export function resolveEra(prev: GameState): GameState {
   s.turnsInEra = 0;
   addStat(s, 'wealth', 6);
   log(s, `Минули века. Наступила новая эпоха: «${ERAS[s.era].name}». Дом рода изменился вместе с миром.`, 'era');
+  if (s.era === 3) log(s, `Имя рода стало именем дома: теперь это ${familyTitle(s)}.`, 'era');
+  if (s.era === 4) log(s, `Имя рода стало фамилией: теперь это ${familyTitle(s).toLowerCase()}.`, 'era');
   return s;
 }
 
@@ -718,4 +761,26 @@ export function advice(s: GameState): Advice {
     return { text: `Знаний хватает для открытия «${ERA_GOALS[s.era].name}». Проживите ещё ход — эпоха сменится.` };
   }
   return { text: 'Последняя глава близко: проживите оставшиеся годы и решите судьбу рода.' };
+}
+
+/** What actually changed between two states — shown to the player right after a decision. */
+export function diffChips(a: GameState, b: GameState): { text: string; good: boolean }[] {
+  const out: { text: string; good: boolean }[] = [];
+  for (const k of ['wealth', 'knowledge', 'honor', 'unity'] as StatKey[]) {
+    const d = b.stats[k] - a.stats[k];
+    if (d) out.push({ text: `${d > 0 ? '+' : '−'}${Math.abs(d)} ${STAT_NAMES[k]}`, good: d > 0 });
+  }
+  for (const h of b.heirlooms) if (!a.heirlooms.some((x) => x.id === h.id)) out.push({ text: `Реликвия: ${HEIRLOOMS[h.id].name}`, good: true });
+  for (const h of a.heirlooms) if (!b.heirlooms.some((x) => x.id === h.id)) out.push({ text: `Утрачено: ${HEIRLOOMS[h.id].name}`, good: false });
+  for (const t of b.traditions) if (!a.traditions.includes(t)) out.push({ text: `Традиция: ${TRADITIONS[t].name}`, good: true });
+  for (const c of Object.values(b.characters)) {
+    const was = a.characters[c.id];
+    if (!was) { out.push({ text: c.blood ? `Новый член рода: ${c.name}` : `В род вошёл ${c.name}`, good: true }); continue; }
+    if (was.status === 'alive' && c.status === 'dead') out.push({ text: `Погиб${c.sex === 'm' ? '' : 'ла'}: ${c.name}`, good: false });
+    if (was.status === 'alive' && c.status === 'left') out.push({ text: `Покинул${c.sex === 'm' ? '' : 'а'} дом: ${c.name}`, good: false });
+    for (const t of c.traits) if (!was.traits.includes(t)) out.push({ text: `${c.name}: ${TRAITS[t].name}`, good: t !== 'frail' && t !== 'restless' });
+    if (c.status === 'alive' && c.loyalty - was.loyalty <= -15) out.push({ text: `${c.name} затаил${c.sex === 'm' ? '' : 'а'} обиду`, good: false });
+  }
+  for (const [f, on] of Object.entries(b.flags)) if (on && !a.flags[f] && (f === 'feud' || f === 'greed')) out.push({ text: f === 'feud' ? 'Нажит враг' : 'Соседи запомнят жадность', good: false });
+  return out;
 }

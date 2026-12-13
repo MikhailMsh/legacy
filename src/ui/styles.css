@@ -312,3 +312,11 @@ h2 { font-size: 30px; } h3 { font-size: 21px; margin-top: 14px; } h4 { font-size
 @keyframes warpspin { from { transform: rotate(0deg) scale(0.2); opacity: 0; } 20% { opacity: 1; } 70% { opacity: 1; } to { transform: rotate(540deg) scale(1.4); opacity: 0; } }
 @keyframes warptext { 0% { transform: scale(0.6); opacity: 0; filter: blur(8px); } 25% { transform: scale(1); opacity: 1; filter: blur(0); } 75% { opacity: 1; } 100% { transform: scale(1.15); opacity: 0; } }
 @keyframes warpfade { 0% { background: rgba(255, 240, 200, 0); } 12% { background: rgba(255, 240, 200, 0.35); } 100% { background: rgba(255, 240, 200, 0); } }
+
+.event-modal.crisis { border-color: #c8503a; box-shadow: 0 20px 60px rgba(0,0,0,.7), inset 0 0 0 4px rgba(0,0,0,.3), inset 0 0 0 5px rgba(232,90,60,.35), 0 0 40px rgba(200,60,30,.25); }
+.crisis-tag { background: #b8402a; color: #fff; border-radius: 4px; padding: 1px 7px; margin-right: 6px; letter-spacing: 0.08em; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin: 4px 0 14px; }
+.chip { font-size: 14px; font-weight: 700; padding: 5px 12px; border-radius: 14px; background: rgba(255,255,255,.06); }
+.chip.good { color: #d8f0c4; background: rgba(120,170,90,.25); border: 1px solid rgba(160,208,122,.5); }
+.chip.bad { color: #ffd0bf; background: rgba(200,80,50,.25); border: 1px solid rgba(232,120,90,.5); }
+.story-card .story { font-size: 18px; }

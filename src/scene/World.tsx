@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 import { useStore } from '../store';
 import { ERAS, FOCUS_STAT, STAT_NAMES } from '../game/data/core';
-import { ageOf } from '../game/engine';
+import { ageOf, hasFire, livingBlood } from '../game/engine';
 import type { FocusKind } from '../game/types';
 import { EraRoom, StationCtx, type StationApi } from './rooms';
 import { LAYOUTS } from './layout';
@@ -39,17 +39,31 @@ function CameraRig({ interactive }: { interactive: boolean }) {
     base.current = z;
     cam.zoom = z * (isFinite(ratio) && ratio > 0 ? ratio : 1);
     cam.updateProjectionMatrix();
-    if (controls.current) { controls.current.minZoom = z * 0.7; controls.current.maxZoom = z * 2.6; }
+    if (controls.current) { controls.current.minZoom = z * 0.7; controls.current.maxZoom = z * 4; }
   }, [size, camera]);
   useEffect(() => {
     camera.position.set(Math.sin(POLAR) * Math.sin(AZ0) * DIST, Math.cos(POLAR) * DIST + 1, Math.sin(POLAR) * Math.cos(AZ0) * DIST);
     camera.lookAt(0, 1, 0);
   }, [camera]);
-  useFrame(({ clock }) => {
+  const keys = useRef(new Set<string>());
+  useEffect(() => {
+    const d = (e: KeyboardEvent) => { if ((e.target as HTMLElement)?.tagName !== 'INPUT') keys.current.add(e.code); };
+    const u = (e: KeyboardEvent) => keys.current.delete(e.code);
+    window.addEventListener('keydown', d); window.addEventListener('keyup', u);
+    return () => { window.removeEventListener('keydown', d); window.removeEventListener('keyup', u); };
+  }, []);
+  useFrame(({ clock }, dt) => {
     if (interactive) {
       const c = controls.current; if (!c) return;
-      c.target.x = THREE.MathUtils.clamp(c.target.x, -4, 4);
-      c.target.z = THREE.MathUtils.clamp(c.target.z, -4, 4);
+      const k = keys.current; const sp = dt * 6;
+      let dx = 0, dz = 0;
+      if (k.has('KeyW') || k.has('ArrowUp')) { dx -= sp; dz -= sp; }
+      if (k.has('KeyS') || k.has('ArrowDown')) { dx += sp; dz += sp; }
+      if (k.has('KeyA') || k.has('ArrowLeft')) { dx -= sp; dz += sp; }
+      if (k.has('KeyD') || k.has('ArrowRight')) { dx += sp; dz -= sp; }
+      if (dx || dz) { c.target.x += dx * 0.7; c.target.z += dz * 0.7; camera.position.x += dx * 0.7; camera.position.z += dz * 0.7; }
+      c.target.x = THREE.MathUtils.clamp(c.target.x, -5, 5);
+      c.target.z = THREE.MathUtils.clamp(c.target.z, -5, 5);
       c.target.y = THREE.MathUtils.clamp(c.target.y, 0, 2);
       return;
     }
@@ -63,12 +77,13 @@ function CameraRig({ interactive }: { interactive: boolean }) {
       minPolarAngle={POLAR - 0.25} maxPolarAngle={POLAR + 0.12}
       minAzimuthAngle={AZ0 - 0.55} maxAzimuthAngle={AZ0 + 0.55}
       screenSpacePanning zoomSpeed={0.8} rotateSpeed={0.5}
-      mouseButtons={{ LEFT: THREE.MOUSE.ROTATE, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }} />
+      mouseButtons={{ LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }} touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }} />
   );
 }
 
-function Lights({ era, high }: { era: number; high: boolean }) {
-  const L = ERA_LIGHT[era];
+function Lights({ era, high, dark }: { era: number; high: boolean; dark: boolean }) {
+  const L0 = ERA_LIGHT[era];
+  const L = dark ? { ...L0, hemi: 0.42, amb: 0.12, sunI: 0.55, sun: '#ffd8a0' } : L0;
   return (
     <>
       <hemisphereLight args={[L.sky, L.ground, L.hemi]} />
@@ -184,7 +199,13 @@ function Diorama({ interactive }: { interactive: boolean }) {
   return (
     <StationCtx.Provider value={api}>
       <group ref={roomRef}>
-        <EraRoom key={shown} era={shown} />
+        <EraRoom key={shown} era={shown} pr={{
+          fire: game ? hasFire(game) : true,
+          turn: game?.turn ?? 9,
+          married: game ? Object.values(game.characters).some((c) => c.spouseId) : true,
+          kids: game ? livingBlood(game).length > 1 : true,
+          did: game && game.era === 0 && game.phase !== 'setup' ? { craft: !!game.flags.did_craft, lore: !!game.flags.did_lore, community: !!game.flags.did_community } : { craft: true, lore: true, community: true },
+        }} />
         {game && <Heirlooms key={'h' + shown} owned={game.heirlooms} onPick={(h) => interactive && setRelic(h)} />}
       </group>
       {leaving && <Sparkles count={260} scale={[12, 8, 12]} position={[0, 3, 0]} size={8} speed={3.5} color="#ffe2a8" />}
@@ -205,6 +226,7 @@ function Diorama({ interactive }: { interactive: boolean }) {
 export function World({ interactive }: { interactive: boolean }) {
   const quality = useStore((s) => s.settings.quality);
   const era = useStore((s) => s.game?.era ?? 0);
+  const game = useStore((s) => s.game);
   const high = quality === 'high';
   const [bgEra, setBgEra] = useState(era);
   useEffect(() => { const id = setTimeout(() => setBgEra(era), 900); return () => clearTimeout(id); }, [era]);
@@ -216,7 +238,7 @@ export function World({ interactive }: { interactive: boolean }) {
         onPointerMissed={() => interactive && useStore.getState().select(null)}>
         <Suspense fallback={null}>
           <CameraRig interactive={interactive} />
-          <Lights era={bgEra} high={high} />
+          <Lights era={bgEra} high={high} dark={!!game && game.phase === 'play' && !hasFire(game)} />
           <Diorama interactive={interactive} />
           {high && (
             <EffectComposer multisampling={4}>

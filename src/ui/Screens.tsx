@@ -327,7 +327,9 @@ export function Ending() {
       <div className="panel ending-card">
         <div className="modal-kicker">{extinct ? 'Род угас' : 'История завершена'} · {ERAS[end.era].name} · год рода {end.year}</div>
         <h1>{extinct ? `Последний из рода ${g.familyName}` : end.choice === 'ai' ? 'История, ставшая игрой' : `Наследие рода ${g.familyName}`}</h1>
-        <p className="story">{extinct
+        <p className="story">{extinct && end.year === 0
+          ? `История рода ${g.familyName} закончилась, не успев начаться. Без огня в каменном веке не выжить: тот, кто ждёт, пока судьба решит за него, не доживает до утра. Попробуйте снова — и на этот раз возьмите огонь.`
+          : extinct
           ? `В эпоху «${ERAS[end.era].name}» не осталось ни одного кровного потомка, кто мог бы продолжить род. ${sum.branches > 0 ? `Но ${sum.branches} ${sum.branches === 1 ? 'ветвь' : 'ветви'}, когда-то ушедшие из дома, живут где-то в мире, и, быть может, однажды кто-то из них найдёт эту летопись.` : 'Дом опустел, а реликвии разошлись по чужим рукам.'}`
           : EPILOGUE[end.choice ?? 'ai']}</p>
         {!extinct && <p className="story">{DOMINANT[sum.dominant]}</p>}

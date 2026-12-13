@@ -77,20 +77,21 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
   const hairCol = age >= 68 ? '#e8e6e0' : age >= 55 ? '#b8b2a8' : HAIR[c.look.hair % HAIR.length];
   const o = outfitFor(era, c, age);
   const longDress = o.dress && era !== 0 && era !== 5;
-  const faceKey = child ? 'face_c' : elder ? (c.sex === 'm' ? 'face_e' : 'face_f') : c.sex === 'm' ? 'face_m' : 'face_f';
+  const faceKey = faceFor(c, age);
   const topMap = o.furTop ? 'fur' : era === 6 ? 'suit' : era === 1 || era === 3 ? 'tunic' : 'fabric';
   const m = useMemo(() => ({
-    skin: mat(skin, { rough: 0.7 }),
+    skin: mat(skin, { rough: 0.75, flat: true }),
     face: mat(skin, { map: faceKey, rough: 0.7 }),
-    hair: mat(hairCol, { rough: 0.8 }),
-    top: mat(o.top, { map: topMap }),
-    bottom: mat(o.bottom, { map: era >= 4 ? 'fabric' : era === 0 ? 'leather' : 'tunic' }),
-    accent: mat(o.accent, { map: era === 3 ? 'leather' : undefined }),
-    boots: mat(o.boots, { map: era === 6 ? 'suit' : 'leather', rough: 0.6 }),
-    belt: mat('#6b4426', { map: 'leather' }),
-    eye: mat('#1a1410', { rough: 0.3 }),
-    white: mat('#f6f2ea'),
+    hair: mat(hairCol, { rough: 0.85, flat: true }),
+    top: mat(o.top, { map: topMap, flat: true }),
+    bottom: mat(o.bottom, { map: era >= 4 ? 'fabric' : era === 0 ? 'leather' : 'tunic', flat: true }),
+    accent: mat(o.accent, { map: era === 3 ? 'leather' : undefined, flat: true }),
+    boots: mat(o.boots, { map: era === 6 ? 'suit' : 'leather', rough: 0.6, flat: true }),
+    belt: mat('#6b4426', { map: 'leather', flat: true }),
+    metal: mat(era === 6 ? '#cfe6f0' : '#c9a03a', { metal: 0.7, rough: 0.35, flat: true }),
+    pad: era === 0 ? mat('#c9a77a', { map: 'fur', flat: true }) : era === 6 ? mat('#dfe8ee', { map: 'suit', flat: true }) : era === 3 ? mat('#8a5a32', { map: 'leather', flat: true }) : mat(o.top, { map: topMap, flat: true }),
   }), [skin, hairCol, o.top, o.bottom, o.accent, o.boots, faceKey, topMap, era]);
+
   const sleeve = o.sleeves === 'skin' ? m.skin : m.top;
 
   // initial position
@@ -163,68 +164,74 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
 
   const hairStyle = c.sex === 'm' ? c.look.style % 2 : 2 + (c.look.style % 2);
   const bald = c.sex === 'm' && age >= 62 && c.look.style === 1;
+  const adult = age >= 16;
+  const broad = c.sex === 'm' ? 1.12 : 0.94;
+  const pads = adult && era !== 5 && era !== 2;
 
   return (
     <group ref={root} position={[start[0], 0, start[1]]}
       onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }}
       onPointerOut={() => { setHover(false); document.body.style.cursor = ''; }}
       onClick={(e) => { e.stopPropagation(); onPick(c.id); }}>
-      {/* hit area for easy picking of small children */}
-      <mesh position={[0, 0.8 * scale, 0]} visible={false}><cylinderGeometry args={[0.35, 0.35, 1.7 * scale, 8]} /></mesh>
+      <mesh position={[0, 0.8 * scale, 0]} visible={false}><cylinderGeometry args={[0.38, 0.38, 1.8 * scale, 8]} /></mesh>
       {(selected || hover) && (
         <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.09, 0]} material={mat(selected ? '#ffd76a' : '#ffffff', { basic: true, opacity: selected ? 0.95 : 0.5 })}>
-          <ringGeometry args={[0.38, 0.46, 32]} />
+          <ringGeometry args={[0.42, 0.5, 32]} />
         </mesh>
       )}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.075, 0]} material={mat('#000000', { basic: true, opacity: 0.22 })}><circleGeometry args={[0.3 * scale, 16]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.075, 0]} material={mat('#000000', { basic: true, opacity: 0.25 })}><circleGeometry args={[0.34 * scale, 16]} /></mesh>
       <group scale={scale}>
-        <group ref={body} rotation={[elder ? 0.1 : 0, 0, 0]}>
-          {/* legs */}
-          {[[-0.1, legL], [0.1, legR]].map(([x, ref], i) => (
-            <group key={i} ref={ref as React.RefObject<THREE.Group>} position={[x as number, 0.72, 0]}>
-              <mesh position={[0, -0.3, 0]} material={era === 2 ? m.skin : m.bottom} castShadow><cylinderGeometry args={[0.07, 0.075, 0.6, 10]} /></mesh>
-              <mesh position={[0, -0.65, 0.045]} material={m.boots} castShadow><boxGeometry args={[0.17, 0.15, 0.3]} /></mesh>
-              {(era === 0 || era === 3) && <mesh position={[0, -0.52, 0]} material={era === 0 ? m.top : m.boots}><cylinderGeometry args={[0.085, 0.08, 0.2, 10]} /></mesh>}
+        <group ref={body} rotation={[elder ? 0.12 : 0, 0, 0]}>
+          {/* legs + chunky boots */}
+          {[[-0.11, legL], [0.11, legR]].map(([x, ref], i) => (
+            <group key={i} ref={ref as React.RefObject<THREE.Group>} position={[x as number, 0.66, 0]}>
+              <mesh position={[0, -0.22, 0]} material={era === 2 ? m.skin : m.bottom} castShadow><cylinderGeometry args={[0.095, 0.075, 0.44, 6]} /></mesh>
+              <mesh position={[0, -0.5, 0]} material={m.boots} castShadow><cylinderGeometry args={[0.1, 0.12, 0.2, 6]} /></mesh>
+              <mesh position={[0, -0.6, 0.06]} material={m.boots} castShadow><boxGeometry args={[0.19, 0.1, 0.3]} /></mesh>
+              {(era === 0 || era === 3) && <mesh position={[0, -0.39, 0]} material={era === 0 ? m.pad : m.boots}><cylinderGeometry args={[0.125, 0.11, 0.08, 6]} /></mesh>}
             </group>
           ))}
-          {/* torso */}
-          <mesh position={[0, 0.7, 0]} scale={[c.sex === 'm' ? 1.05 : 0.95, 1, 0.78]} geometry={torsoGeo()} material={m.top} castShadow />
-          {era === 3 && <mesh position={[0, 0.98, 0.135]} material={m.accent}><boxGeometry args={[0.16, 0.38, 0.04]} /></mesh>}
-          {era === 4 && <mesh position={[0, 1.06, 0.15]} material={m.accent}><boxGeometry args={[0.1, 0.18, 0.03]} /></mesh>}
-          {o.glow && <mesh position={[0, 0.98, 0.165]} material={mat(o.glow, { basic: true })}><boxGeometry args={[0.04, 0.42, 0.02]} /></mesh>}
-          <mesh position={[0, 0.79, 0]} scale={[1, 1, 0.8]} material={era === 2 ? m.accent : m.belt}><cylinderGeometry args={[0.215, 0.215, 0.06, 16]} /></mesh>
-          {era !== 2 && era !== 6 && <mesh position={[0, 0.79, 0.17]} material={mat('#c9a03a', { metal: 0.7, rough: 0.35 })}><boxGeometry args={[0.07, 0.06, 0.02]} /></mesh>}
-          {o.dress && <mesh position={[0, 0.78, 0]} scale={[1, 1, 0.85]} geometry={skirtGeo(longDress)} material={era === 2 ? m.top : m.bottom} castShadow />}
-          {/* fur mantle / cape */}
-          {(era === 0 && age >= 16) && <mesh position={[0, 1.18, -0.02]} scale={[1.25, 0.55, 0.95]} material={mat('#c9a77a', { map: 'fur' })} castShadow><sphereGeometry args={[0.22, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} /></mesh>}
-          {(era === 3 && isHead) && <mesh position={[0, 0.75, -0.16]} rotation={[0.08, 0, 0]} material={mat('#7a1f1a', { map: 'fabric', side: THREE.DoubleSide })} castShadow><cylinderGeometry args={[0.25, 0.36, 0.95, 12, 1, true, Math.PI * 0.6, Math.PI * 0.8]} /></mesh>}
-          {age >= 16 && era !== 5 && era !== 2 && [-1, 1].map((sx) => <mesh key={'sp' + sx} position={[sx * 0.25, 1.2, 0]} scale={[1, 0.7, 1]} material={era === 0 ? mat('#c9a77a', { map: 'fur' }) : era === 6 ? mat('#cfd8de', { metal: 0.4, rough: 0.4 }) : m.top} castShadow><sphereGeometry args={[0.11, 10, 8]} /></mesh>)}
-          {/* arms */}
+          {/* hips & belt */}
+          <mesh position={[0, 0.7, 0]} scale={[1, 1, 0.75]} material={o.dress ? m.bottom : m.bottom} castShadow><cylinderGeometry args={[0.21 * broad, 0.2, 0.16, 6]} /></mesh>
+          <mesh position={[0, 0.79, 0]} scale={[1, 1, 0.78]} material={era === 2 ? m.accent : m.belt}><cylinderGeometry args={[0.225 * broad, 0.225 * broad, 0.07, 6]} /></mesh>
+          {era !== 2 && <mesh position={[0, 0.79, 0.17]} material={m.metal}><boxGeometry args={[0.09, 0.08, 0.03]} /></mesh>}
+          {o.dress && <mesh position={[0, 0.5, 0]} scale={[1, 1, 0.85]} material={era === 2 ? m.top : m.bottom} castShadow><cylinderGeometry args={[0.22, longDress ? 0.38 : 0.3, longDress ? 0.62 : 0.34, 7, 1, true]} /></mesh>}
+          {/* torso: broad inverted trapezoid */}
+          <mesh position={[0, 1.03, 0]} scale={[1, 1, 0.72]} material={m.top} castShadow><cylinderGeometry args={[0.3 * broad, 0.21 * broad, 0.5, 6]} /></mesh>
+          <mesh position={[0, 1.3, 0]} scale={[1, 1, 0.72]} material={m.top}><cylinderGeometry args={[0.16, 0.3 * broad, 0.06, 6]} /></mesh>
+          {era === 3 && <mesh position={[0, 1.02, 0.15]} rotation={[0.12, 0, 0]} material={m.accent}><boxGeometry args={[0.16, 0.42, 0.04]} /></mesh>}
+          {era === 4 && <mesh position={[0, 1.12, 0.17]} rotation={[0.18, 0, 0]} material={mat('#f2ede2', { flat: true })}><boxGeometry args={[0.12, 0.24, 0.03]} /></mesh>}
+          {o.glow && <mesh position={[0, 1.05, 0.175]} rotation={[0.16, 0, 0]} material={mat(o.glow, { basic: true })}><boxGeometry args={[0.05, 0.42, 0.02]} /></mesh>}
+          {(era === 3 && isHead) && <mesh position={[0, 0.78, -0.2]} rotation={[0.1, 0, 0]} material={mat('#7a1f1a', { map: 'fabric', side: THREE.DoubleSide, flat: true })} castShadow><cylinderGeometry args={[0.3, 0.42, 1.0, 7, 1, true, Math.PI * 0.6, Math.PI * 0.8]} /></mesh>}
+          {/* pauldrons */}
+          {pads && [-1, 1].map((sx) => <mesh key={'pd' + sx} position={[sx * 0.31 * broad, 1.24, 0]} scale={[1.05, 0.75, 1]} material={m.pad} castShadow><icosahedronGeometry args={[0.13, 0]} /></mesh>)}
+          {era === 0 && adult && <mesh position={[0, 1.27, -0.02]} scale={[1.5, 0.45, 1.05]} material={m.pad} castShadow><icosahedronGeometry args={[0.2, 1]} /></mesh>}
+          {/* arms: thick forearms, big fists */}
           {[[-1, armL], [1, armR]].map(([sx, ref], i) => (
-            <group key={i} ref={ref as React.RefObject<THREE.Group>} position={[(sx as number) * 0.27, 1.19, 0]} rotation={[0, 0, (sx as number) * 0.08]}>
-              <mesh position={[0, -0.15, 0]} material={o.sleeves === 'skin' && era !== 0 ? m.top : sleeve} castShadow><cylinderGeometry args={[0.065, 0.06, 0.3, 8]} /></mesh>
-              <mesh position={[0, -0.42, 0]} material={sleeve} castShadow><cylinderGeometry args={[0.058, 0.05, 0.28, 8]} /></mesh>
-              <mesh position={[0, -0.61, 0]} material={m.skin}><sphereGeometry args={[0.078, 10, 8]} /></mesh>
-              {elder && (sx as number) === 1 && <mesh position={[0, -0.25, 0.08]} material={mat('#6b4a30')} castShadow><cylinderGeometry args={[0.02, 0.025, 1.5, 6]} /></mesh>}
+            <group key={i} ref={ref as React.RefObject<THREE.Group>} position={[(sx as number) * 0.31 * broad, 1.2, 0]} rotation={[0, 0, (sx as number) * 0.12]}>
+              <mesh position={[0, -0.15, 0]} material={o.sleeves === 'skin' && era !== 0 ? m.top : sleeve} castShadow><cylinderGeometry args={[0.08, 0.072, 0.3, 6]} /></mesh>
+              <mesh position={[0, -0.41, 0]} material={era === 0 || era === 3 ? m.boots : sleeve} castShadow><cylinderGeometry args={[0.085, 0.075, 0.26, 6]} /></mesh>
+              <mesh position={[0, -0.6, 0.01]} material={m.skin} castShadow><icosahedronGeometry args={[0.085, 0]} /></mesh>
+              {elder && (sx as number) === 1 && <mesh position={[0, -0.3, 0.09]} material={mat('#6b4a30', { map: 'leather', flat: true })} castShadow><cylinderGeometry args={[0.025, 0.03, 1.55, 5]} /></mesh>}
+              {elder && (sx as number) === 1 && <mesh position={[0, 0.48, 0.09]} material={m.metal}><icosahedronGeometry args={[0.05, 0]} /></mesh>}
             </group>
           ))}
-          {/* head */}
-          <mesh position={[0, 1.29, 0]} material={m.skin}><cylinderGeometry args={[0.06, 0.07, 0.1, 8]} /></mesh>
-          <group ref={headRef} position={[0, 1.46, 0]} scale={headScale}>
-            <mesh scale={[1.05, 1.1, 1.02]} material={m.face} castShadow><sphereGeometry args={[0.17, 28, 20]} /></mesh>
-            {[-1, 1].map((sx) => <mesh key={'r' + sx} position={[sx * 0.168, 0, 0]} scale={[0.5, 1, 0.8]} material={m.skin}><sphereGeometry args={[0.04, 8, 6]} /></mesh>)}
-            {/* hair */}
-            {!bald && <mesh position={[0, 0.035, -0.012]} scale={[1.07, 1.06, 1.08]} material={m.hair} castShadow><sphereGeometry args={[0.172, 16, 10, 0, Math.PI * 2, 0, hairStyle === 0 ? Math.PI * 0.42 : Math.PI * 0.55]} /></mesh>}
-            {bald && <mesh position={[0, -0.02, -0.03]} scale={[1.06, 0.6, 1.05]} material={m.hair}><sphereGeometry args={[0.17, 14, 8, Math.PI * 0.85, Math.PI * 1.3, Math.PI * 0.35, Math.PI * 0.3]} /></mesh>}
-            {hairStyle === 1 && !bald && <mesh position={[0, -0.02, -0.06]} scale={[1.05, 1.0, 1.0]} material={m.hair}><sphereGeometry args={[0.17, 14, 10, Math.PI * 0.75, Math.PI * 1.5, 0, Math.PI * 0.62]} /></mesh>}
-            {hairStyle === 2 && <mesh position={[0, -0.14, -0.08]} material={m.hair} castShadow><cylinderGeometry args={[0.15, 0.1, 0.36, 12, 1, false, Math.PI * 0.6, Math.PI * 0.8]} /></mesh>}
-            {hairStyle === 2 && <mesh position={[0, -0.12, -0.13]} scale={[1.6, 2.2, 0.8]} material={m.hair}><sphereGeometry args={[0.08, 10, 8]} /></mesh>}
-            {hairStyle === 3 && <mesh position={[0, 0.06, -0.17]} material={m.hair} castShadow><sphereGeometry args={[0.07, 10, 8]} /></mesh>}
-            {hairStyle === 3 && <mesh position={[0, -0.08, -0.2]} rotation={[0.3, 0, 0]} material={m.hair}><cylinderGeometry args={[0.035, 0.02, 0.24, 8]} /></mesh>}
-            {/* beard */}
-            {c.look.beard && age >= 20 && <mesh position={[0, -0.09, 0.07]} scale={[1, 1.1 + (era === 0 ? 0.3 : 0), 0.85]} material={m.hair} castShadow><sphereGeometry args={[0.13, 12, 8, 0, Math.PI * 2, Math.PI * 0.45, Math.PI * 0.55]} /></mesh>}
-            {era === 4 && c.sex === 'm' && age >= 25 && isHead && <group position={[0, 0.16, 0]}><mesh material={mat('#1a1a1a')}><cylinderGeometry args={[0.13, 0.13, 0.2, 14]} /></mesh><mesh position={[0, -0.09, 0]} material={mat('#1a1a1a')}><cylinderGeometry args={[0.22, 0.22, 0.02, 16]} /></mesh></group>}
-            {era === 6 && <mesh position={[0, 0.02, 0]} rotation={[0, 0, Math.PI / 2]} material={mat('#4fd6e8', { basic: true, opacity: 0.8 })}><torusGeometry args={[0.185, 0.008, 6, 24, Math.PI]} /></mesh>}
+          {/* neck + head */}
+          <mesh position={[0, 1.36, 0]} material={m.skin}><cylinderGeometry args={[0.07, 0.085, 0.1, 6]} /></mesh>
+          <group ref={headRef} position={[0, 1.53, 0]} scale={headScale}>
+            <mesh geometry={headGeo()} material={m.face} castShadow />
+            {[-1, 1].map((sx) => <mesh key={'r' + sx} position={[sx * 0.17, -0.005, -0.01]} scale={[0.45, 1, 0.75]} material={m.skin}><icosahedronGeometry args={[0.045, 0]} /></mesh>)}
+            {/* hair: chunky low-poly */}
+            {!bald && <mesh position={[0, 0.06, -0.035]} scale={[1.12, hairStyle === 0 ? 0.78 : 0.9, 1.08]} material={m.hair} castShadow><sphereGeometry args={[0.175, 9, 7, 0, Math.PI * 2, 0, Math.PI * 0.55]} /></mesh>}
+            {!bald && <mesh position={[0, 0.09, 0.13]} rotation={[0.5, 0, 0]} scale={[1.6, 0.45, 0.6]} material={m.hair}><icosahedronGeometry args={[0.07, 0]} /></mesh>}
+            {bald && <mesh position={[0, -0.02, -0.05]} scale={[1.08, 0.55, 1.0]} material={m.hair}><sphereGeometry args={[0.175, 9, 6, Math.PI * 0.85, Math.PI * 1.3, Math.PI * 0.35, Math.PI * 0.3]} /></mesh>}
+            {hairStyle === 1 && !bald && <mesh position={[0, -0.04, -0.09]} scale={[1.08, 1.1, 0.9]} material={m.hair}><sphereGeometry args={[0.17, 9, 7, Math.PI * 0.75, Math.PI * 1.5, 0, Math.PI * 0.62]} /></mesh>}
+            {hairStyle === 2 && <mesh position={[0, -0.16, -0.1]} material={m.hair} castShadow><cylinderGeometry args={[0.17, 0.11, 0.4, 7, 1, false, Math.PI * 0.55, Math.PI * 0.9]} /></mesh>}
+            {hairStyle === 3 && <mesh position={[0, 0.04, -0.19]} material={m.hair} castShadow><icosahedronGeometry args={[0.075, 0]} /></mesh>}
+            {hairStyle === 3 && <mesh position={[0, -0.12, -0.22]} rotation={[0.3, 0, 0]} material={m.hair}><cylinderGeometry args={[0.04, 0.015, 0.28, 5]} /></mesh>}
+            {c.look.beard && age >= 20 && <mesh position={[0, -0.13, 0.09]} rotation={[0.35 + Math.PI, 0, 0]} scale={[1, 1, 0.7]} material={m.hair} castShadow><coneGeometry args={[0.13, era === 0 || elder ? 0.24 : 0.14, 6]} /></mesh>}
+            {era === 4 && c.sex === 'm' && age >= 25 && isHead && <group position={[0, 0.17, 0]}><mesh material={mat('#1a1a1a', { flat: true })}><cylinderGeometry args={[0.14, 0.14, 0.2, 8]} /></mesh><mesh position={[0, -0.09, 0]} material={mat('#1a1a1a', { flat: true })}><cylinderGeometry args={[0.24, 0.24, 0.02, 10]} /></mesh></group>}
+            {era === 6 && <mesh position={[0, 0.02, 0]} rotation={[0, 0, Math.PI / 2]} material={mat('#4fd6e8', { basic: true, opacity: 0.8 })}><torusGeometry args={[0.19, 0.008, 6, 24, Math.PI]} /></mesh>}
           </group>
         </group>
       </group>
@@ -240,6 +247,32 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
       )}
     </group>
   );
+}
+
+/** Low-poly head whose front is planar-projected onto a painted face (no sphere stretching). */
+let _head: THREE.BufferGeometry | null = null;
+function headGeo() {
+  if (_head) return _head;
+  const g = new THREE.SphereGeometry(0.17, 14, 12);
+  g.scale(1.0, 1.12, 0.98);
+  const pos = g.attributes.position; const uv = g.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+    if (z > 0) uv.setXY(i, 0.5 + (x / 0.17) * 0.5, 0.47 + (y / 0.19) * 0.5);
+    else uv.setXY(i, x < 0 ? 0.03 : 0.97, 0.5); // back & sides: plain cheek skin from the face edge
+  }
+  uv.needsUpdate = true;
+  _head = g;
+  return g;
+}
+
+const FACES = { m: ['face_m0', 'face_m1', 'face_m2', 'face_m3', 'face_m4'], f: ['face_f0', 'face_f1', 'face_f2', 'face_f3'] };
+export function faceFor(c: { id: string; sex: 'm' | 'f' }, age: number): string {
+  if (age < 14) return 'face_c0';
+  if (age >= 58) return c.sex === 'm' ? 'face_e0' : 'face_g0';
+  let h = 0; for (const ch of c.id) h = (h * 31 + ch.charCodeAt(0)) % 9973;
+  const list = FACES[c.sex];
+  return list[h % list.length];
 }
 
 export function ageWord(n: number) {

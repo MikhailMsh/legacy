@@ -17,7 +17,7 @@ interface Store {
   relic: HeirloomOwned | null;
   focusPicker: FocusKind | null;
   toast: string | null;
-  story: { title: string; text: string; ids: string[] } | null;
+  story: { title: string; text: string; ids: string[]; chips: { text: string; good: boolean }[] } | null;
   warp: { from: number; to: number; key: number } | null;
   closeStory: () => void;
   hasSave: boolean;
@@ -91,7 +91,7 @@ export const useStore = create<Store>((set, get) => ({
       if (top && 'actorId' in top && top.actorId) ids.push(top.actorId);
       if (top?.kind === 'marriage') { const sp = next.characters[top.actorId]?.spouseId; if (sp) ids.push(sp); }
       if (top?.kind === 'succession') ids.push(next.headId);
-      set({ story: { ...next.lastResult, ids } });
+      set({ story: { ...next.lastResult, ids, chips: E.diffChips(g, next) } });
     }
     const sel = get().selectedId;
     set({ game: next, selectedId: sel && next.characters[sel]?.status === 'alive' ? sel : null, hasSave: true });

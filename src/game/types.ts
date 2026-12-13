@@ -145,6 +145,7 @@ export interface GameEventDef {
   actor?: ActorSpec;
   cond?: (s: GameState) => boolean;
   needsHeirloom?: boolean;
+  crisis?: boolean;
   title: string;
   text: string;
   choices: Choice[];

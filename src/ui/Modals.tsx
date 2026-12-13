@@ -26,8 +26,8 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
   const def = EVENT_MAP[p.eventId];
   const actor = p.actorId ? g.characters[p.actorId] : undefined;
   return (
-    <div className="modal event-modal" role="dialog" aria-label={def.title}>
-      <div className="modal-kicker">{ERAS[g.era].name} · год рода {g.year}</div>
+    <div className={'modal event-modal' + (def.crisis ? ' crisis' : '')} role="dialog" aria-label={def.title}>
+      <div className="modal-kicker">{def.crisis ? <span className="crisis-tag">Кризис</span> : null}{ERAS[g.era].name} · год рода {g.year}</div>
       <h2>{def.title}</h2>
       {actor && (
         <div className="actor-line">
@@ -38,7 +38,7 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
       <p className="story">{E.fillText(g, def.text, p.actorId, p.heirloom)}</p>
       <div className="choices">
         {def.choices.map((ch, i) => {
-          const av = E.choiceAvailable(g, ch);
+          const av = E.choiceAvailable(g, ch, !!def.crisis);
           return (
             <button key={i} className="choice" disabled={!av.ok} onClick={() => apply((s) => E.resolveEvent(s, i), 'choice')}>
               <span className="choice-label">{E.fillText(g, ch.label, p.actorId, p.heirloom)}</span>
@@ -188,6 +188,7 @@ export function StoryCard() {
         <div className="modal-kicker" style={{ justifyContent: 'center' }}>Летопись рода · год {g.year}</div>
         <h2>{story.title}</h2>
         {people.length > 0 && <div className="pair">{people.map((c) => <Portrait key={c.id} c={c} age={E.ageOf(g, c)} era={g.era} size={64} dead={c.status === 'dead'} />)}</div>}
+        {story.chips.length > 0 && <div className="chips">{story.chips.map((c, i) => <span key={i} className={'chip ' + (c.good ? 'good' : 'bad')}>{c.text}</span>)}</div>}
         <p className="story">{story.text}</p>
         <button className="btn primary big" onClick={close} autoFocus>Продолжить</button>
       </div>
