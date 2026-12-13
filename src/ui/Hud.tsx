@@ -181,7 +181,7 @@ function TurnReport() {
           )}
         </div>
       )}
-      {g.lastSummary.lines.length > 0 && <ul>{g.lastSummary.lines.map((l, i) => <li key={i} className={l.startsWith('МИР:') ? 'world' : l.startsWith('НОВАЯ ЭПОХА') ? 'era-line' : ''}>{l.replace(/^МИР: /, '🌍 ')}</li>)}</ul>}
+      {g.lastSummary.lines.length > 0 && <ul>{g.lastSummary.lines.map((l, i) => <li key={i} className={l.startsWith('МИР:') ? 'world-news' : l.startsWith('НОВАЯ ЭПОХА') ? 'era-line' : ''}>{l.replace(/^МИР: /, '🌍 ')}</li>)}</ul>}
     </div>
   );
 }

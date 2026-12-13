@@ -211,6 +211,43 @@ export function StoryCard() {
   );
 }
 
+export function LossCard() {
+  const losses = useStore((s) => s.losses);
+  const close = useStore((s) => s.closeLosses);
+  const g = useStore((s) => s.game);
+  const story = useStore((s) => s.story);
+  if (!g || !losses.length || story || g.queue.length) return null;
+  const people = losses.map((l) => ({ l, c: g.characters[l.id] })).filter((x) => x.c);
+  const dead = people.filter((x) => x.l.kind === 'dead').length;
+  const left = people.length - dead;
+  const title = dead && left ? 'Утраты рода' : dead ? (dead > 1 ? 'Род простился со своими' : `${people[0].c.name} ${people[0].c.sex === 'm' ? 'ушёл' : 'ушла'} из жизни`) : (left > 1 ? 'Они покинули дом' : `${people[0].c.name} ${people[0].c.sex === 'm' ? 'покинул' : 'покинула'} дом`);
+  return (
+    <div className="modal-wrap dim">
+      <div className="modal story-card loss-card" role="dialog" aria-label={title}>
+        <div className="modal-kicker" style={{ justifyContent: 'center' }}>Летопись рода · год {g.year}</div>
+        <h2>{title}</h2>
+        <div className="losses">
+          {people.map(({ l, c }) => {
+            const a = E.ageOf(g, c);
+            return (
+              <div key={c.id} className={'loss ' + l.kind}>
+                <Portrait c={c} age={a} era={g.era} size={56} dead={l.kind === 'dead'} />
+                <div>
+                  <b>{c.name}{l.kind === 'dead' ? ' †' : ''}</b>
+                  <span className="muted small">{a} {ageWord(a)} · {E.relationToHead(g, c)}</span>
+                  <span>{l.kind === 'dead' ? (l.why.charAt(0).toUpperCase() + l.why.slice(1)) : l.why}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <p className="muted small">{dead ? 'Их имена остаются в древе и летописи рода. ' : ''}{left ? 'Ушедшие живы, но больше не живут с семьёй и не наследуют. ' : ''}Пропитание семьи дешевеет на 1,2 за каждого, но рук в доме меньше.</p>
+        <button className="btn primary big" onClick={close} autoFocus>Продолжить</button>
+      </div>
+    </div>
+  );
+}
+
 export function TimeWarp() {
   const w = useStore((s) => s.warp);
   if (!w) return null;

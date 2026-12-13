@@ -1,6 +1,20 @@
 import { ERAS } from './game/data/core';
 import { create } from 'zustand';
 import type { FocusKind, GameState } from './game/types';
+export interface Loss { id: string; kind: 'dead' | 'left'; why: string }
+/** Everyone who died or left between two states, except the head whose death opens the succession card. */
+function lossesBetween(g: GameState, next: GameState, skip: string[]): Loss[] {
+  const out: Loss[] = [];
+  for (const c of Object.values(next.characters)) {
+    const was = g.characters[c.id];
+    if (!was || was.status !== 'alive' || c.status === 'alive' || skip.includes(c.id)) continue;
+    if (c.status === 'dead' && next.queue.some((q) => q.kind === 'succession' && q.deceasedId === c.id)) continue;
+    const why = c.status === 'dead' ? (c.deathCause ?? 'умер' + (c.sex === 'f' ? 'ла' : '')) : (c.notes[c.notes.length - 1]?.text ?? 'Покинул' + (c.sex === 'f' ? 'а' : '') + ' дом.');
+    out.push({ id: c.id, kind: c.status === 'dead' ? 'dead' : 'left', why });
+  }
+  return out;
+}
+let addLosses: (g: GameState, next: GameState, skip: string[]) => void = () => {};
 export interface RelicRef { kind?: 'heirloom' | 'invention'; id: string }
 import * as E from './game/engine';
 import { clearSave, loadGame, loadSettings, saveGame, saveSettings, type Settings } from './game/save';
@@ -28,6 +42,8 @@ interface Store {
   selectedId: string | null;
   relic: RelicRef | null;
   inv: boolean;
+  losses: Loss[];
+  closeLosses: () => void;
   setInv: (v: boolean) => void;
   act: (fn: (g: GameState) => GameState, sfx?: Parameters<typeof audio.sfx>[0]) => void;
   shop: boolean;
@@ -72,6 +88,8 @@ export const useStore = create<Store>((set, get) => ({
   relic: null,
   shop: false,
   inv: false,
+  losses: [],
+  closeLosses: () => set({ losses: [] }),
   setInv: (v) => { audio.sfx('click'); set({ inv: v, shop: false, relic: null, selectedId: null }); },
   act: (fn, sfx = 'chime') => { const before = get().game; get().apply(fn, sfx); const g = get().game; if (g && g !== before && g.lastResult && g.lastResult !== before?.lastResult) get().showToast(g.lastResult.text); },
   setShop: (v) => { audio.sfx('click'); set({ shop: v, inv: false, relic: null, selectedId: null }); },
@@ -87,7 +105,7 @@ export const useStore = create<Store>((set, get) => ({
 
   setScreen: (screen) => set({ screen }),
   setOverlay: (overlay) => { audio.sfx('click'); set({ overlay }); },
-  startDraft: (name) => set({ draft: { ...E.createGame((Math.random() * 1e9) | 0, name), difficulty: get().settings.difficulty ?? 'normal' }, screen: 'newgame' }),
+  startDraft: (name) => set({ draft: { ...E.createGame((Math.random() * 1e9) | 0, name), difficulty: get().settings.difficulty ?? 'normal' }, screen: 'newgame', losses: [] }),
   rerollDraft: (name) => set({ draft: { ...E.createGame((Math.random() * 1e9) | 0, name), difficulty: get().settings.difficulty ?? 'normal' } }),
   confirmFounder: (id) => {
     const d = get().draft; if (!d) return;
@@ -99,7 +117,7 @@ export const useStore = create<Store>((set, get) => ({
   continueGame: () => {
     const g = loadGame(); if (!g) return;
     audio.sfx('chime');
-    set({ game: g, screen: 'game', overlay: null, selectedId: null });
+    set({ game: g, screen: 'game', overlay: null, selectedId: null, losses: [] });
   },
   apply: (fn, sound) => {
     const g = get().game; if (!g) return;
@@ -122,6 +140,8 @@ export const useStore = create<Store>((set, get) => ({
       const ns = newStats(g, next);
       set({ story: { ...next.lastResult, text: next.lastResult.text + (ns.length ? ' ' + statStory(ns) : ''), ids, chips: E.diffChips(g, next) } });
     }
+    const shown = get().story?.ids ?? [];
+    addLosses(g, next, shown);
     const sel = get().selectedId;
     set({ game: next, selectedId: sel && next.characters[sel]?.status === 'alive' ? sel : null, hasSave: true });
   },
@@ -135,6 +155,7 @@ export const useStore = create<Store>((set, get) => ({
     const ns = newStats(g, next);
     if (ns.length && next.phase === 'play') set({ story: { title: 'Род учится', text: statStory(ns), ids: [], chips: [] } });
     else if (!g.eraReady && next.eraReady && next.era < ERAS.length - 1) set({ story: { title: 'Новая эпоха открыта', text: `Мир меняется: наступает эпоха «${ERAS[next.era + 1].name}». ${E.eraStatus(next).keyBy === 'world' ? `«${E.eraStatus(next).keyName}» уже знают другие народы.` : `Род сам открыл «${E.eraStatus(next).keyName}».`} Семья готова сделать шаг, но торопиться не обязательно: кнопка перехода ждёт у цели эпохи, а здесь ещё можно доделать начатое.`, ids: [], chips: [] } });
+    addLosses(g, next, []);
     set({ game: next, focusPicker: null, selectedId: get().selectedId && next.characters[get().selectedId!]?.status === 'alive' ? get().selectedId : null });
   },
   setFocus: (f) => { audio.sfx('click'); get().apply((g) => E.setFocus(g, f)); },
@@ -162,5 +183,7 @@ export const useStore = create<Store>((set, get) => ({
     if (p.difficulty && g && g.difficulty !== p.difficulty) set({ game: { ...g, difficulty: p.difficulty } });
   },
 }));
+
+addLosses = (g, next, skip) => { const l = lossesBetween(g, next, skip); if (l.length) useStore.setState({ losses: [...useStore.getState().losses, ...l] }); };
 
 export function newGameFromScratch() { clearSave(); }
