@@ -1,5 +1,5 @@
 import type { Character, FocusKind, StatKey } from '../game/types';
-import { HAIR, SKIN, faceFor } from '../scene/Character';
+
 import { PAINTED } from '../scene/textures';
 
 const sw = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
@@ -45,28 +45,22 @@ export function Icon({ name, size = 20 }: { name: 'tree' | 'scroll' | 'menu' | '
   );
 }
 
-const ERA_CLOTH = ['#8a6440', '#c9b08a', '#efe8da', '#5a3c26', '#2f2f3a', '#4a8ad8', '#e8eef2'];
 
-/** Tiny painted portrait generated from the character's look. */
-export function Portrait({ c, age, era, size = 44, dead = false }: { c: Character; age: number; era: number; size?: number; dead?: boolean }) {
-  const skin = SKIN[c.look.skin % SKIN.length];
-  const hair = age >= 68 ? '#e8e6e0' : age >= 55 ? '#b8b2a8' : HAIR[c.look.hair % HAIR.length];
-  const child = age < 14;
-  const long = c.sex === 'f';
-  const cloth = ERA_CLOTH[era] ?? '#5a3c26';
+/** Painted hero portrait chosen by sex, age and hair colour. */
+export function portraitFor(c: { sex: 'm' | 'f'; look: Character['look'] }, age: number): string {
+  const h = c.look.hair % 6; // 0 dark brown, 1 brown, 2 auburn, 3 light brown, 4 blond, 5 black
+  if (age < 14) return c.sex === 'm' ? (h === 2 ? 'portrait_k2' : 'portrait_k0') : (h === 3 || h === 4 ? 'portrait_k1' : 'portrait_k3');
+  if (age >= 55) return c.sex === 'm' ? (c.look.beard ? 'portrait_e0' : 'portrait_e1') : (c.look.style % 2 ? 'portrait_e3' : 'portrait_e2');
+  if (c.sex === 'm') return h === 2 ? 'portrait_m3' : h === 3 || h === 4 ? 'portrait_m2' : (h === 5 || c.look.beard) ? 'portrait_m0' : 'portrait_m1';
+  return h === 2 ? 'portrait_f3' : h === 4 ? 'portrait_f2' : h === 1 || h === 3 ? 'portrait_f1' : 'portrait_f0';
+}
+
+export function Portrait({ c, age, size = 44, dead = false }: { c: Character; age: number; era: number; size?: number; dead?: boolean }) {
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" style={{ filter: dead ? 'grayscale(1) brightness(0.7)' : undefined }} aria-hidden>
-      <defs>
-        <clipPath id={'pc' + c.id}><circle cx="24" cy="24" r="21.5" /></clipPath>
-      </defs>
-      <circle cx="24" cy="24" r="23" fill={cloth} />
-      <g clipPath={`url(#pc${c.id})`}>
-        <rect x="0" y="0" width="48" height="48" fill={skin} />
-        <image href={PAINTED[faceFor(c, age)]} x="-2" y={child ? 1 : 3} width="52" height="52" preserveAspectRatio="xMidYMid slice" />
-        <path d="M0 0 H48 V9 Q24 2 0 9 Z" fill={hair} opacity={long ? 1 : 0.95} />
-        {long && <><rect x="0" y="0" width="5" height="48" fill={hair} /><rect x="43" y="0" width="5" height="48" fill={hair} /></>}
-        <path d="M6 48 Q8 41 24 40 Q40 41 42 48 Z" fill={cloth} />
-      </g>
+      <defs><clipPath id={'pc' + c.id}><circle cx="24" cy="24" r="22" /></clipPath></defs>
+      <circle cx="24" cy="24" r="23" fill="#2a1d13" />
+      <image href={PAINTED[portraitFor(c, age)]} x="1" y="1" width="46" height="46" preserveAspectRatio="xMidYMid slice" clipPath={`url(#pc${c.id})`} />
       <circle cx="24" cy="24" r="22.5" fill="none" stroke={dead ? '#666' : '#c9a050'} strokeWidth="2" />
     </svg>
   );
