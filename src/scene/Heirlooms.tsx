@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { HeirloomId, HeirloomOwned } from '../game/types';
 import { HEIRLOOMS } from '../game/data/core';
 import { RELIC_SPOTS } from './layout';
-import { B, Cyl, Sph, latheGeo, P } from './kit';
+import { B, Cyl, GltfProp, Sph, latheGeo, P } from './kit';
 import { mat } from './textures';
 
 const gold = () => mat('#d6a44a', { metal: 0.8, rough: 0.3, emissive: '#3a2400', ei: 0.3 });
@@ -141,6 +141,8 @@ function tokenTexture(icon: string) {
   return t;
 }
 
+const INV_MODEL: Record<string, string> = { knife: 'knife', compass: 'compass_base', glasses: 'magnifying_glass', chronicle: 'journal_closed', writing: 'map_rolled', bronze: 'anvil', lever: 'mallet', steam: 'wrench_A', telegraph: 'handdrill', irrigation: 'bucket_metal', farming: 'shovel' };
+
 export function InventionShelf({ items, onPick }: { items: { id: string; icon: string; name: string }[]; onPick: (id: string) => void }) {
   const [hover, setHover] = useState<string | null>(null);
   // two shelf boards hold every invention in the game (16 each); heirloom models stand in front of them
@@ -160,9 +162,11 @@ export function InventionShelf({ items, onPick }: { items: { id: string; icon: s
             onPointerOut={() => { setHover(null); document.body.style.cursor = ''; }}
             onClick={(e) => { e.stopPropagation(); onPick(it.id); }}>
             <group>
+              {INV_MODEL[it.id] ? <GltfProp name={INV_MODEL[it.id]} p={[0, -0.14, 0]} h={0.26} r={[0, 0.4, 0]} /> : <>
               <mesh castShadow><boxGeometry args={[0.23, 0.23, 0.03]} /><meshStandardMaterial color="#6b4423" /></mesh>
               <mesh position={[0, 0, 0.017]}><planeGeometry args={[0.21, 0.21]} /><meshStandardMaterial map={tokenTexture(it.icon)} roughness={0.6} /></mesh>
               <B p={[0, -0.13, -0.05]} s={[0.1, 0.03, 0.08]} c="#4a2c18" />
+              </>}
             </group>
             {hover === it.id && (
               <Html position={[0, 0.4, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>

@@ -32,6 +32,23 @@ for (const [root, names] of PACKS) {
     await io.write(`public/props/${n}.glb`, doc);
   }
 }
+const V4 = '/home/claude/vendor4';
+const PACKS4 = [
+  [`${V4}/e06d8721-KayKit_Forest_Nature_Pack_1.0_FREE/KayKit_Forest_Nature_Pack_1.0_FREE/Assets/gltf`, ['Tree_1_A_Color1', 'Tree_1_B_Color1', 'Tree_2_A_Color1', 'Tree_2_C_Color1', 'Tree_3_A_Color1', 'Tree_4_A_Color1', 'Tree_4_B_Color1', 'Tree_Bare_1_A_Color1', 'Bush_1_A_Color1', 'Bush_2_B_Color1', 'Bush_4_A_Color1', 'Rock_1_A_Color1', 'Rock_1_E_Color1', 'Rock_2_B_Color1', 'Rock_3_C_Color1', 'Rock_3_H_Color1', 'Grass_1_A_Color1', 'Grass_2_B_Color1']],
+  [`${V4}/8c5da3b4-KayKit_RPGToolsBits_1.0_FREE/KayKit_RPGToolsBits_1.0_FREE/Assets/gltf`, ['anvil', 'axe', 'hammer', 'knife', 'tongs', 'grindstone', 'pickaxe', 'shovel', 'bucket_metal', 'rope_bundle_A', 'journal_open', 'journal_closed', 'map', 'map_rolled', 'magnifying_glass', 'compass_base', 'blueprint_stacked', 'drafting_compass', 'lantern', 'torch', 'saw', 'wrench_A', 'mallet', 'handdrill']],
+];
+for (const [dir, names] of PACKS4) {
+  for (const n of names) {
+    const path = `${dir}/${n}.gltf`;
+    if (!fs.existsSync(path)) { console.log('missing', n); continue; }
+    const doc = await io.read(path);
+    const b = getBounds(doc.getRoot().listScenes()[0]);
+    const key = n.replace('_Color1', '').toLowerCase();
+    sizes[key] = [+(b.max[0] - b.min[0]).toFixed(3), +(b.max[1] - b.min[1]).toFixed(3), +(b.max[2] - b.min[2]).toFixed(3)];
+    await doc.transform(prune(), dedup(), quantize(), meshopt({ encoder: MeshoptEncoder }));
+    await io.write(`public/props/${key}.glb`, doc);
+  }
+}
 const NATURE = ['tree_single_A', 'tree_single_B', 'trees_A_medium', 'trees_B_medium', 'rock_single_A', 'rock_single_B', 'rock_single_C', 'rock_single_E', 'building_well_yellow'];
 for (const [dir, names, ext] of SETS) {
   let list = names;

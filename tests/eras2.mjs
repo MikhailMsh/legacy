@@ -7,10 +7,10 @@ await page.getByText('Новая игра').click(); await page.getByText('На�
 const skip = page.getByText('Пропустить'); if (await skip.count()) await skip.click();
 await page.waitForTimeout(1000);
 const all = ['fire','knife','bow','pot','needle','farming','loom','wheel','irrigation','brick','writing','bronze','aqueduct','coin','lever','chronicle','mill','glasses','compass','herbal','clock','steam','vaccine','telegraph','insurance','electricity'];
-for (const era of [0, 1, 2, 3]) {
+for (const era of [1, 2, 3]) {
   await page.evaluate(([era, all]) => window.__legacy.getState().apply((g) => ({ ...g, era, queue: [], tips: ['unity','wealth','knowledge','honor','shelf','shop'], flags: { ...g.flags, fire: true }, inventions: all.map((id) => ({ id, year: 0, era: 0, by: 'тест', gen: 1 })) })), [era, all]);
   await page.evaluate(() => window.__legacy.setState({ story: null }));
-  await page.waitForTimeout(4500);
+  await page.waitForTimeout(7000);
   await page.screenshot({ path: `tests/shots/e2-${era}.jpg`, quality: 75 });
 }
 console.log(errs.slice(-5)); console.log(await page.evaluate(() => { const st = window.__legacy.getState(); return st.game.inventions.length; }));

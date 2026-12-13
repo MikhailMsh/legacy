@@ -89,24 +89,24 @@ export function Sph({ p, r = 0.1, c, m, s }: { p: V3; r?: number; c?: string; m?
 export function Pine({ p, s = 1 }: { p: V3; s?: number; c?: string }) {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => { if (ref.current) ref.current.rotation.z = Math.sin(clock.elapsedTime * 0.8 + p[0] * 1.7 + p[2]) * 0.02; });
-  return <group ref={ref} position={p}><GltfProp name={Math.abs(Math.round(p[0] + p[2])) % 2 ? 'tree_single_A' : 'tree_single_B'} p={[0, 0, 0]} h={3.4 * s} /></group>;
+  // Forest Nature pack (CC0): tall conifers
+  const v = Math.abs(Math.round(p[0] * 3 + p[2])) % 2;
+  return <group ref={ref} position={p}><GltfProp name={v ? 'tree_4_a' : 'tree_4_b'} p={[0, 0, 0]} h={3.6 * s} r={[0, p[0], 0]} /><GltfProp name="bush_2_b" p={[0.9, 0, 0.5]} h={0.5} /></group>;
 }
 
 export function Tree({ p, s = 1 }: { p: V3; s?: number }) {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => { if (ref.current) ref.current.rotation.z = Math.sin(clock.elapsedTime * 0.7 + p[0]) * 0.025; });
-  // two narrow trees instead of a wide cluster, so the crown never reaches through the house walls
-  return <group ref={ref} position={p}><GltfProp name="tree_single_B" p={[0, 0, 0]} h={3.0 * s} /><GltfProp name="tree_single_A" p={[-0.7, 0, -0.6]} h={2.2 * s} r={[0, 1, 0]} /></group>;
+  // Forest Nature pack (CC0): leafy trees with a bush and a stone at the foot
+  const names = ['tree_1_a', 'tree_2_a', 'tree_3_a', 'tree_1_b', 'tree_2_c'];
+  const v = Math.abs(Math.round(p[0] * 7 + p[2] * 3)) % names.length;
+  return <group ref={ref} position={p}><GltfProp name={names[v]} p={[0, 0, 0]} h={3.2 * s} r={[0, p[2], 0]} /><GltfProp name="bush_4_a" p={[-1.0, 0, 0.8]} h={0.6} /><GltfProp name="rock_1_e" p={[0.9, 0, -0.7]} h={0.35} /></group>;
 }
 
-export function Bush({ p, s = 1, c = '#46702f', flowers }: { p: V3; s?: number; c?: string; flowers?: string }) {
-  return (
-    <group position={p} scale={s}>
-      <mesh geometry={rockGeo(11, 1)} position={[0, 0.25, 0]} scale={[0.5, 0.38, 0.5]} castShadow material={mat(c, { flat: true, rough: 0.9 })} />
-      <mesh geometry={rockGeo(12, 1)} position={[0.3, 0.18, 0.15]} scale={[0.32, 0.26, 0.32]} castShadow material={mat(c, { flat: true, rough: 0.9 })} />
-      {flowers && [[0.1, 0.5, 0.3], [-0.25, 0.45, 0.2], [0.35, 0.4, -0.1], [0.4, 0.35, 0.3]].map((q, i) => <Sph key={i} p={q as V3} r={0.06} m={mat(flowers, { emissive: flowers, ei: 0.15 })} />)}
-    </group>
-  );
+export function Bush({ p, s = 1 }: { p: V3; s?: number; c?: string; flowers?: string }) {
+  const names = ['bush_1_a', 'bush_2_b', 'bush_4_a'];
+  const v = Math.abs(Math.round(p[0] * 5 + p[2] * 2)) % names.length;
+  return <group position={p}><GltfProp name={names[v]} p={[0, 0, 0]} h={0.75 * s} r={[0, p[0], 0]} /><GltfProp name="grass_1_a" p={[0.45, 0, 0.3]} h={0.35} /></group>;
 }
 export function Fern({ p, s = 1, c = '#4f7d33' }: { p: V3; s?: number; c?: string }) {
   return (
@@ -380,4 +380,76 @@ export function GltfProp({ name, p, r = [0, 0, 0], s, h }: { name: string; p: V3
     return () => { alive = false; };
   }, [name]);
   return <group ref={ref} position={p} rotation={r} scale={scale} />;
+}
+
+// ───────── Forest all around the house: GPU instancing, one draw call per tree part ─────────
+interface ForestKind { name: string; h: number; weight: number }
+const FOREST: Record<'wild' | 'park' | 'colony', ForestKind[]> = {
+  wild: [{ name: 'tree_4_a', h: 5.5, weight: 3 }, { name: 'tree_4_b', h: 5.0, weight: 2 }, { name: 'tree_1_a', h: 4.6, weight: 2 }, { name: 'tree_3_a', h: 4.2, weight: 2 }, { name: 'bush_4_a', h: 0.9, weight: 3 }, { name: 'rock_3_c', h: 0.8, weight: 1 }],
+  park: [{ name: 'tree_1_b', h: 4.2, weight: 3 }, { name: 'tree_2_a', h: 4.6, weight: 2 }, { name: 'bush_1_a', h: 0.8, weight: 4 }],
+  colony: [{ name: 'tree_bare_1_a', h: 3.6, weight: 2 }, { name: 'rock_3_h', h: 1.2, weight: 3 }, { name: 'rock_2_b', h: 0.7, weight: 3 }],
+};
+function mulberry(seed: number) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+
+export function Forest({ era }: { era: number }) {
+  const ref = useRef<THREE.Group>(null);
+  useEffect(() => {
+    const kinds = era >= 6 ? FOREST.colony : era === 5 ? FOREST.park : FOREST.wild;
+    const rnd = mulberry(1000 + era);
+    const total = kinds.reduce((a, k) => a + k.weight, 0);
+    const count = era >= 5 ? 70 : 150;
+    // place: a ring around the island; the side facing the camera keeps only low bushes and rocks
+    const spots: { kind: ForestKind; x: number; z: number; rot: number; sc: number }[] = [];
+    let guard = 0;
+    while (spots.length < count && guard++ < count * 20) {
+      const a = rnd() * Math.PI * 2, r = 8 + rnd() * 10;
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      if (Math.abs(x) < 7.4 && Math.abs(z) < 7.4) continue;
+      let pickW = rnd() * total, kind = kinds[0];
+      for (const k of kinds) { pickW -= k.weight; if (pickW <= 0) { kind = k; break; } }
+      const front = x + z > -1 && Math.abs(x - z) < 13; // on the camera's side: nothing tall may hide the house
+      if (front && kind.h > 1.5) continue;
+      spots.push({ kind, x, z, rot: rnd() * Math.PI * 2, sc: 0.8 + rnd() * 0.45 });
+    }
+    let alive = true;
+    const group = ref.current!;
+    const made: THREE.InstancedMesh[] = [];
+    Promise.all(kinds.map((k) => loadProp(k.name).then((g) => ({ k, g })).catch(() => null))).then((loaded) => {
+      if (!alive) return;
+      const m = new THREE.Matrix4(), place = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0);
+      for (const item of loaded) {
+        if (!item) continue;
+        const mine = spots.filter((s) => s.kind === item.k);
+        if (!mine.length) continue;
+        const box = new THREE.Box3().setFromObject(item.g.scene);
+        const unit = item.k.h / Math.max(0.001, box.max.y - box.min.y);
+        item.g.scene.updateMatrixWorld(true);
+        item.g.scene.traverse((o) => {
+          const mesh = o as THREE.Mesh;
+          if (!mesh.isMesh) return;
+          const im = new THREE.InstancedMesh(mesh.geometry, mesh.material, mine.length);
+          mine.forEach((s, i) => {
+            q.setFromAxisAngle(up, s.rot);
+            place.compose(new THREE.Vector3(s.x, 0, s.z), q, new THREE.Vector3().setScalar(unit * s.sc));
+            m.multiplyMatrices(place, mesh.matrixWorld);
+            im.setMatrixAt(i, m);
+          });
+          im.instanceMatrix.needsUpdate = true;
+          im.castShadow = false; im.receiveShadow = false;
+          im.frustumCulled = false;
+          group.add(im); made.push(im);
+        });
+      }
+    });
+    return () => { alive = false; for (const im of made) { group.remove(im); im.dispose(); } };
+  }, [era]);
+  return (
+    <group>
+      {/* the meadow the forest stands on, level with the island top */}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.04, 0]} receiveShadow material={mat(era >= 6 ? '#8a8f96' : era === 5 ? '#6f8f4a' : '#4f6e2e', { map: era >= 6 ? 'dirt' : 'grass', rep: [14, 14] })}>
+        <circleGeometry args={[22, 48]} />
+      </mesh>
+      <group ref={ref} />
+    </group>
+  );
 }

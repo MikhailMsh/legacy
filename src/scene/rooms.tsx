@@ -6,8 +6,7 @@ import type { FocusKind } from '../game/types';
 import { mat } from './textures';
 import {
   Amphora, B, Banner, Barrel, Basket, Bed, Bench, Bookcase, Bush, Candle, Chest, Column, Crate, Cyl, Fern, Fire, P, Pine, Pot,
-  GltfProp, PottedPlant, Rock, Rug, Smoke, Sph, Stool, Table, Torch, Tree, Window, latheGeo, type V3,
-} from './kit';
+  GltfProp, PottedPlant, Rock, Rug, Smoke, Sph, Stool, Table, Torch, Tree, Window, latheGeo, Forest, type V3 } from './kit';
 
 // ───────── station interaction context ─────────
 export interface StationApi { hovered: FocusKind | null; setHovered: (k: FocusKind | null) => void; pick: (k: FocusKind) => void }
@@ -712,12 +711,26 @@ function Future(_: { pr: Progress }) {
   );
 }
 
+// Hand tools (KayKit RPG Tools, CC0) placed at the work and study corners of each era, beside the stations
+const TOOLS: Record<number, [string, V3, number, number][]> = {
+  0: [['axe', [3.9, 0, -2.3], 0.7, 0.5], ['rope_bundle_A', [2.3, 0, -3.8], 0.3, 1.2]],
+  1: [['shovel', [4.2, 0, -2.4], 1.1, 0.3], ['axe', [2.5, 0, -4.1], 0.7, 1.9], ['bucket_metal', [4.0, 0, -1.6], 0.45, 0]],
+  2: [['anvil', [4.1, 0, -2.4], 0.55, -0.6], ['hammer', [2.4, 0, -4.2], 0.45, 0.8], ['map_rolled', [-1.0, 0, -3.6], 0.35, 1.3]],
+  3: [['grindstone', [-3.3, 0, 4.3], 0.9, 0.6], ['anvil', [-1.2, 0, 4.4], 0.55, 0.2], ['journal_open', [-2.5, 0, -3.4], 0.3, 0.4], ['lantern', [-4.3, 0, -3.0], 0.55, 0]],
+  4: [['wrench_A', [4.1, 0, -2.2], 0.4, 0.3], ['blueprint_stacked', [2.4, 0, -4.3], 0.3, 0.9], ['drafting_compass', [-2.5, 0, -3.2], 0.4, 0.3]],
+};
+function StationTools({ era }: { era: number }) {
+  return <>{(TOOLS[era] ?? []).map(([n, p, h, r], i) => <GltfProp key={i} name={n} p={p} h={h} r={[0, r, 0]} />)}</>;
+}
+
 export function EraRoom({ era, pr }: { era: number; pr: Progress }) {
   const R = [Cave, Village, Ancient, Medieval, Industrial, Modern, Future][era] ?? Cave;
   return (
     <group>
       {era === 0 ? <Cave pr={pr} /> : <R pr={pr} />}
       <RelicShelf era={era} />
+      <Forest era={era} />
+      <StationTools era={era} />
       <Sparkles count={40} scale={[9, 3.5, 9]} position={[0, 2, 0]} size={2.2} speed={0.15} opacity={0.5} color={era === 6 ? '#bff6ff' : '#ffd9a0'} />
     </group>
   );
