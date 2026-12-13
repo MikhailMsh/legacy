@@ -15,7 +15,7 @@ for (let i = 0; i < 12; i++) {
   if (await page.locator('.cands').count()) { await page.getByText('Пока не время').click(); continue; }
   if (await page.locator('.event-modal').count()) { await page.locator('.event-modal .choice:not([disabled])').last().click(); continue; }
   if (await page.locator('.era-overlay').count()) { await page.getByText('Войти в новую эпоху').click(); continue; }
-  await page.getByText('Прожить 5 лет').click(); await page.waitForTimeout(300);
+  await page.locator('button.advance').click(); await page.waitForTimeout(300);
 }
 await page.waitForTimeout(1500);
 console.log(JSON.stringify(await page.evaluate(() => window.__legacy.getState().game.ending)));

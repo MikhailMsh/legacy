@@ -19,14 +19,15 @@ await page.locator('.name-row input').fill('Сокола');
 await page.locator('.founder').nth(1).click();
 await page.getByText('Начать историю').click();
 await page.waitForTimeout(500);
-for (let i = 0; i < 3; i++) await page.getByText('Далее').click();
+while (await page.getByText('Далее').count()) await page.getByText('Далее').click();
 await page.getByText('Начать', { exact: true }).click();
 const seen = new Set(); let steps = 0; let reloaded = false; let interacted = 0;
 while (steps++ < 400) {
   const s = await state();
   if (!s) { console.log('no game'); break; }
   if (s.phase === 'ending') break;
-  if (await vis('.era-overlay')) { if (!seen.has('era' + s.era)) { seen.add('era' + s.era); await shot('era-card-' + s.era); } await page.getByText('Войти в новую эпоху').click(); await page.waitForTimeout(1600); await shot('after-era-' + (s.era + 1)); continue; }
+  if (await vis('.story-card')) { if (!seen.has('story')) { seen.add('story'); await shot('story'); } await page.locator('.story-card button').click(); continue; }
+  if (await vis('.era-overlay')) { if (!seen.has('era' + s.era)) { seen.add('era' + s.era); await shot('era-card-' + s.era); } await page.getByText('Войти в новую эпоху').click(); await page.waitForTimeout(3200); await shot('after-era-' + (s.era + 1)); continue; }
   if (await vis('.heirs')) { if (!seen.has('succ')) { seen.add('succ'); await shot('succession'); } await page.locator('.testament').nth(steps % 3).click(); await page.getByText('Утвердить наследника').click(); continue; }
   if (await vis('.cands')) { if (!seen.has('mar')) { seen.add('mar'); await shot('marriage'); } await page.locator('.cand').first().click(); continue; }
   if (await vis('.finale')) { await shot('finale'); await page.locator('.finale .choice').first().click(); continue; }
@@ -40,7 +41,7 @@ while (steps++ < 400) {
   if (s.turn === 6 && !reloaded) { reloaded = true; await page.reload(); await page.waitForTimeout(2500); await page.getByText('Продолжить').click(); await page.waitForTimeout(800); const s2 = await state(); console.log('reload ok:', s2.turn === s.turn, s2.turn); continue; }
   if (s.turn === 8 && !seen.has('chron')) { seen.add('chron'); await page.keyboard.press('l'); await page.waitForTimeout(400); await shot('chronicle'); await page.keyboard.press('Escape'); }
   await page.locator('.focus').nth(s.turn % 4).click();
-  await page.getByText('Прожить 5 лет').click();
+  await page.locator('button.advance').click();
   await page.waitForTimeout(300);
   if (s.turn === 1) await shot('turn-report');
 }

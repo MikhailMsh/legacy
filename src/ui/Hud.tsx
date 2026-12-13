@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import * as E from '../game/engine';
-import { ERAS, FOCUS_ORDER, FOCUS_STAT, HEIRLOOMS, STAT_DESC, STAT_NAMES, TRADITIONS, TRAITS } from '../game/data/core';
+import { ERAS, ERA_GOALS, FOCUS_ORDER, FOCUS_STAT, HEIRLOOMS, STAT_DESC, STAT_NAMES, TRADITIONS, TRAITS } from '../game/data/core';
 import type { StatKey } from '../game/types';
 import { FocusIcon, Icon, Portrait, StatIcon } from './icons';
 import { ageWord } from '../scene/Character';
@@ -51,6 +51,7 @@ export function Hud() {
   const blocked = g.queue.length > 0;
   const gain = E.focusGain(g, g.focus);
   const alive = E.living(g).sort((a, b) => (a.id === g.headId ? -1 : b.id === g.headId ? 1 : E.ageOf(g, b) - E.ageOf(g, a)));
+  const adv = E.advice(g);
   const gen = Math.max(...Object.values(g.characters).filter((c) => c.blood).map((c) => c.generation)) + 1;
 
   return (
@@ -62,7 +63,11 @@ export function Hud() {
             <div className="crest-title">Род {g.familyName}</div>
             <div className="crest-sub">{era.name} · {era.epoch}</div>
             <div className="crest-sub">Год рода {g.year} · поколений: {gen} · глава: <b>{h.name}</b></div>
-            <div className="era-progress" data-tip={prog.label}><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? `К эпохе «${ERAS[g.era + 1].name}»` : 'К финалу'}</span></div>
+            <div className="goal" data-tip={`${ERA_GOALS[g.era].name}: ${ERA_GOALS[g.era].hint}. ${prog.label}`}>
+              <span className="goal-label">Цель эпохи</span>
+              <b>{ERA_GOALS[g.era].name}</b>
+              <div className="era-progress"><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? `Знания ${g.stats.knowledge} / ${ERAS[g.era].knowledgeToNext}` : `Ход ${g.turnsInEra} из 3`}</span></div>
+            </div>
           </div>
         </div>
         <div className="panel stats">
@@ -100,7 +105,7 @@ export function Hud() {
         <div className="panel actions">
           <div className="focus-row">
             {FOCUS_ORDER.map((k) => (
-              <button key={k} className={'focus' + (g.focus === k ? ' on' : '')} onClick={() => setFocus(k)} data-tip={era.focusDesc[k]}>
+              <button key={k} className={'focus' + (g.focus === k ? ' on' : '') + (adv.focus === k && g.focus !== k ? ' suggest' : '')} onClick={() => setFocus(k)} data-tip={era.focusDesc[k]}>
                 <FocusIcon k={k} />
                 <span className="focus-name">{era.focusNames[k]}</span>
                 <span className="focus-stat">{STAT_NAMES[FOCUS_STAT[k]]}</span>
@@ -108,6 +113,7 @@ export function Hud() {
             ))}
           </div>
           <div className="advance-col">
+            <div className="advice" data-tip="Подсказка летописца">{adv.text}</div>
             <div className="advance-hint">+{gain.amount} {STAT_NAMES[gain.stat].toLowerCase()} · −{E.upkeep(g)} достатка на пропитание</div>
             <button className="btn primary advance" disabled={blocked} onClick={() => advance()}>
               Прожить 5 лет <Icon name="next" size={18} />
@@ -123,12 +129,11 @@ function TurnReport() {
   const g = useStore((s) => s.game)!;
   const [hiddenKey, setHiddenKey] = useState('');
   const key = `${g.turn}:${g.lastResult?.text ?? ''}`;
-  if (hiddenKey === key || (!g.lastResult && !g.lastSummary) || g.queue.length) return null;
+  if (hiddenKey === key || !g.lastSummary || !g.lastSummary.lines.length || g.queue.length) return null;
   return (
     <div className="panel report">
       <button className="x" onClick={() => setHiddenKey(key)} aria-label="Закрыть"><Icon name="close" size={14} /></button>
-      {g.lastResult && <><h4>{g.lastResult.title}</h4><p>{g.lastResult.text}</p></>}
-      {g.lastSummary && g.lastSummary.lines.length > 0 && (
+            {g.lastSummary && g.lastSummary.lines.length > 0 && (
         <>
           <h4>Минуло пять лет · год {g.lastSummary.year}</h4>
           <ul>{g.lastSummary.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>

@@ -3,7 +3,7 @@ import type {
   Look, Pending, Sex, Stage, StatKey, TraitId, TraditionId,
 } from './types';
 import {
-  ALL_TRAITS, ERAS, FAMILY_NAMES, FINALE_AFTER, FINAL_ERA, FOCUS_STAT, GOOD_TRAITS, HEIRLOOMS,
+  ALL_TRAITS, ERAS, ERA_GOALS, FAMILY_NAMES, FIRST_DISCOVERY, FINALE_AFTER, FINAL_ERA, FOCUS_STAT, GOOD_TRAITS, HEIRLOOMS,
   MAX_TRADITIONS, MAX_TURNS_IN_ERA, MIN_TURNS_IN_ERA, NAMES, STAT_NAMES, TRADITIONS, TRAITS, YEARS_PER_TURN,
 } from './data/core';
 import { EVENTS, EVENT_MAP } from './data/events';
@@ -129,23 +129,15 @@ export function createGame(seed: number, familyName?: string): GameState {
     stats: { wealth: 32, knowledge: 0, honor: 18, unity: 60 },
     focus: 'craft', characters: {}, nextId: 1, headId: '', heads: [],
     heirlooms: [], lostHeirlooms: [], traditions: [], flags: {}, seenEvents: [], queue: [],
-    chronicle: [], interactedThisTurn: false, phase: 'setup', eraTurns: [0, 0, 0, 0, 0, 0, 0],
+    chronicle: [], interactedThisTurn: false, phase: 'setup', eraTurns: [0, 0, 0, 0, 0, 0, 0], discoveries: [],
   };
   if (!s.familyName) s.familyName = pick(s, FAMILY_NAMES);
-  const elderSex: Sex = rand(s) < 0.5 ? 'm' : 'f';
-  const elder = newChar(s, { name: eraName(s, elderSex), sex: elderSex, birthYear: -randInt(s, 56, 62), generation: 0, traits: randomTraits(s, 2, ['wise', 'pious', 'kind', 'proud', 'hardy']), loyalty: 40 });
-  const father = newChar(s, { name: eraName(s, 'm'), sex: 'm', birthYear: -randInt(s, 29, 33), generation: 1, traits: randomTraits(s, 2, GOOD_TRAITS), loyalty: 50 });
-  if (elderSex === 'm') father.fatherId = elder.id; else father.motherId = elder.id;
-  const mother = newChar(s, { name: eraName(s, 'f'), sex: 'f', birthYear: -randInt(s, 26, 29), generation: 1, traits: randomTraits(s, 2, GOOD_TRAITS), loyalty: 50 });
-  father.spouseId = mother.id; mother.spouseId = father.id;
-  const kidsSex: Sex[] = rand(s) < 0.5 ? ['m', 'f'] : ['f', 'm'];
-  const kidAges = [randInt(s, 8, 10), randInt(s, 3, 5)];
-  kidsSex.forEach((sex, i) => {
-    newChar(s, { name: eraName(s, sex), sex, birthYear: -kidAges[i], generation: 2, fatherId: father.id, motherId: mother.id, traits: randomTraits(s, 1), loyalty: 45, look: randomLook(s, sex, [father, mother]) });
-  });
-  s.headId = father.id;
-  // starting heirloom: the founder's spear
-  s.heirlooms.push({ id: 'spear', year: 0, era: 0, by: father.name });
+  // Two possible founders: a young man and a young woman. The player picks who starts the story alone.
+  const man = newChar(s, { name: eraName(s, 'm'), sex: 'm', birthYear: -randInt(s, 19, 22), generation: 1, traits: randomTraits(s, 2, GOOD_TRAITS), loyalty: 60 });
+  newChar(s, { name: eraName(s, 'f'), sex: 'f', birthYear: -randInt(s, 18, 21), generation: 1, traits: randomTraits(s, 2, GOOD_TRAITS), loyalty: 60 });
+  s.stats = { wealth: 22, knowledge: 0, honor: 10, unity: 55 };
+  s.headId = man.id;
+  s.heirlooms.push({ id: 'spear', year: 0, era: 0, by: man.name });
   return s;
 }
 
@@ -153,14 +145,16 @@ export function createGame(seed: number, familyName?: string): GameState {
 export function chooseFounder(prev: GameState, founderId: string): GameState {
   const s = structuredClone(prev);
   const f = s.characters[founderId];
+  for (const id of Object.keys(s.characters)) if (id !== founderId) delete s.characters[id];
   s.headId = f.id;
   f.wasHead = true;
   s.heads = [f.id];
   s.heirlooms[0].by = f.name;
   s.phase = 'play';
-  log(s, `${f.name} ${f.sex === 'm' ? 'привёл' : 'привела'} семью к скале у реки. Так началась история: ${familyTitle(s)}.`, 'head');
-  s.queue.push({ kind: 'event', eventId: 'mammoth', actorId: f.spouseId });
-  s.seenEvents.push('mammoth');
+  log(s, `${f.name}, ${f.sex === 'm' ? 'одинокий охотник' : 'одинокая охотница'}, ${f.sex === 'm' ? 'нашёл' : 'нашла'} укрытие в пещере у реки. Так началась история: ${familyTitle(s)}.`, 'head');
+  s.queue.push({ kind: 'event', eventId: 'first_fire', actorId: f.id });
+  s.seenEvents.push('first_fire');
+  s.discoveries.push({ name: FIRST_DISCOVERY, by: f.name, year: 0, era: 0 });
   return s;
 }
 
@@ -193,6 +187,7 @@ function deathChance(s: GameState, c: Character): number {
   if (a < 5) p = 0.035; else if (a < 40) p = 0.012; else if (a < 50) p = 0.05; else if (a < 58) p = 0.1;
   else if (a < 65) p = 0.2; else if (a < 72) p = 0.33; else if (a < 80) p = 0.5; else p = 0.75;
   p *= ERAS[s.era].mortality;
+  if (c.id === s.headId && (s.turn <= 6 || livingBlood(s).length <= 1)) p *= s.turn <= 6 ? 0 : 0.3; // the story needs its founder
   if (a >= 58 && s.era >= 5) p *= 0.8; // medicine
   for (const t of c.traits) p *= TRAITS[t].mortality ?? 1;
   if (s.stats.wealth < 10) p *= 1.6;
@@ -621,6 +616,10 @@ export function resolveEra(prev: GameState): GameState {
   if (!top || top.kind !== 'era') return prev;
   const s = structuredClone(prev);
   s.queue.shift();
+  const goal = ERA_GOALS[top.from];
+  const h = head(s);
+  s.discoveries.push({ name: goal.name, by: h.name, year: s.year, era: top.from });
+  log(s, `Открытие рода: «${goal.name}». ${h.name} ${h.sex === 'm' ? goal.m : goal.f} и ${h.sex === 'm' ? 'передал' : 'передала'} это знание детям.`, 'era');
   s.era = top.to;
   s.turnsInEra = 0;
   addStat(s, 'wealth', 6);
@@ -643,6 +642,7 @@ export function resolveFinale(prev: GameState, choice: FinaleChoice): GameState 
   s.queue = [];
   s.phase = 'ending';
   s.ending = { kind: 'complete', choice, era: s.era, year: s.year };
+  if (choice === 'ai') s.discoveries.push({ name: ERA_GOALS[6].name, by: head(s).name, year: s.year, era: 6 });
   log(s, `Последняя глава: ${FINALE_CHOICES.find((c) => c.id === choice)!.label.toLowerCase()}.`, 'era');
   return s;
 }
@@ -699,3 +699,23 @@ export function eraProgress(s: GameState) {
 }
 
 export { relationTo };
+
+export interface Advice { text: string; focus?: FocusKind }
+/** One clear next step for the player. */
+export function advice(s: GameState): Advice {
+  const h = head(s);
+  const era = ERAS[s.era];
+  const hasSpouse = !!(h.spouseId && s.characters[h.spouseId]?.status === 'alive');
+  const kids = livingBlood(s).filter((c) => c.id !== h.id).length;
+  if (s.queue.length) return { text: 'Примите решение в открытом событии.' };
+  if (s.stats.wealth <= 12) return { text: `Запасы на исходе! Выберите «${era.focusNames.craft}», иначе начнутся голод и болезни.`, focus: 'craft' };
+  if (!hasSpouse && kids === 0) return { text: `${h.name} пока ${h.sex === 'm' ? 'один' : 'одна'}. Нажмите «Прожить 5 лет»: скоро придёт сватовство, без детей род угаснет.` };
+  if (kids === 0) return { text: 'Род держится на одном человеке. Ждите детей: «Костёр»/очаг поднимает Единство, а с ним и шанс рождения.', focus: 'hearth' };
+  if (s.stats.unity < 25) return { text: `Семья ссорится, родные могут уйти. Выберите «${era.focusNames.hearth}».`, focus: 'hearth' };
+  if (s.era < 6) {
+    const need = ERAS[s.era].knowledgeToNext;
+    if (s.stats.knowledge < need) return { text: `Цель эпохи — «${ERA_GOALS[s.era].name}»: нужно ${need - s.stats.knowledge} знаний. Выберите «${era.focusNames.lore}».`, focus: 'lore' };
+    return { text: `Знаний хватает для открытия «${ERA_GOALS[s.era].name}». Проживите ещё ход — эпоха сменится.` };
+  }
+  return { text: 'Последняя глава близко: проживите оставшиеся годы и решите судьбу рода.' };
+}

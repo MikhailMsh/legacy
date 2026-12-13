@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 // Hand-painted textures generated in Figma AI (see README). Fallback: procedural canvas painters below.
-const files = import.meta.glob('../assets/tex/*.jpg', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const files = import.meta.glob('../assets/tex/*.{jpg,png}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export const PAINTED: Record<string, string> = {};
-for (const [path, url] of Object.entries(files)) PAINTED[path.split('/').pop()!.replace('.jpg', '')] = url;
+for (const [path, url] of Object.entries(files)) PAINTED[path.split('/').pop()!.replace(/\.(jpg|png)$/, '')] = url;
 const loader = new THREE.TextureLoader();
 
 // Procedurally painted textures, generated once and cached.
@@ -271,7 +271,7 @@ export function mat(color: string, o: MatOpts = {}): THREE.Material {
   if (hit) return hit;
   let m: THREE.Material;
   // painted textures already carry their colour: soften tints so they don't turn muddy
-  if (o.map && PAINTED[o.map] && o.map !== 'fabric') color = '#' + new THREE.Color(color).lerp(new THREE.Color('#ffffff'), o.map === 'fur' ? 0.45 : 0.62).getHexString();
+  if (o.map && PAINTED[o.map] && o.map !== 'fabric' && o.map !== 'tunic') color = '#' + new THREE.Color(color).lerp(new THREE.Color('#ffffff'), o.map === 'fur' || o.map === 'leather' ? 0.45 : o.map.startsWith('face') ? 0.55 : 0.62).getHexString();
   if (o.basic) {
     m = new THREE.MeshBasicMaterial({ color, transparent: o.opacity !== undefined, opacity: o.opacity ?? 1, toneMapped: false, depthWrite: o.opacity === undefined, side: o.side ?? THREE.FrontSide });
   } else {
@@ -285,4 +285,27 @@ export function mat(color: string, o: MatOpts = {}): THREE.Material {
   }
   mcache.set(key, m);
   return m;
+}
+
+// soft radial glow for fire halos
+let glowTex: THREE.Texture | null = null;
+export function glow(): THREE.Texture {
+  if (glowTex) return glowTex;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const grd = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grd.addColorStop(0, 'rgba(255,220,140,1)'); grd.addColorStop(0.35, 'rgba(255,140,40,0.45)'); grd.addColorStop(1, 'rgba(255,80,0,0)');
+  g.fillStyle = grd; g.fillRect(0, 0, 128, 128);
+  glowTex = new THREE.CanvasTexture(c); glowTex.colorSpace = THREE.SRGBColorSpace;
+  return glowTex;
+}
+const spriteCache = new Map<string, THREE.SpriteMaterial>();
+export function flameMat(opacity: number, additive = false) {
+  const k = opacity + ':' + additive;
+  if (!spriteCache.has(k)) spriteCache.set(k, new THREE.SpriteMaterial({ map: tex('flame'), transparent: true, opacity, depthWrite: false, toneMapped: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  return spriteCache.get(k)!;
+}
+export function glowMat() {
+  if (!spriteCache.has('glow')) spriteCache.set('glow', new THREE.SpriteMaterial({ map: glow(), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
+  return spriteCache.get('glow')!;
 }

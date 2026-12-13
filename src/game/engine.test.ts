@@ -14,6 +14,13 @@ function start(seed = 1) {
   return chooseFounder(s, founder.id);
 }
 
+/** Play until the founder has a family (at least 3 blood relatives). */
+function grow(seed: number) {
+  let s = start(seed);
+  for (let i = 0; i < 60 && s.phase === 'play' && (livingBlood(s).length < 3 || s.queue.length); i++) s = s.queue.length ? resolveTop(s) : advanceTurn(s, 'hearth');
+  return s;
+}
+
 /** Resolve whatever is on top of the queue using deterministic pseudo-random picks. */
 function resolveTop(s: GameState, policy: 'random' | 'reckless' = 'random'): GameState {
   const top = s.queue[0];
@@ -53,14 +60,20 @@ function playToEnd(seed: number, policy: 'random' | 'reckless' = 'random') {
 }
 
 describe('новая игра', () => {
-  it('создаёт семью из пяти человек с главой и реликвией', () => {
-    const s = createGame(42);
-    expect(Object.keys(s.characters)).toHaveLength(5);
-    expect(s.phase).toBe('setup');
-    expect(s.heirlooms[0].id).toBe('spear');
-    const kids = Object.values(s.characters).filter((c) => c.generation === 2);
-    expect(kids).toHaveLength(2);
-    kids.forEach((k) => expect(ageOf(s, k)).toBeLessThan(14));
+  it('начинается с двух возможных основателей, в игру входит один', () => {
+    const d = createGame(42);
+    expect(Object.keys(d.characters)).toHaveLength(2);
+    expect(d.phase).toBe('setup');
+    expect(d.heirlooms[0].id).toBe('spear');
+    const s = start(42);
+    expect(Object.keys(s.characters)).toHaveLength(1);
+    expect(s.queue[0]).toMatchObject({ kind: 'event', eventId: 'first_fire' });
+    expect(s.discoveries[0].name).toBe('Огонь');
+  });
+  it('одинокий основатель вскоре получает сватовство и детей', () => {
+    const s = grow(5);
+    expect(Object.values(s.characters).some((c) => !c.blood)).toBe(true);
+    expect(livingBlood(s).length).toBeGreaterThanOrEqual(2);
   });
   it('детерминирована по сиду', () => {
     expect(serialize(createGame(7))).toBe(serialize(createGame(7)));
@@ -93,9 +106,11 @@ describe('ход и время', () => {
     expect(advanceTurn(s)).toBe(s);
   });
   it('персонажи стареют, а личное взаимодействие доступно раз в ход', () => {
-    let s = start(9);
+    let s = grow(9);
+    for (let seed = 10; living(s).length < 2 || s.phase !== 'play'; seed++) s = grow(seed);
     while (s.queue.length) s = resolveTop(s);
-    const kid = living(s).find((c) => ageOf(s, c) < 14)!;
+    const kid = living(s).find((c) => c.id !== s.headId)!;
+    expect(kid).toBeTruthy();
     const a0 = ageOf(s, kid);
     const s1 = interact(s, kid.id);
     expect(s1.interactedThisTurn).toBe(true);
@@ -108,7 +123,7 @@ describe('ход и время', () => {
 
 describe('рождение, смерть, наследование', () => {
   it('смерть главы требует выбора наследника, а наследник становится главой', () => {
-    let s = start(11);
+    let s = grow(11);
     while (s.queue.length) s = resolveTop(s);
     s = structuredClone(s);
     killCharacter(s, s.characters[s.headId], 'тест');

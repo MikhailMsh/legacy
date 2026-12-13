@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import * as E from '../game/engine';
-import { ERAS, FAMILY_NAMES, HEIRLOOMS, TRADITIONS, TRAITS } from '../game/data/core';
+import { ERAS, FAMILY_NAMES, HEIRLOOMS, TRADITIONS } from '../game/data/core';
+import { TraitList } from './Modals';
 import type { Character, GameState } from '../game/types';
 import { Icon, Portrait } from './icons';
 import { CharacterInfo } from './Hud';
@@ -39,7 +40,6 @@ export function NewGame() {
   const [pick, setPick] = useState<string | null>(null);
   useEffect(() => { setPick(founders.find((c) => c.sex === 'm')?.id ?? null); }, [draft]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!draft) return null;
-  const others = Object.values(draft.characters).filter((c) => c.generation !== 1);
   const clean = name.trim().slice(0, 18);
   const start = () => {
     if (!pick || !clean) return;
@@ -60,26 +60,20 @@ export function NewGame() {
             <button className="icon-btn" onClick={() => setName(FAMILY_NAMES[Math.floor(Math.random() * FAMILY_NAMES.length)])} data-tip="Случайное имя"><Icon name="dice" /></button>
           </div>
         </label>
-        <h3>Кто поведёт семью?</h3>
-        <p className="muted small">Глава рода принимает решения. Его черты усиливают занятия семьи и могут перейти к наследникам.</p>
+        <h3>Кто начнёт историю?</h3>
+        <p className="muted small">Двенадцать тысяч лет назад. Гроза, лес и волки. Один человек бежит к скале у реки — с него начнётся род. Его черты помогут в делах и перейдут к потомкам.</p>
         <div className="founders">
           {founders.map((c) => (
             <button key={c.id} className={'founder' + (pick === c.id ? ' on' : '')} onClick={() => { audio.sfx('click'); setPick(c.id); }}>
               <Portrait c={c} age={E.ageOf(draft, c)} era={0} size={72} />
               <b>{c.name}</b>
-              <span>{E.ageOf(draft, c)} {ageWord(E.ageOf(draft, c))} · {c.sex === 'm' ? 'отец' : 'мать'}</span>
-              <div className="traits">{c.traits.map((t) => <span key={t} className="trait" data-tip={TRAITS[t].desc}>{TRAITS[t].name}</span>)}</div>
+              <span>{E.ageOf(draft, c)} {ageWord(E.ageOf(draft, c))} · {c.sex === 'm' ? 'охотник' : 'охотница'}</span>
+              <TraitList ids={c.traits} />
             </button>
           ))}
         </div>
         <div className="family-line">
-          {others.map((c) => (
-            <div key={c.id} className="kin-chip" data-tip={c.traits.map((t) => TRAITS[t].name).join(', ') || 'без особых черт'}>
-              <Portrait c={c} age={E.ageOf(draft, c)} era={0} size={36} />
-              <span>{c.name}, {E.ageOf(draft, c)}</span>
-            </div>
-          ))}
-          <button className="btn ghost small" onClick={() => { audio.sfx('click'); reroll(clean); }}><Icon name="dice" size={16} /> Другая семья</button>
+          <button className="btn ghost small" onClick={() => { audio.sfx('click'); reroll(clean); }}><Icon name="dice" size={16} /> Другие герои</button>
         </div>
         <div className="row-end">
           <button className="btn ghost" onClick={() => setScreen('menu')}>Назад</button>
@@ -92,8 +86,9 @@ export function NewGame() {
 
 // ───────── Intro / onboarding ─────────
 const INTRO = [
+  { t: 'История начинается с огня', p: 'Один человек, гроза и тёмная пещера. Из этой искры вырастет целый род, и каждое поколение будет делать новое открытие: земледелие, письмо, книгу, машину, электричество, компьютер. Последнее открытие — искусственный разум — расскажет историю рода всему миру.' },
   { t: 'Добро пожаловать в LEGACY', p: 'Вы ведёте один род через тысячелетия: от костра под скалой до звёздных колоний. Время здесь течёт как в легенде: за жизнь рода проходят века, а дом меняется вместе с миром.' },
-  { t: 'Каждый ход — пять лет', p: 'Выберите, чем занят род: нажмите на костёр, мастерскую, место знаний или место общины прямо в доме (или на кнопки внизу). Затем нажмите «Прожить 5 лет». Дети растут, старики уходят, рождаются новые поколения.' },
+  { t: 'Каждый ход — пять лет', p: 'Слева вверху — цель эпохи, внизу — подсказка, что делать сейчас. Выберите, чем занят род: нажмите на костёр, мастерскую, место знаний или место общины прямо в доме (или на кнопки внизу). Затем нажмите «Прожить 5 лет». Дети растут, старики уходят, рождаются новые поколения.' },
   { t: 'Решения и их цена', p: 'События требуют выбора. Под каждым вариантом показаны последствия. Реликвии и традиции остаются с родом навсегда, а обиды и вражда возвращаются спустя поколения.' },
   { t: 'Род должен жить', p: 'Когда глава умирает, вы выбираете наследника и завет. Знания приближают новую эпоху. Если не останется ни одного кровного потомка, род угаснет. Доведите историю до последней главы!' },
 ];
@@ -229,6 +224,8 @@ export function Chronicle() {
           {entries.length ? entries.map((e, i) => <div key={i} className={'ce ' + e.kind}><span>{e.year}</span><p>{e.text}</p></div>) : <p className="muted">Эта эпоха ещё не наступила.</p>}
         </div>
         <div className="panel chron-side">
+          <h3>Открытия рода</h3>
+          <div className="discoveries">{(g.discoveries ?? []).map((d, i) => <span key={i} className="disc" data-tip={`${d.by}, год рода ${d.year}`}>{d.name}</span>)}</div>
           <h3>Реликвии</h3>
           {g.heirlooms.length ? g.heirlooms.map((h) => <div key={h.id} className="relic-row"><b>{HEIRLOOMS[h.id].name}</b><span>{ERAS[h.era].name}</span></div>) : <p className="muted small">Пока нет.</p>}
           {g.lostHeirlooms.length > 0 && <p className="muted small">Утрачены: {g.lostHeirlooms.map((h) => HEIRLOOMS[h.id].name).join(', ')}</p>}
@@ -334,6 +331,7 @@ export function Ending() {
           ? `В эпоху «${ERAS[end.era].name}» не осталось ни одного кровного потомка, кто мог бы продолжить род. ${sum.branches > 0 ? `Но ${sum.branches} ${sum.branches === 1 ? 'ветвь' : 'ветви'}, когда-то ушедшие из дома, живут где-то в мире, и, быть может, однажды кто-то из них найдёт эту летопись.` : 'Дом опустел, а реликвии разошлись по чужим рукам.'}`
           : EPILOGUE[end.choice ?? 'ai']}</p>
         {!extinct && <p className="story">{DOMINANT[sum.dominant]}</p>}
+        <div className="discoveries">{(g.discoveries ?? []).map((d, i) => <span key={i}>{i > 0 && <span className="disc-arrow">→ </span>}<span className="disc" data-tip={`${d.by}, год рода ${d.year}`}>{d.name}</span></span>)}</div>
         <div className="end-stats">
           <div><b>{sum.generations}</b><span>поколений</span></div>
           <div><b>{sum.heads.length}</b><span>глав рода</span></div>

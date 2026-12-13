@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from './store';
 import { World } from './scene/World';
 import { Hud } from './ui/Hud';
-import { QueueModal } from './ui/Modals';
+import { QueueModal, StoryCard, TimeWarp } from './ui/Modals';
 import { About, Chronicle, Ending, FamilyTree, Intro, MainMenu, NewGame, Pause, Settings } from './ui/Screens';
 import { FOCUS_ORDER } from './game/data/core';
 import { audio } from './audio/audio';
@@ -31,6 +31,7 @@ export default function App() {
   const overlay = useStore((s) => s.overlay);
   const game = useStore((s) => s.game);
   const toast = useStore((s) => s.toast);
+  useStore((s) => s.story);
   const era = game?.era ?? 0;
 
   useEffect(() => { audio.setEra(era); }, [era]);
@@ -65,7 +66,8 @@ export default function App() {
       {screen === 'menu' && <MainMenu />}
       {screen === 'newgame' && <NewGame />}
       {inGame && !ended && <Hud />}
-      {inGame && !ended && !overlay && <QueueModal />}
+      {inGame && !ended && !overlay && !useStore.getState().story && <QueueModal />}
+      {inGame && !overlay && <StoryCard />}
       {ended && !overlay && <Ending />}
       {overlay === 'tree' && inGame && <FamilyTree />}
       {overlay === 'chronicle' && inGame && <Chronicle />}
@@ -73,6 +75,7 @@ export default function App() {
       {overlay === 'settings' && <Settings />}
       {overlay === 'about' && <About />}
       {overlay === 'intro' && <Intro />}
+      <TimeWarp />
       {toast && <div className="toast">{toast}</div>}
       <Tooltip />
     </div>

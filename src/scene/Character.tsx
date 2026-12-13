@@ -77,17 +77,20 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
   const hairCol = age >= 68 ? '#e8e6e0' : age >= 55 ? '#b8b2a8' : HAIR[c.look.hair % HAIR.length];
   const o = outfitFor(era, c, age);
   const longDress = o.dress && era !== 0 && era !== 5;
+  const faceKey = child ? 'face_c' : elder ? (c.sex === 'm' ? 'face_e' : 'face_f') : c.sex === 'm' ? 'face_m' : 'face_f';
+  const topMap = o.furTop ? 'fur' : era === 6 ? 'suit' : era === 1 || era === 3 ? 'tunic' : 'fabric';
   const m = useMemo(() => ({
     skin: mat(skin, { rough: 0.7 }),
+    face: mat(skin, { map: faceKey, rough: 0.7 }),
     hair: mat(hairCol, { rough: 0.8 }),
-    top: o.furTop ? mat(o.top, { map: 'fur' }) : mat(o.top, { map: 'fabric' }),
-    bottom: mat(o.bottom, { map: 'fabric' }),
-    accent: mat(o.accent),
-    boots: mat(o.boots, { rough: 0.6 }),
-    belt: mat('#4a2c18', { rough: 0.6 }),
+    top: mat(o.top, { map: topMap }),
+    bottom: mat(o.bottom, { map: era >= 4 ? 'fabric' : era === 0 ? 'leather' : 'tunic' }),
+    accent: mat(o.accent, { map: era === 3 ? 'leather' : undefined }),
+    boots: mat(o.boots, { map: era === 6 ? 'suit' : 'leather', rough: 0.6 }),
+    belt: mat('#6b4426', { map: 'leather' }),
     eye: mat('#1a1410', { rough: 0.3 }),
     white: mat('#f6f2ea'),
-  }), [skin, hairCol, o.top, o.bottom, o.accent, o.boots, o.furTop]);
+  }), [skin, hairCol, o.top, o.bottom, o.accent, o.boots, faceKey, topMap, era]);
   const sleeve = o.sleeves === 'skin' ? m.skin : m.top;
 
   // initial position
@@ -208,12 +211,7 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
           {/* head */}
           <mesh position={[0, 1.29, 0]} material={m.skin}><cylinderGeometry args={[0.06, 0.07, 0.1, 8]} /></mesh>
           <group ref={headRef} position={[0, 1.46, 0]} scale={headScale}>
-            <mesh scale={[1.05, 1.1, 1.02]} material={m.skin} castShadow><sphereGeometry args={[0.17, 18, 14]} /></mesh>
-            {[-1, 1].map((sx) => <mesh key={'e' + sx} position={[sx * 0.058, 0.02, 0.152]} material={m.eye}><sphereGeometry args={[0.024, 8, 6]} /></mesh>)}
-            {[-1, 1].map((sx) => <mesh key={'w' + sx} position={[sx * 0.064, 0.03, 0.16]} material={m.white}><sphereGeometry args={[0.008, 6, 4]} /></mesh>)}
-            {[-1, 1].map((sx) => <mesh key={'b' + sx} position={[sx * 0.06, 0.075, 0.155]} rotation={[0, 0, sx * -0.15]} material={m.hair}><boxGeometry args={[0.06, 0.014, 0.02]} /></mesh>)}
-            <mesh position={[0, -0.025, 0.168]} material={m.skin}><sphereGeometry args={[0.028, 8, 6]} /></mesh>
-            <mesh position={[0, -0.085, 0.152]} material={mat('#8a4a3a')}><boxGeometry args={[0.05, 0.012, 0.01]} /></mesh>
+            <mesh scale={[1.05, 1.1, 1.02]} material={m.face} castShadow><sphereGeometry args={[0.17, 28, 20]} /></mesh>
             {[-1, 1].map((sx) => <mesh key={'r' + sx} position={[sx * 0.168, 0, 0]} scale={[0.5, 1, 0.8]} material={m.skin}><sphereGeometry args={[0.04, 8, 6]} /></mesh>)}
             {/* hair */}
             {!bald && <mesh position={[0, 0.035, -0.012]} scale={[1.07, 1.06, 1.08]} material={m.hair} castShadow><sphereGeometry args={[0.172, 16, 10, 0, Math.PI * 2, 0, hairStyle === 0 ? Math.PI * 0.42 : Math.PI * 0.55]} /></mesh>}

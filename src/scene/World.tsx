@@ -131,17 +131,41 @@ function Diorama({ interactive }: { interactive: boolean }) {
   const roomRef = useRef<THREE.Group>(null);
   const t = useRef(0);
 
+  const ringRef = useRef<THREE.Mesh>(null);
+  const ringT = useRef(9);
   useEffect(() => {
     if (era === shown) return;
     setLeaving(true);
-    const id = setTimeout(() => { setShown(era); setLeaving(false); t.current = 0; }, 900);
+    ringT.current = 0;
+    const id = setTimeout(() => { setShown(era); setLeaving(false); t.current = 0; ringT.current = 0; }, 1400);
     return () => clearTimeout(id);
   }, [era, shown]);
 
-  useFrame((_, dt) => {
+  useFrame((_, dtRaw) => {
+    const dt = Math.min(dtRaw, 0.05);
     const g = roomRef.current; if (!g) return;
-    if (leaving) { g.position.y = THREE.MathUtils.lerp(g.position.y, -4, dt * 3); g.scale.y = THREE.MathUtils.lerp(g.scale.y, 0.2, dt * 3); }
-    else { t.current += dt; g.position.y = THREE.MathUtils.lerp(g.position.y, 0, Math.min(1, dt * 5)); g.scale.y = THREE.MathUtils.lerp(g.scale.y, 1, Math.min(1, dt * 5)); }
+    if (leaving) {
+      g.rotation.y += dt * (2 + g.rotation.y * 3);
+      const k = THREE.MathUtils.lerp(g.scale.x, 0.25, dt * 2.2);
+      g.scale.set(k, k, k);
+      g.position.y = THREE.MathUtils.lerp(g.position.y, -5, dt * 1.8);
+    } else {
+      t.current += dt;
+      if (t.current < dt * 1.5) { g.rotation.y = -Math.PI * 1.5; g.scale.setScalar(0.3); g.position.y = -4; }
+      g.rotation.y = THREE.MathUtils.lerp(g.rotation.y, 0, Math.min(1, dt * 3.2));
+      if (Math.abs(g.rotation.y) < 0.002) g.rotation.y = 0;
+      const k = THREE.MathUtils.lerp(g.scale.x, 1, Math.min(1, dt * 3.5));
+      g.scale.set(k, k, k);
+      g.position.y = THREE.MathUtils.lerp(g.position.y, 0, Math.min(1, dt * 4));
+    }
+    const r = ringRef.current;
+    if (r) {
+      ringT.current += dt;
+      const p = ringT.current / 1.3;
+      r.visible = p < 1;
+      r.scale.setScalar(0.5 + p * 14);
+      (r.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.9 * (1 - p));
+    }
   });
 
   const api: StationApi = useMemo(() => ({
@@ -163,7 +187,11 @@ function Diorama({ interactive }: { interactive: boolean }) {
         <EraRoom key={shown} era={shown} />
         {game && <Heirlooms key={'h' + shown} owned={game.heirlooms} onPick={(h) => interactive && setRelic(h)} />}
       </group>
-      {leaving && <Sparkles count={160} scale={[11, 4, 11]} position={[0, 1.5, 0]} size={6} speed={2} color="#ffe2a8" />}
+      {leaving && <Sparkles count={260} scale={[12, 8, 12]} position={[0, 3, 0]} size={8} speed={3.5} color="#ffe2a8" />}
+      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.3, 0]} visible={false}>
+        <torusGeometry args={[1, 0.06, 8, 96]} />
+        <meshBasicMaterial color="#ffd77a" transparent opacity={0} toneMapped={false} depthWrite={false} blending={THREE.AdditiveBlending} />
+      </mesh>
       {game && !leaving && chars.slice(0, 18).map((c) => (
         <CharacterModel key={c.id} c={c} age={ageOf(game, c)} era={shown} focus={game.focus} isHead={c.id === game.headId}
           selected={c.id === selectedId} onPick={(id) => interactive && select(id)} />

@@ -2,13 +2,23 @@ import { useState } from 'react';
 import { useStore } from '../store';
 import * as E from '../game/engine';
 import { EVENT_MAP } from '../game/data/events';
-import { ERAS, HEIRLOOMS, TRAITS } from '../game/data/core';
+import { ERAS, ERA_GOALS, FOCUS_STAT, HEIRLOOMS, STAT_NAMES, TRAITS } from '../game/data/core';
 import type { GameState, Pending } from '../game/types';
 import { Portrait } from './icons';
 import { ageWord } from '../scene/Character';
 
 function Traits({ ids }: { ids: string[] }) {
   return <div className="traits">{ids.map((t) => <span key={t} className={'trait' + (t === 'frail' || t === 'restless' ? ' bad' : '')} title={TRAITS[t as keyof typeof TRAITS].desc}>{TRAITS[t as keyof typeof TRAITS].name}</span>)}</div>;
+}
+
+export function TraitList({ ids }: { ids: string[] }) {
+  return (
+    <div className="trait-desc">
+      {ids.map((t) => { const d = TRAITS[t as keyof typeof TRAITS]; return (
+        <div key={t} className={t === 'frail' || t === 'restless' ? 'bad' : ''}><b>{d.name}</b> — {d.desc}{d.focus ? ` (+${STAT_NAMES[FOCUS_STAT[d.focus]]})` : ''}</div>
+      ); })}
+    </div>
+  );
 }
 
 function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event' }> }) {
@@ -51,14 +61,18 @@ function MarriageCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'mar
     <div className="modal" role="dialog" aria-label="Сватовство">
       <div className="modal-kicker">Сватовство</div>
       <h2>{who.name} ищет {who.sex === 'm' ? 'невесту' : 'жениха'}</h2>
-      <p className="story">{who.name} ({E.ageOf(g, who)} {ageWord(E.ageOf(g, who))}) в возрасте, когда пора создавать семью. Соседи предлагают две партии. Черты супруга могут перейти к детям.</p>
+      <p className="story">{who.id === g.headId && !Object.values(g.characters).some((c) => c.spouseId === who.id) && g.turn <= 2
+        ? `Однажды у реки ${who.name} ${who.sex === 'm' ? 'встретил' : 'встретила'} людей из соседнего племени. Двое из них не сводят с ${who.sex === 'm' ? 'него' : 'неё'} глаз. С кем ${who.name} разделит огонь?`
+        : `${who.name} (${E.ageOf(g, who)} ${ageWord(E.ageOf(g, who))}) в возрасте, когда пора создавать семью. Есть две партии.`}</p>
+      <p className="muted small">Супруг войдёт в род и будет жить в доме. Каждая его черта с шансом 30% перейдёт к детям. Знатный род даёт +6 Славы.</p>
       <div className="cands">
         {p.candidates.map((c, i) => (
           <button key={i} className="cand" onClick={() => apply((s) => E.resolveMarriage(s, i), 'chime')}>
             <Portrait c={{ id: 'cand' + i, look: c.look, sex: c.sex } as never} age={c.age} era={g.era} size={56} />
             <b>{c.name}</b>
             <span>{c.age} {ageWord(c.age)}{c.noble ? ' · знатный род' : ''}</span>
-            <Traits ids={c.traits} />
+            <TraitList ids={c.traits} />
+            <span className="btn primary small">Выбрать</span>
           </button>
         ))}
       </div>
@@ -119,8 +133,11 @@ function EraCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'era' }> 
     <div className="era-overlay" role="dialog" aria-label={e.name}>
       <div className="era-card">
         <div className="modal-kicker">Минули века · {e.epoch}</div>
+        <div className="modal-kicker" style={{ justifyContent: 'center' }}>Открытие рода · {ERA_GOALS[p.from].name}</div>
+        <p><b>{E.head(g).name}</b> {E.head(g).sex === 'm' ? ERA_GOALS[p.from].m : ERA_GOALS[p.from].f} и {E.head(g).sex === 'm' ? 'передал' : 'передала'} это знание детям.</p>
         <h1>{e.name}</h1>
         <p>{e.intro}</p>
+        <p className="muted">Новая цель: «{ERA_GOALS[p.to].name}» — {ERA_GOALS[p.to].hint}.</p>
         <p className="muted">Реликвии рода ({g.heirlooms.length}) и традиции ({g.traditions.length}) переходят в новую эпоху. Дом перестроится вместе с миром.</p>
         <button className="btn primary big" onClick={() => apply((s) => E.resolveEra(s), 'era')}>Войти в новую эпоху</button>
       </div>
@@ -157,4 +174,40 @@ export function QueueModal() {
     : <FinaleCard g={g} />;
   if (p.kind === 'era') return body;
   return <div className="modal-wrap" key={g.turn + ':' + g.queue.length}>{body}</div>;
+}
+
+export function StoryCard() {
+  const story = useStore((s) => s.story);
+  const close = useStore((s) => s.closeStory);
+  const g = useStore((s) => s.game);
+  if (!story || !g) return null;
+  const people = story.ids.map((id) => g.characters[id]).filter(Boolean);
+  return (
+    <div className="modal-wrap dim">
+      <div className="modal story-card" role="dialog" aria-label={story.title}>
+        <div className="modal-kicker" style={{ justifyContent: 'center' }}>Летопись рода · год {g.year}</div>
+        <h2>{story.title}</h2>
+        {people.length > 0 && <div className="pair">{people.map((c) => <Portrait key={c.id} c={c} age={E.ageOf(g, c)} era={g.era} size={64} dead={c.status === 'dead'} />)}</div>}
+        <p className="story">{story.text}</p>
+        <button className="btn primary big" onClick={close} autoFocus>Продолжить</button>
+      </div>
+    </div>
+  );
+}
+
+export function TimeWarp() {
+  const w = useStore((s) => s.warp);
+  if (!w) return null;
+  return (
+    <div className="warp" key={w.key} aria-hidden>
+      <div className="warp-vortex" />
+      <div className="warp-vortex v2" />
+      <div className="warp-text">
+        <span className="warp-from">{ERAS[w.from].epoch}</span>
+        <span className="warp-arrow">сквозь века</span>
+        <b>{ERAS[w.to].epoch}</b>
+        <h1>{ERAS[w.to].name}</h1>
+      </div>
+    </div>
+  );
 }

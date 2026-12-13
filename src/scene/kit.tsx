@@ -1,7 +1,7 @@
 import { useFrame } from '@react-three/fiber';
 import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
-import { mat } from './textures';
+import { flameMat, glowMat, mat } from './textures';
 
 export type V3 = [number, number, number];
 const easeOutBack = (x: number) => 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2);
@@ -142,7 +142,6 @@ export function PottedPlant({ p, s = 1, pot = '#a0522d', leaf = '#3f7a35' }: { p
 }
 
 // ── fire & smoke ──
-const flameGeo = () => latheGeo('flame', [[0, 0], [0.18, 0.08], [0.22, 0.25], [0.15, 0.5], [0.06, 0.75], [0, 0.95]], 10);
 export function Fire({ p, s = 1, light = true, intensity = 3.2, color = '#ff9a3c', dist = 9 }: { p: V3; s?: number; light?: boolean; intensity?: number; color?: string; dist?: number }) {
   const g = useRef<THREE.Group>(null);
   const l = useRef<THREE.PointLight>(null);
@@ -155,11 +154,16 @@ export function Fire({ p, s = 1, light = true, intensity = 3.2, color = '#ff9a3c
     geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
     return geo;
   }, []);
+  // flame sprites: [x, z, width, height, base opacity, flip]
+  const parts = useMemo(() => [[0, 0, 0.75, 1.25, 1, 1], [0.12, 0.05, 0.55, 0.95, 0.9, -1], [-0.12, -0.04, 0.5, 0.85, 0.9, 1], [0, 0.02, 0.38, 0.6, 0.85, -1]], []);
   useFrame(({ clock }, dt) => {
     const t = clock.elapsedTime + seed;
     if (g.current) g.current.children.forEach((c, i) => {
-      c.scale.set(1 + Math.sin(t * 9 + i) * 0.08, 1 + Math.sin(t * 7.3 + i * 2) * 0.18, 1 + Math.cos(t * 8 + i) * 0.08);
-      c.rotation.y = t * (0.5 + i * 0.3);
+      const pr = parts[i]; if (!pr) return;
+      const f = 1 + Math.sin(t * (9 + i * 1.7) + i) * 0.09 + Math.sin(t * 15.3 + i * 3) * 0.05;
+      c.scale.set(pr[2] * pr[5] * (1 + Math.sin(t * 7 + i) * 0.06), pr[3] * f, 1);
+      c.position.y = (pr[3] * f) / 2 - 0.05;
+      c.position.x = pr[0] + Math.sin(t * 3 + i) * 0.02;
     });
     if (l.current) l.current.intensity = intensity * (0.85 + Math.sin(t * 11) * 0.06 + Math.sin(t * 17.3) * 0.05 + Math.random() * 0.06);
     if (embers.current) {
@@ -175,10 +179,9 @@ export function Fire({ p, s = 1, light = true, intensity = 3.2, color = '#ff9a3c
   });
   return (
     <group position={p} scale={s}>
+      <sprite material={glowMat()} position={[0, 0.45, 0]} scale={[2.2, 2.2, 1]} />
       <group ref={g}>
-        <mesh geometry={flameGeo()} material={mat('#ff5a14', { basic: true, opacity: 0.85 })} scale={[1.1, 1.05, 1.1]} />
-        <mesh geometry={flameGeo()} material={mat('#ffb02e', { basic: true, opacity: 0.9 })} scale={[0.75, 0.8, 0.75]} position={[0.05, 0, 0.02]} />
-        <mesh geometry={flameGeo()} material={mat('#fff2b0', { basic: true })} scale={[0.4, 0.5, 0.4]} />
+        {parts.map((pr, i) => <sprite key={i} material={flameMat(pr[4], i === 3)} position={[pr[0], pr[3] / 2, pr[1]]} />)}
       </group>
       <points ref={embers} geometry={emberGeo}>
         <pointsMaterial color="#ffb347" size={0.06} sizeAttenuation transparent opacity={0.9} toneMapped={false} />

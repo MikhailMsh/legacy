@@ -17,6 +17,9 @@ interface Store {
   relic: HeirloomOwned | null;
   focusPicker: FocusKind | null;
   toast: string | null;
+  story: { title: string; text: string; ids: string[] } | null;
+  warp: { from: number; to: number; key: number } | null;
+  closeStory: () => void;
   hasSave: boolean;
   // actions
   setScreen: (s: Screen) => void;
@@ -49,6 +52,9 @@ export const useStore = create<Store>((set, get) => ({
   relic: null,
   focusPicker: null,
   toast: null,
+  story: null,
+  warp: null,
+  closeStory: () => { audio.sfx('click'); set({ story: null }); },
   hasSave: !!loadGame(),
 
   setScreen: (screen) => set({ screen }),
@@ -74,6 +80,19 @@ export const useStore = create<Store>((set, get) => ({
     if (sound) audio.sfx(sound);
     if (next.phase === 'ending' && g.phase !== 'ending') audio.sfx(next.ending?.kind === 'extinct' ? 'death' : 'era');
     saveGame(next);
+    if (next.era !== g.era) {
+      const key = Date.now();
+      set({ warp: { from: g.era, to: next.era, key } });
+      setTimeout(() => { if (get().warp?.key === key) set({ warp: null }); }, 2600);
+    }
+    if (next.lastResult && next.lastResult !== g.lastResult && next.phase === 'play' && g.queue.length > 0) {
+      const top = g.queue[0];
+      const ids: string[] = [];
+      if (top && 'actorId' in top && top.actorId) ids.push(top.actorId);
+      if (top?.kind === 'marriage') { const sp = next.characters[top.actorId]?.spouseId; if (sp) ids.push(sp); }
+      if (top?.kind === 'succession') ids.push(next.headId);
+      set({ story: { ...next.lastResult, ids } });
+    }
     const sel = get().selectedId;
     set({ game: next, selectedId: sel && next.characters[sel]?.status === 'alive' ? sel : null, hasSave: true });
   },
