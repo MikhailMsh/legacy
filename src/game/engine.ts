@@ -39,6 +39,11 @@ export function unlockedFocus(s: GameState): Record<FocusKind, boolean> {
   if (s.era > 0) return { hearth: true, craft: true, lore: true, community: true };
   return { hearth: hasFire(s), craft: true, lore: !!s.flags.lore, community: !!s.flags.community };
 }
+/** Stats appear only once the family has the matching activity. */
+export function unlockedStats(s: GameState): Record<StatKey, boolean> {
+  const f = unlockedFocus(s);
+  return { wealth: s.turn > 0 || s.era > 0, unity: f.hearth, knowledge: f.lore, honor: f.community };
+}
 export function lockHint(k: FocusKind): string {
   return k === 'lore' ? 'Ещё не открыто: однажды кто-то в семье возьмёт уголь и начнёт рисовать на камне.'
     : k === 'community' ? 'Ещё не открыто: род пока не встречал других людей.'
@@ -187,15 +192,15 @@ export function focusGain(s: GameState, focus: FocusKind): { stat: StatKey; amou
     const n = c.traits.filter((t) => TRAITS[t].focus === focus).length;
     if (n) { bonus += 2 * n; helpers.push(c.name); }
   }
-  const base = stat === 'knowledge' ? 7 : 9;
+  const base = stat === 'knowledge' ? 6 : 7;
   const workers = Math.min(adults.length, 6);
-  const amount = base + Math.min(bonus, 10) + (stat === 'wealth' ? Math.round(workers * 1.2) : 0);
+  const amount = base + Math.min(bonus, 10) + (stat === 'wealth' ? Math.round(workers * 1.0) : 0);
   return { stat, amount, helpers };
 }
 
 export function upkeep(s: GameState) {
   const n = living(s).length;
-  return Math.round(n * 1.3);
+  return Math.round(n * 1.2);
 }
 
 export function canAdvance(s: GameState) { return s.phase === 'play' && s.queue.length === 0; }
@@ -318,7 +323,7 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   s.flags['did_' + s.focus] = true;
   const g = focusGain(s, s.focus);
   addStat(s, g.stat, g.amount);
-  addStat(s, 'knowledge', 3); // time itself teaches
+  if (unlockedFocus(s).lore) addStat(s, 'knowledge', 2); // once the family records things, time itself teaches
   addStat(s, 'wealth', -upkeep(s));
   applyTraditions(s);
   if (s.focus === 'hearth') for (const c of living(s)) c.loyalty = clamp(c.loyalty + 6, -100, 100);

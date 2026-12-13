@@ -200,13 +200,11 @@ export function TimeWarp() {
   const w = useStore((s) => s.warp);
   if (!w) return null;
   return (
-    <div className="warp" key={w.key} aria-hidden>
-      <div className="warp-vortex" />
-      <div className="warp-vortex v2" />
+    <div className="warp" key={w.key} aria-hidden onAnimationEnd={(e) => { if (e.target === e.currentTarget) useStore.setState({ warp: null }); }}>
       <div className="warp-text">
-        <span className="warp-from">{ERAS[w.from].epoch}</span>
-        <span className="warp-arrow">сквозь века</span>
-        <b>{ERAS[w.to].epoch}</b>
+        <span className="warp-small">минули века</span>
+        <span className="warp-years"><s>{ERAS[w.from].epoch}</s> <b>{ERAS[w.to].epoch}</b></span>
+        <span className="warp-line" />
         <h1>{ERAS[w.to].name}</h1>
       </div>
     </div>

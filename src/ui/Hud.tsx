@@ -53,6 +53,7 @@ export function Hud() {
   const alive = E.living(g).sort((a, b) => (a.id === g.headId ? -1 : b.id === g.headId ? 1 : E.ageOf(g, b) - E.ageOf(g, a)));
   const adv = E.advice(g);
   const unl = E.unlockedFocus(g);
+  const ust = E.unlockedStats(g);
   const gen = Math.max(...Object.values(g.characters).filter((c) => c.blood).map((c) => c.generation)) + 1;
 
   return (
@@ -67,12 +68,13 @@ export function Hud() {
             <div className="goal" data-tip={`${ERA_GOALS[g.era].name}: ${ERA_GOALS[g.era].hint}. ${prog.label}`}>
               <span className="goal-label">Цель эпохи</span>
               <b>{ERA_GOALS[g.era].name}</b>
-              <div className="era-progress"><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? `Знания ${g.stats.knowledge} / ${ERAS[g.era].knowledgeToNext}` : `Ход ${g.turnsInEra} из 3`}</span></div>
+              <div className="era-progress"><i style={{ width: `${ust.knowledge ? prog.value * 100 : 0}%` }} /><span>{!ust.knowledge ? 'Знания ещё не открыты' : g.era < 6 ? `Знания ${g.stats.knowledge} / ${ERAS[g.era].knowledgeToNext}` : `Ход ${g.turnsInEra} из 5`}</span></div>
             </div>
           </div>
         </div>
         <div className="panel stats">
-          {STATS.map((k) => <StatChip key={k} k={k} v={g.stats[k]} prev={prevStats[k]} />)}
+          {STATS.filter((k) => ust[k]).map((k) => <StatChip key={k} k={k} v={g.stats[k]} prev={prevStats[k]} />)}
+          {!ust.wealth && <div className="stat muted small" style={{ minWidth: 200 }}>Показатели появятся, когда род чему-то научится</div>}
         </div>
         <div className="top-buttons">
           <button className="icon-btn" onClick={() => setOverlay('tree')} data-tip="Древо рода (T)"><Icon name="tree" /></button>

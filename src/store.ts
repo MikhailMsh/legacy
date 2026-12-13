@@ -3,6 +3,16 @@ import type { FocusKind, GameState, HeirloomOwned } from './game/types';
 import * as E from './game/engine';
 import { clearSave, loadGame, loadSettings, saveGame, saveSettings, type Settings } from './game/save';
 import { audio } from './audio/audio';
+import { STAT_DESC, STAT_NAMES } from './game/data/core';
+import type { StatKey } from './game/types';
+
+function newStats(a: GameState, b: GameState): StatKey[] {
+  const x = E.unlockedStats(a), y = E.unlockedStats(b);
+  return (Object.keys(y) as StatKey[]).filter((k) => y[k] && !x[k]);
+}
+function statStory(keys: StatKey[]) {
+  return keys.map((k) => `Новый показатель — «${STAT_NAMES[k]}». ${STAT_DESC[k]}`).join(' ');
+}
 
 export type Screen = 'menu' | 'newgame' | 'game';
 export type Overlay = null | 'tree' | 'chronicle' | 'pause' | 'settings' | 'intro' | 'about';
@@ -83,7 +93,7 @@ export const useStore = create<Store>((set, get) => ({
     if (next.era !== g.era) {
       const key = Date.now();
       set({ warp: { from: g.era, to: next.era, key } });
-      setTimeout(() => { if (get().warp?.key === key) set({ warp: null }); }, 2600);
+      setTimeout(() => { if (get().warp?.key === key) set({ warp: null }); }, 15000); // safety net; normally cleared on animationend
     }
     if (next.lastResult && next.lastResult !== g.lastResult && next.phase === 'play' && g.queue.length > 0) {
       const top = g.queue[0];
@@ -91,7 +101,8 @@ export const useStore = create<Store>((set, get) => ({
       if (top && 'actorId' in top && top.actorId) ids.push(top.actorId);
       if (top?.kind === 'marriage') { const sp = next.characters[top.actorId]?.spouseId; if (sp) ids.push(sp); }
       if (top?.kind === 'succession') ids.push(next.headId);
-      set({ story: { ...next.lastResult, ids, chips: E.diffChips(g, next) } });
+      const ns = newStats(g, next);
+      set({ story: { ...next.lastResult, text: next.lastResult.text + (ns.length ? ' ' + statStory(ns) : ''), ids, chips: E.diffChips(g, next) } });
     }
     const sel = get().selectedId;
     set({ game: next, selectedId: sel && next.characters[sel]?.status === 'alive' ? sel : null, hasSave: true });
@@ -103,6 +114,8 @@ export const useStore = create<Store>((set, get) => ({
     const born = Object.keys(next.characters).length > Object.keys(g.characters).length;
     audio.sfx(died ? 'death' : born ? 'birth' : 'turn');
     saveGame(next);
+    const ns = newStats(g, next);
+    if (ns.length && next.phase === 'play') set({ story: { title: 'Род учится', text: statStory(ns), ids: [], chips: [] } });
     set({ game: next, focusPicker: null, selectedId: get().selectedId && next.characters[get().selectedId!]?.status === 'alive' ? get().selectedId : null });
   },
   setFocus: (f) => { audio.sfx('click'); get().apply((g) => E.setFocus(g, f)); },

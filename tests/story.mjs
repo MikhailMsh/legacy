@@ -15,11 +15,12 @@ await page.locator('button.advance').click(); await page.waitForTimeout(800);
 for (let i = 0; i < 3; i++) { if (await page.locator('.event-modal').count()) { await page.locator('.event-modal .choice:not([disabled])').first().click(); await page.waitForTimeout(300); if (await page.getByText('Продолжить').count()) await page.getByText('Продолжить').click(); } }
 await page.waitForTimeout(500); await shot('5-marriage');
 if (await page.locator('.cands').count()) { await page.locator('.cand').first().click(); await page.waitForTimeout(500); await shot('6-wedding'); await page.getByText('Продолжить').click(); }
+while (await page.locator('.story-card button').count()) { await page.locator('.story-card button').click(); await page.waitForTimeout(300); }
 // force an era transition to film the warp
 await page.evaluate(() => window.__legacy.getState().apply((g) => ({ ...g, queue: [{ kind: 'era', from: 0, to: 1 }] })));
 await page.waitForTimeout(800);
 await page.getByText('Войти в новую эпоху').click();
-for (const t of [300, 700, 1100]) { await page.waitForTimeout(t === 300 ? 300 : 400); await shot('7-warp-' + t); }
+for (const t of [300, 700, 1100]) { await page.waitForTimeout(t === 300 ? 500 : 700); await shot('7-warp-' + t); }
 await page.waitForTimeout(3500); await shot('8-newera');
 console.log('errors', errors);
 await browser.close();
