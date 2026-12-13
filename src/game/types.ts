@@ -153,7 +153,7 @@ export type Effect =
   | { t: 'flag'; id: string; on: boolean }
   | { t: 'death'; who: 'actor' | 'head' | 'random'; cause: string }
   | { t: 'leave'; who: 'actor' }
-  | { t: 'adopt' }
+  | { t: 'adopt'; adult?: boolean; male?: boolean; note?: string }
   | { t: 'birth' };
 
 export interface Choice {

@@ -143,7 +143,7 @@ describe('ход и время', () => {
 describe('рождение, смерть, наследование', () => {
   it('смерть главы требует выбора наследника, а наследник становится главой', () => {
     let s = grow(11);
-    while (s.queue.length) s = resolveTop(s);
+    for (let seed = 11; seed < 60; seed++) { s = grow(seed); while (s.queue.length && s.phase === 'play') s = resolveTop(s); if (s.phase === 'play' && livingBlood(s).length >= 2) break; }
     s = structuredClone(s);
     killCharacter(s, s.characters[s.headId], 'тест');
     expect(s.queue[0].kind).toBe('succession');

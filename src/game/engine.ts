@@ -668,10 +668,10 @@ function applyEffects(s: GameState, effects: Effect[], actorId?: string, heirloo
       }
       case 'leave': if (actor) makeLeave(s, actor, 'Покинул' + (actor.sex === 'm' ? '' : 'а') + ' дом и основал' + (actor.sex === 'm' ? '' : 'а') + ' новую ветвь.'); break;
       case 'adopt': {
-        const sex: Sex = rand(s) < 0.5 ? 'm' : 'f';
+        const sex: Sex = e.male ? 'm' : rand(s) < 0.5 ? 'm' : 'f';
         const h = head(s);
-        const c = newChar(s, { name: eraName(s, sex), sex, birthYear: s.year - randInt(s, 4, 8), generation: h.generation + 1, traits: randomTraits(s, 1), loyalty: 60 });
-        c.notes.push({ year: s.year, text: 'Принят' + (sex === 'm' ? '' : 'а') + ' в род сиротой.' });
+        const c = newChar(s, { name: eraName(s, sex), sex, birthYear: s.year - (e.adult ? randInt(s, 18, 30) : randInt(s, 4, 8)), generation: h.generation + 1, traits: randomTraits(s, e.adult ? 2 : 1), loyalty: 60 });
+        c.notes.push({ year: s.year, text: e.note ?? 'Принят' + (sex === 'm' ? '' : 'а') + ' в род сиротой.' });
         c.trial = { until: s.year + YEARS_PER_TURN };
         c.loyalty = 40;
         log(s, `${c.name} принят${sex === 'm' ? '' : 'а'} в род.`, 'birth');
@@ -710,7 +710,10 @@ export function resolveEvent(prev: GameState, choiceIndex: number): GameState {
   let resultText = fillText(s, ch.result, top.actorId, top.heirloom);
   const actorAlive = !actor || actor.status === 'alive';
   if (!actorAlive) { s.lastResult = { title: def.title, text: 'Время ушло — решать стало некому.' }; return s; }
-  applyEffects(s, ch.effects, top.actorId, top.heirloom);
+  // Fate: the same decision does not always end the same way
+  const twist = ch.risk || def.id === 'first_fire' || def.eras?.includes(-1) ? null : rollTwist(s, ch.effects);
+  applyEffects(s, twist ? twist.effects : ch.effects, top.actorId, top.heirloom);
+  if (twist) resultText = `${resultText} ${twist.text}`;
   if (ch.risk && s.phase === 'play' && rand(s) < ch.risk.p * diff(s).risk) {
     s.lastVictim = undefined;
     const pre = fillText(s, ch.risk.result, top.actorId, top.heirloom);
@@ -1414,4 +1417,37 @@ function fates(s: GameState, lines: string[]) {
     case 6: if (rand(s) < 0.5) leave('Улетел в орбитальную колонию.', `${c.name} улетел${he ? '' : 'а'} жить в орбитальную колонию.`);
       else if (a > 55) { killCharacter(s, c, he ? 'перенёс сознание в цифровой архив' : 'перенесла сознание в цифровой архив'); lines.push(`${c.name} ${he ? 'выбрал' : 'выбрала'} перенос сознания в архив. Тело угасло, голос остался в сети.`); } break;
   }
+}
+
+
+// ───────── Fate's twists: a written outcome is only the most likely one ─────────
+const WORSE = [
+  'Но вышло хуже, чем ждали: половина труда пропала даром.',
+  'Только удача отвернулась — пользы оказалось меньше, а хлопот больше.',
+  'Вмешался случай, и всё пошло наперекосяк.',
+  'Соседи позавидовали и подпортили дело.',
+  'Не всё сложилось: в доме ещё долго спорили, стоило ли оно того.',
+];
+const BETTER = [
+  'И вышло даже лучше, чем надеялись.',
+  'Повезло: случай обернулся на пользу роду.',
+  'Слух об этом разошёлся по округе — роду это только на руку.',
+  'Дело пошло легко, будто предки помогали.',
+];
+function rollTwist(s: GameState, effects: Effect[]): { effects: Effect[]; text: string } | null {
+  const r = rand(s);
+  const worseP = s.difficulty === 'hard' ? 0.3 : s.difficulty === 'easy' ? 0.18 : 0.25;
+  const betterP = s.difficulty === 'hard' ? 0.12 : s.difficulty === 'easy' ? 0.2 : 0.15;
+  const stats = effects.filter((e): e is Extract<Effect, { t: 'stat' }> => e.t === 'stat');
+  if (!stats.length) return null;
+  if (r < worseP) {
+    const out = effects.map((e) => (e.t === 'stat' && e.v > 0 ? { ...e, v: Math.round(e.v * (0.2 + rand(s) * 0.3)) } : e.t === 'stat' && e.v < 0 ? { ...e, v: Math.round(e.v * 1.4) } : e));
+    if (!stats.some((e) => e.k === 'unity' && e.v < 0)) out.push({ t: 'stat', k: 'unity', v: -2 });
+    return { effects: out, text: pick(s, WORSE) };
+  }
+  if (r < worseP + betterP) {
+    const out = effects.map((e) => (e.t === 'stat' && e.v > 0 ? { ...e, v: Math.round(e.v * 1.6) } : e.t === 'stat' && e.v < 0 ? { ...e, v: Math.round(e.v * 0.5) } : e));
+    return { effects: out, text: pick(s, BETTER) };
+  }
+  return null;
 }

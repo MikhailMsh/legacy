@@ -226,3 +226,47 @@ describe('имя рода', () => {
     expect(E.familyTitle({ ...s, era: 3, stats: { ...s.stats, honor: 10 } })).toMatch(/^Род/);
   });
 });
+
+describe('случайность исходов', () => {
+  it('один и тот же выбор заканчивается по-разному', () => {
+    const outcomes = new Set<string>();
+    for (let seed = 1; seed <= 60; seed++) {
+      let s = begin(seed);
+      s = { ...s, flags: { ...s.flags, lore: true }, queue: [{ kind: 'event', eventId: 'genealogy' }] } as GameState;
+      const before = s.stats;
+      const a = E.resolveEvent(s, 0);
+      outcomes.add(JSON.stringify([a.stats.wealth - before.wealth, a.stats.unity - before.unity, a.stats.knowledge - before.knowledge, a.stats.honor - before.honor]));
+    }
+    expect(outcomes.size).toBeGreaterThanOrEqual(3);
+  });
+  it('уход за больным своими силами — примерно 50 на 50', () => {
+    let died = 0, n = 0;
+    for (let seed = 1; seed <= 200; seed++) {
+      let s = begin(seed);
+      const kid = { ...structuredClone(s.characters[s.headId]), id: 'sick', name: 'Больной', birthYear: s.year - 20, blood: true, notes: [] };
+      s.characters.sick = kid;
+      s.characters.k2 = { ...structuredClone(kid), id: 'k2', name: 'Брат' };
+      s.characters.k3 = { ...structuredClone(kid), id: 'k3', name: 'Сестра' };
+      s = { ...s, queue: [{ kind: 'event', eventId: 'illness', actorId: 'sick' }] } as GameState;
+      const a = E.resolveEvent(s, 1);
+      n++; if (a.characters.sick.status === 'dead') died++;
+    }
+    expect(died / n).toBeGreaterThan(0.38);
+    expect(died / n).toBeLessThan(0.62);
+  });
+  it('испытание трудом даёт разные исходы, а не всегда уход через год', () => {
+    const res = new Set<string>();
+    for (let seed = 1; seed <= 80; seed++) {
+      let s = begin(seed);
+      for (const id of ['k1', 'k2']) s.characters[id] = { ...structuredClone(s.characters[s.headId]), id, name: id, birthYear: s.year - 15, blood: true, notes: [] };
+      s = { ...s, stats: { ...s.stats, unity: (seed * 29) % 100 }, queue: [{ kind: 'event', eventId: 'impostor' }] } as GameState;
+      s = E.resolveEvent(s, 2);
+      const newbie = Object.values(s.characters).find((c) => c.trial);
+      if (!newbie) continue;
+      let g = s;
+      for (let i = 0; i < 2 && g.phase === 'play'; i++) { g = E.advanceTurn({ ...g, queue: [] }, 'craft'); }
+      const r = g.characters[newbie.id].trialResult; if (r) res.add(r);
+    }
+    expect(res.size).toBeGreaterThanOrEqual(4);
+  });
+});
