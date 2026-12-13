@@ -54,21 +54,20 @@ export function Portrait({ c, age, era, size = 44, dead = false }: { c: Characte
   const child = age < 14;
   const long = c.sex === 'f';
   const cloth = ERA_CLOTH[era] ?? '#5a3c26';
-  const hr = child ? 15 : 13;
   return (
     <svg width={size} height={size} viewBox="0 0 48 48" style={{ filter: dead ? 'grayscale(1) brightness(0.7)' : undefined }} aria-hidden>
       <defs>
-        <radialGradient id={'pg' + c.id} cx="50%" cy="35%" r="70%"><stop offset="0" stopColor="#5a4636" /><stop offset="1" stopColor="#1d1510" /></radialGradient>
+        <clipPath id={'pc' + c.id}><circle cx="24" cy="24" r="21.5" /></clipPath>
       </defs>
-      <circle cx="24" cy="24" r="23" fill={`url(#pg${c.id})`} />
-      {long && <path d={`M${24 - hr - 2} 22 Q24 ${child ? 2 : 4} ${24 + hr + 2} 22 L${24 + hr} 38 L${24 - hr} 38 Z`} fill={hair} />}
-      <path d="M8 48 Q8 34 24 33 Q40 34 40 48 Z" fill={cloth} />
-      <clipPath id={'fc' + c.id}><ellipse cx="24" cy={child ? 23 : 21} rx={hr} ry={hr * 1.1} /></clipPath>
-      <rect x={24 - hr} y={(child ? 23 : 21) - hr * 1.1} width={hr * 2} height={hr * 2.2} fill={skin} />
-      <image href={PAINTED[faceFor(c, age)]} x={24 - hr * 1.18} y={(child ? 23 : 21) - hr * 1.25} width={hr * 2.36} height={hr * 2.5} preserveAspectRatio="xMidYMid slice" clipPath={`url(#fc${c.id})`} />
-      <path d={`M${24 - hr - 1.5} ${child ? 19 : 17} Q24 ${child ? 1 : 0} ${24 + hr + 1.5} ${child ? 19 : 17} Q24 ${child ? 9 : 8} ${24 - hr - 1.5} ${child ? 19 : 17}Z`} fill={hair} />
-      {c.look.beard && age >= 20 && <path d={`M${24 - hr + 1} 25 Q24 ${age >= 55 ? 42 : 38} ${24 + hr - 1} 25 Q24 32 ${24 - hr + 1} 25Z`} fill={hair} />}
-      <circle cx="24" cy="24" r="23" fill="none" stroke={dead ? '#666' : '#c9a050'} strokeWidth="1.5" />
+      <circle cx="24" cy="24" r="23" fill={cloth} />
+      <g clipPath={`url(#pc${c.id})`}>
+        <rect x="0" y="0" width="48" height="48" fill={skin} />
+        <image href={PAINTED[faceFor(c, age)]} x="-2" y={child ? 1 : 3} width="52" height="52" preserveAspectRatio="xMidYMid slice" />
+        <path d="M0 0 H48 V9 Q24 2 0 9 Z" fill={hair} opacity={long ? 1 : 0.95} />
+        {long && <><rect x="0" y="0" width="5" height="48" fill={hair} /><rect x="43" y="0" width="5" height="48" fill={hair} /></>}
+        <path d="M6 48 Q8 41 24 40 Q40 41 42 48 Z" fill={cloth} />
+      </g>
+      <circle cx="24" cy="24" r="22.5" fill="none" stroke={dead ? '#666' : '#c9a050'} strokeWidth="2" />
     </svg>
   );
 }

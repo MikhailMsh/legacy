@@ -106,7 +106,7 @@ export function Tree({ p, s = 1 }: { p: V3; s?: number }) {
     <group position={p} scale={s} ref={ref}>
       <Cyl p={[0, 0.8, 0]} r={0.16} rt={0.11} h={1.6} c="#54392a" />
       {[[0, 2.0, 0, 0.95], [0.5, 1.7, 0.3, 0.7], [-0.45, 1.8, -0.2, 0.72], [0.1, 2.5, -0.3, 0.6]].map(([x, y, z, r], i) => (
-        <mesh key={i} geometry={rockGeo(30 + i, 1)} position={[x, y, z]} scale={r} castShadow material={mat(i % 2 ? '#4b7a34' : '#3d6a2c', { map: 'leaves', flat: true })} />
+        <mesh key={i} geometry={rockGeo(30 + i, 1)} position={[x, y, z]} scale={r} castShadow material={mat(i % 2 ? '#5a8a3a' : '#467a30', { flat: true, rough: 0.9 })} />
       ))}
     </group>
   );
@@ -114,8 +114,8 @@ export function Tree({ p, s = 1 }: { p: V3; s?: number }) {
 export function Bush({ p, s = 1, c = '#46702f', flowers }: { p: V3; s?: number; c?: string; flowers?: string }) {
   return (
     <group position={p} scale={s}>
-      <mesh geometry={rockGeo(11, 1)} position={[0, 0.25, 0]} scale={[0.5, 0.38, 0.5]} castShadow material={mat(c, { map: 'leaves', flat: true })} />
-      <mesh geometry={rockGeo(12, 1)} position={[0.3, 0.18, 0.15]} scale={[0.32, 0.26, 0.32]} castShadow material={mat(c, { map: 'leaves', flat: true })} />
+      <mesh geometry={rockGeo(11, 1)} position={[0, 0.25, 0]} scale={[0.5, 0.38, 0.5]} castShadow material={mat(c, { flat: true, rough: 0.9 })} />
+      <mesh geometry={rockGeo(12, 1)} position={[0.3, 0.18, 0.15]} scale={[0.32, 0.26, 0.32]} castShadow material={mat(c, { flat: true, rough: 0.9 })} />
       {flowers && [[0.1, 0.5, 0.3], [-0.25, 0.45, 0.2], [0.35, 0.4, -0.1], [0.4, 0.35, 0.3]].map((q, i) => <Sph key={i} p={q as V3} r={0.06} m={mat(flowers, { emissive: flowers, ei: 0.15 })} />)}
     </group>
   );

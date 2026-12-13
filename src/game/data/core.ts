@@ -22,7 +22,7 @@ export const ERAS: EraDef[] = [
       lore: 'Запоминать и рисовать на камне всё, что узнали.',
       community: 'Говорить с соседними кланами, заслужить уважение.',
     },
-    mortality: 1.45, knowledgeToNext: 24,
+    mortality: 1.45, knowledgeToNext: 40,
   },
   {
     name: 'Первые поселения', short: 'Деревня', epoch: '≈ 6 000 лет до н. э.',
@@ -34,7 +34,7 @@ export const ERAS: EraDef[] = [
       lore: 'Записывать счёт зерна и наблюдать за звёздами.',
       community: 'Участвовать в делах деревни.',
     },
-    mortality: 1.3, knowledgeToNext: 52,
+    mortality: 1.3, knowledgeToNext: 90,
   },
   {
     name: 'Древний мир', short: 'Полис', epoch: '≈ V век до н. э.',
@@ -46,7 +46,7 @@ export const ERAS: EraDef[] = [
       lore: 'Читать, считать, спорить с мудрецами.',
       community: 'Говорить на площади, служить городу.',
     },
-    mortality: 1.2, knowledgeToNext: 84,
+    mortality: 1.2, knowledgeToNext: 145,
   },
   {
     name: 'Средневековье', short: 'Дом', epoch: '≈ XIII век',
@@ -58,7 +58,7 @@ export const ERAS: EraDef[] = [
       lore: 'Переписывать книги и учиться грамоте.',
       community: 'Принимать гостей, служить сеньору, держать слово.',
     },
-    mortality: 1.1, knowledgeToNext: 120,
+    mortality: 1.1, knowledgeToNext: 205,
   },
   {
     name: 'Индустриальная эпоха', short: 'Город', epoch: '≈ XIX век',
@@ -70,7 +70,7 @@ export const ERAS: EraDef[] = [
       lore: 'Учиться в гимназиях и университетах.',
       community: 'Участвовать в общественной жизни города.',
     },
-    mortality: 0.85, knowledgeToNext: 160,
+    mortality: 0.85, knowledgeToNext: 270,
   },
   {
     name: 'Новое время', short: 'Квартира', epoch: '≈ XXI век',
@@ -82,7 +82,7 @@ export const ERAS: EraDef[] = [
       lore: 'Учиться, исследовать, создавать.',
       community: 'Помогать людям и быть на виду.',
     },
-    mortality: 0.6, knowledgeToNext: 205,
+    mortality: 0.6, knowledgeToNext: 340,
   },
   {
     name: 'Будущее', short: 'Сфера', epoch: '≈ XXIII век',
@@ -162,10 +162,10 @@ export const TRADITIONS: Record<TraditionId, TraditionDef> = {
 
 export const MAX_TRADITIONS = 4;
 export const YEARS_PER_TURN = 5;
-export const MIN_TURNS_IN_ERA = 3;
-export const MAX_TURNS_IN_ERA = 6;
+export const MIN_TURNS_IN_ERA = 6;
+export const MAX_TURNS_IN_ERA = 9;
 export const FINAL_ERA = 6;
-export const FINALE_AFTER = 3;
+export const FINALE_AFTER = 5;
 
 export const FAMILY_NAMES = ['Сокола', 'Волка', 'Медведя', 'Ворона', 'Оленя', 'Огня', 'Дуба', 'Реки', 'Рыси', 'Камня'];
 

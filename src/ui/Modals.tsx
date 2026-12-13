@@ -38,7 +38,7 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
       <p className="story">{E.fillText(g, def.text, p.actorId, p.heirloom)}</p>
       <div className="choices">
         {def.choices.map((ch, i) => {
-          const av = E.choiceAvailable(g, ch, !!def.crisis);
+          const av = E.choiceAvailable(g, ch, E.relaxed(g, def));
           return (
             <button key={i} className="choice" disabled={!av.ok} onClick={() => apply((s) => E.resolveEvent(s, i), 'choice')}>
               <span className="choice-label">{E.fillText(g, ch.label, p.actorId, p.heirloom)}</span>
@@ -68,7 +68,7 @@ function MarriageCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'mar
       <div className="cands">
         {p.candidates.map((c, i) => (
           <button key={i} className="cand" onClick={() => apply((s) => E.resolveMarriage(s, i), 'chime')}>
-            <Portrait c={{ id: 'cand' + i, look: c.look, sex: c.sex } as never} age={c.age} era={g.era} size={56} />
+            <Portrait c={{ id: 'cand-' + c.name + i, look: c.look, sex: c.sex } as never} age={c.age} era={g.era} size={56} />
             <b>{c.name}</b>
             <span>{c.age} {ageWord(c.age)}{c.noble ? ' · знатный род' : ''}</span>
             <TraitList ids={c.traits} />

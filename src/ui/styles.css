@@ -10,8 +10,8 @@
   --line: rgba(224, 180, 90, 0.35);
   --good: #9fd07a;
   --bad: #e88a6a;
-  --serif: 'Cormorant Garamond', Georgia, serif;
-  --sans: 'PT Sans', 'Segoe UI', sans-serif;
+  --serif: 'Alegreya SC', Georgia, serif;
+  --sans: 'Alegreya Sans', 'Segoe UI', sans-serif;
 }
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; background: #0d0a08; color: var(--ink); font-family: var(--sans); overflow: hidden; }
@@ -141,7 +141,7 @@ h2 { font-size: 30px; } h3 { font-size: 21px; margin-top: 14px; } h4 { font-size
 .small-modal { width: min(400px, 92vw); }
 @keyframes pop { from { transform: scale(0.94) translateY(10px); opacity: 0; } }
 .modal-kicker { font-size: 12px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--gold); margin-bottom: 6px; display: flex; gap: 6px; align-items: center; }
-.story { font-family: var(--serif); font-size: 20px; line-height: 1.45; color: var(--ink); margin: 10px 0 16px; }
+.story { font-family: var(--sans); font-size: 19px; line-height: 1.45; color: var(--ink); margin: 10px 0 16px; }
 .actor-line { display: flex; gap: 10px; align-items: center; margin: 6px 0; }
 .actor-line div { display: flex; flex-direction: column; } .actor-line span { font-size: 13px; color: var(--muted); }
 .choices { display: flex; flex-direction: column; gap: 8px; }
@@ -171,14 +171,14 @@ h2 { font-size: 30px; } h3 { font-size: 21px; margin-top: 14px; } h4 { font-size
 .era-overlay { position: absolute; inset: 0; display: grid; place-items: center; z-index: 6; background: radial-gradient(ellipse at center, rgba(10, 6, 3, 0.72), rgba(10, 6, 3, 0.92)); animation: fade 0.8s; }
 .era-card { text-align: center; max-width: 620px; padding: 20px; }
 .era-card h1 { font-size: 64px; margin: 6px 0 14px; text-shadow: 0 4px 30px rgba(224, 180, 90, 0.4); }
-.era-card p { font-family: var(--serif); font-size: 22px; line-height: 1.45; text-shadow: 0 2px 8px #000; }
+.era-card p { font-family: var(--sans); font-size: 22px; line-height: 1.45; text-shadow: 0 2px 8px #000; }
 @keyframes fade { from { opacity: 0; } }
 
 /* ── menu & new game ── */
 .menu-screen { position: absolute; inset: 0; display: flex; align-items: center; padding-left: 7vw; background: linear-gradient(90deg, rgba(8, 5, 3, 0.85) 0%, rgba(8, 5, 3, 0.35) 45%, transparent 70%); }
 .menu-card { display: flex; flex-direction: column; gap: 10px; animation: fade 1.2s; }
 .logo { font-family: var(--serif); font-size: clamp(64px, 10vw, 128px); font-weight: 700; letter-spacing: 0.12em; line-height: 0.9; background: linear-gradient(180deg, #fff1c8 0%, #e0b45a 55%, #8a5f22 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 6px 24px rgba(224, 160, 60, 0.35)); }
-.tagline { font-family: var(--serif); font-size: 24px; color: var(--ink); margin-bottom: 18px; }
+.tagline { font-family: var(--sans); font-style: normal; font-size: 24px; color: var(--ink); margin-bottom: 18px; }
 .menu-buttons { display: flex; flex-direction: column; gap: 10px; width: 300px; }
 .menu-foot { margin-top: 18px; color: var(--muted); font-size: 13px; letter-spacing: 0.06em; }
 .newgame { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(8, 5, 3, 0.5); }
@@ -320,3 +320,7 @@ h2 { font-size: 30px; } h3 { font-size: 21px; margin-top: 14px; } h4 { font-size
 .chip.good { color: #d8f0c4; background: rgba(120,170,90,.25); border: 1px solid rgba(160,208,122,.5); }
 .chip.bad { color: #ffd0bf; background: rgba(200,80,50,.25); border: 1px solid rgba(232,120,90,.5); }
 .story-card .story { font-size: 18px; }
+
+body { font-size: 15px; }
+.focus.locked { opacity: 0.55; border-style: dashed; cursor: help; }
+.focus.locked .focus-stat { color: #c8a070; }

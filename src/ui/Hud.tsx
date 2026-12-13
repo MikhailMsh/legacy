@@ -52,6 +52,7 @@ export function Hud() {
   const gain = E.focusGain(g, g.focus);
   const alive = E.living(g).sort((a, b) => (a.id === g.headId ? -1 : b.id === g.headId ? 1 : E.ageOf(g, b) - E.ageOf(g, a)));
   const adv = E.advice(g);
+  const unl = E.unlockedFocus(g);
   const gen = Math.max(...Object.values(g.characters).filter((c) => c.blood).map((c) => c.generation)) + 1;
 
   return (
@@ -104,13 +105,16 @@ export function Hud() {
         </div>
         <div className="panel actions">
           <div className="focus-row">
-            {FOCUS_ORDER.map((k) => (
-              <button key={k} className={'focus' + (g.focus === k ? ' on' : '') + (adv.focus === k && g.focus !== k ? ' suggest' : '')} onClick={() => setFocus(k)} data-tip={era.focusDesc[k]}>
-                <FocusIcon k={k} />
-                <span className="focus-name">{era.focusNames[k]}</span>
-                <span className="focus-stat">{STAT_NAMES[FOCUS_STAT[k]]}</span>
-              </button>
-            ))}
+            {FOCUS_ORDER.map((k) => {
+              const open = unl[k];
+              return (
+                <button key={k} className={'focus' + (g.focus === k ? ' on' : '') + (!open ? ' locked' : '') + (open && adv.focus === k && g.focus !== k ? ' suggest' : '')} onClick={() => open && setFocus(k)} data-tip={open ? era.focusDesc[k] : E.lockHint(k)}>
+                  <FocusIcon k={k} />
+                  <span className="focus-name">{open ? era.focusNames[k] : '???'}</span>
+                  <span className="focus-stat">{open ? STAT_NAMES[FOCUS_STAT[k]] : 'не открыто'}</span>
+                </button>
+              );
+            })}
           </div>
           <div className="advance-col">
             <div className="advice" data-tip="Подсказка летописца">{adv.text}</div>

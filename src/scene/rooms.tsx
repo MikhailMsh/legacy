@@ -195,7 +195,6 @@ function Cave({ pr }: { pr: Progress }) {
         <mesh position={[0, 0.7, 0]} rotation={[0, Math.PI / 4, 0]} castShadow material={mat('#b0875a', { map: 'fur', flat: true })}><coneGeometry args={[1.0, 1.5, 4, 1, true]} /></mesh>
         <Cyl p={[0, 1.5, 0]} r={0.03} h={0.6} c="#5a3c26" />
       </P>}
-      {!pr.fire && <SunRays />}
       <P d={11}><Skull p={[0.4, 3.3, -4.55]} s={1.1} /></P>
       {pr.fire && pr.turn >= 1 && <Torch p={[2.6, 2.1, -4.85]} wall />}
       {pr.fire && pr.turn >= 2 && <Torch p={[-4.85, 2.1, -2.4]} />}

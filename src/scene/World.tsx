@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
 import { useStore } from '../store';
 import { ERAS, FOCUS_STAT, STAT_NAMES } from '../game/data/core';
-import { ageOf, hasFire, livingBlood } from '../game/engine';
+import { ageOf, hasFire, livingBlood, lockHint, unlockedFocus } from '../game/engine';
 import type { FocusKind } from '../game/types';
 import { EraRoom, StationCtx, type StationApi } from './rooms';
 import { LAYOUTS } from './layout';
@@ -83,7 +83,7 @@ function CameraRig({ interactive }: { interactive: boolean }) {
 
 function Lights({ era, high, dark }: { era: number; high: boolean; dark: boolean }) {
   const L0 = ERA_LIGHT[era];
-  const L = dark ? { ...L0, hemi: 0.42, amb: 0.12, sunI: 0.55, sun: '#ffd8a0' } : L0;
+  const L = dark ? { ...L0, hemi: 0.6, amb: 0.18, sunI: 0.8 } : L0;
   return (
     <>
       <hemisphereLight args={[L.sky, L.ground, L.hemi]} />
@@ -188,6 +188,7 @@ function Diorama({ interactive }: { interactive: boolean }) {
     setHovered: (k) => interactive && setHovered(k),
     pick: (k) => {
       if (!interactive || !game || game.phase !== 'play') return;
+      if (!unlockedFocus(game)[k]) { showToast(lockHint(k)); return; }
       if (game.focus !== k) { setFocus(k); showToast(`Занятие рода: ${ERAS[game.era].focusNames[k]} — ${STAT_NAMES[FOCUS_STAT[k]]}`); }
       else showToast(`Род уже занят: ${ERAS[game.era].focusNames[k]}`);
     },
@@ -204,7 +205,7 @@ function Diorama({ interactive }: { interactive: boolean }) {
           turn: game?.turn ?? 9,
           married: game ? Object.values(game.characters).some((c) => c.spouseId) : true,
           kids: game ? livingBlood(game).length > 1 : true,
-          did: game && game.era === 0 && game.phase !== 'setup' ? { craft: !!game.flags.did_craft, lore: !!game.flags.did_lore, community: !!game.flags.did_community } : { craft: true, lore: true, community: true },
+          did: game && game.era === 0 && game.phase !== 'setup' ? { craft: !!game.flags.did_craft, lore: !!game.flags.lore, community: !!game.flags.community } : { craft: true, lore: true, community: true },
         }} />
         {game && <Heirlooms key={'h' + shown} owned={game.heirlooms} onPick={(h) => interactive && setRelic(h)} />}
       </group>
