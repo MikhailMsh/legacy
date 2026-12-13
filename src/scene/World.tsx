@@ -40,7 +40,7 @@ function CameraRig({ interactive }: { interactive: boolean }) {
     base.current = z;
     cam.zoom = z * (isFinite(ratio) && ratio > 0 ? ratio : 1);
     cam.updateProjectionMatrix();
-    if (controls.current) { controls.current.minZoom = z * 0.7; controls.current.maxZoom = z * 4; }
+    if (controls.current) { controls.current.minZoom = z * 0.35; controls.current.maxZoom = z * 4; }
   }, [size, camera]);
   useEffect(() => {
     camera.position.set(Math.sin(POLAR) * Math.sin(AZ0) * DIST, Math.cos(POLAR) * DIST + 1, Math.sin(POLAR) * Math.cos(AZ0) * DIST);
@@ -63,8 +63,8 @@ function CameraRig({ interactive }: { interactive: boolean }) {
       if (k.has('KeyA') || k.has('ArrowLeft')) { dx -= sp; dz += sp; }
       if (k.has('KeyD') || k.has('ArrowRight')) { dx += sp; dz -= sp; }
       if (dx || dz) { c.target.x += dx * 0.7; c.target.z += dz * 0.7; camera.position.x += dx * 0.7; camera.position.z += dz * 0.7; }
-      c.target.x = THREE.MathUtils.clamp(c.target.x, -5, 5);
-      c.target.z = THREE.MathUtils.clamp(c.target.z, -5, 5);
+      c.target.x = THREE.MathUtils.clamp(c.target.x, -14, 14);
+      c.target.z = THREE.MathUtils.clamp(c.target.z, -14, 14);
       c.target.y = THREE.MathUtils.clamp(c.target.y, 0, 2);
       return;
     }
@@ -223,7 +223,7 @@ export function World({ interactive }: { interactive: boolean }) {
   return (
     <div className="world" style={{ background: `radial-gradient(ellipse at 50% 40%, ${bg[0]} 0%, ${bg[1]} 75%)` }}>
       <Canvas orthographic shadows={high ? 'soft' : false} dpr={high ? [1, 2] : 1} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance', preserveDrawingBuffer: true }}
-        camera={{ position: [18, 15, 18], zoom: 50, near: 0.1, far: 200 }}
+        camera={{ position: [18, 15, 18], zoom: 50, near: 0.1, far: 400 }}
         onPointerMissed={() => interactive && useStore.getState().select(null)}>
         <Suspense fallback={null}>
           <CameraRig interactive={interactive} />

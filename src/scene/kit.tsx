@@ -403,19 +403,49 @@ function mulberry(seed: number) { return () => { seed |= 0; seed = (seed + 0x6d2
 
 // ───────── Roads and the world on the horizon ─────────
 type Far = [string, number, number, number, number]; // name, x, z, height, rotation
-const HORIZON: Record<number, { road?: 'dirt' | 'stone' | 'asphalt'; far: Far[] }> = {
-  0: { far: [] },
-  1: { road: 'dirt', far: [['building_home_A_red', 1.4, -12.2, 2.2, 0.4], ['building_home_B_yellow', -1.0, -14.2, 2.4, -0.3], ['building_grain', -5.7, -11.2, 1.6, 0.2], ['building_home_A_blue', -4.1, -10.9, 2.2, 1.0], ['building_home_B_yellow', -8.2, -9.5, 2.2, 2.2]] },
-  2: { road: 'dirt', far: [['building_market_yellow', 1.4, -12.5, 2.6, 0.3], ['building_tower_A_blue', -0.6, -14.9, 4.2, 0], ['building_home_A_red', -5.9, -11.5, 2.2, 1.2], ['building_church_blue', -5.4, -11.6, 4.0, 0.8], ['building_home_B_yellow', -9.5, -8.2, 2.4, 2.0], ['building_watermill_red', -11.6, -2.7, 2.8, 1.6]] },
-  3: { road: 'stone', far: [['building_castle_blue', -6.8, -12.9, 7.5, 0.7], ['building_windmill_red', 2.1, -12.9, 4.4, 0.4], ['building_tavern_green', -5.9, -11.9, 2.8, 1.4], ['building_blacksmith_red', -0.8, -14.9, 2.6, -0.2], ['building_church_blue', -11.6, -6.1, 4.6, 1.9], ['building_home_A_red', -2.7, -11.6, 2.4, 0.2], ['building_lumbermill_green', -12.2, 1.4, 2.8, 1.2]] },
-  4: { road: 'stone', far: [['building_C_withoutBase', 2.1, -12.9, 7, 0], ['building_E_withoutBase', -1.0, -15.3, 8, -0.2], ['watertower', -6.1, -11.5, 5, 0], ['building_A_withoutBase', -4.8, -11.6, 7, 0.4], ['building_G_withoutBase', -9.5, -8.8, 8, 1.2], ['building_windmill_red', -12.2, -2.0, 4.2, 1.5]] },
-  5: { road: 'asphalt', far: [['building_C_withoutBase', 2.4, -12.5, 9, 0], ['building_E_withoutBase', -0.6, -15.3, 11, -0.2], ['building_H_withoutBase', -6.4, -12.2, 8, 1.6], ['building_G_withoutBase', -4.1, -11.6, 12, 0.3], ['building_A_withoutBase', -8.8, -9.5, 10, 1.0], ['building_E_withoutBase', -12.2, -3.4, 11, 1.6], ['watertower', -5.4, -15.6, 5, 0]] },
-  6: { far: [['basemodule_A', 1.4, -12.9, 3.2, 0.3], ['structure_low', -2.0, -14.9, 2.2, 0], ['windturbine_tall', -5.4, -10.9, 9, 0], ['drill_structure', -10.2, -7.5, 5, 1.0], ['lander_A', -6.1, -12.2, 2.4, 1.2]] },
+// Buildings of each era, in the order they are laid out along the arc behind the house
+const SKYLINE: Record<number, [string, number][]> = {
+  0: [],
+  1: [['building_home_A_red', 2.2], ['building_grain', 1.8], ['building_home_B_yellow', 2.4], ['building_home_A_blue', 2.2], ['building_home_B_yellow', 2.2]],
+  2: [['building_market_yellow', 2.6], ['building_home_A_red', 2.2], ['building_tower_A_blue', 4.2], ['building_church_blue', 4.0], ['building_home_B_yellow', 2.4], ['building_watermill_red', 2.8]],
+  3: [['building_windmill_red', 4.4], ['building_blacksmith_red', 2.6], ['building_castle_blue', 7.5], ['building_tavern_green', 2.8], ['building_church_blue', 4.6], ['building_home_A_red', 2.4], ['building_lumbermill_green', 2.8]],
+  4: [['building_C_withoutBase', 7], ['watertower', 5], ['building_E_withoutBase', 8], ['building_A_withoutBase', 7], ['building_G_withoutBase', 8], ['building_windmill_red', 4.2]],
+  5: [['building_C_withoutBase', 9], ['building_H_withoutBase', 8], ['building_E_withoutBase', 11], ['building_G_withoutBase', 12], ['building_A_withoutBase', 10], ['watertower', 5], ['building_E_withoutBase', 10]],
+  6: [['basemodule_A', 3.2], ['structure_low', 2.2], ['windturbine_tall', 9], ['drill_structure', 5], ['lander_A', 2.4]],
 };
+const PROP_W = PROP_SIZES as Record<string, number[]>;
+/** Lay the skyline out on an arc behind the house, never overlapping and keeping clear of the road. */
+function layoutSkyline(era: number): Far[] {
+  const list = SKYLINE[era] ?? [];
+  const out: Far[] = [];
+  const placed: { x: number; z: number; r: number }[] = [];
+  let a = Math.PI * 0.62; // start at the left side and sweep behind the house to the right
+  for (const [name, h] of list) {
+    const sz = PROP_W[name] ?? [1, 1, 1];
+    const k = h / Math.max(0.001, sz[1]);
+    const r = Math.hypot(sz[0], sz[2]) * k * 0.55 + 0.6; // footprint radius with a margin
+    for (let guard = 0; guard < 200; guard++, a += 0.02) {
+      const R = 15 + (out.length % 2) * 3;
+      const x = Math.cos(a) * R, z = -Math.abs(Math.sin(a)) * R - (Math.cos(a) < 0 ? 0 : 0);
+      const px = Math.cos(a) < 0 ? x : x, pz = Math.cos(a) < 0 ? -Math.abs(z) : z;
+      if (px + pz > -6) continue; // stay behind the house
+      if (Math.abs(px - ROAD_X) < r + 1.6) continue; // keep the road clear
+      if (placed.some((p) => Math.hypot(p.x - px, p.z - pz) < p.r + r)) continue;
+      placed.push({ x: px, z: pz, r });
+      out.push([name, +px.toFixed(2), +pz.toFixed(2), h, Math.atan2(-px, -pz) + Math.PI]);
+      a += 0.12;
+      break;
+    }
+  }
+  return out;
+}
+const HORIZON: Record<number, { road?: 'dirt' | 'stone' | 'asphalt'; far: Far[] }> = {};
+const ROADS: Record<number, 'dirt' | 'stone' | 'asphalt' | undefined> = { 1: 'dirt', 2: 'dirt', 3: 'stone', 4: 'stone', 5: 'asphalt' };
 const ROAD_X = 3.0;
+for (let e = 0; e <= 6; e++) HORIZON[e] = { road: ROADS[e], far: layoutSkyline(e) };
 function Road({ kind }: { kind: 'dirt' | 'stone' | 'asphalt' }) {
-  const len = 16, z0 = -6.4;
-  if (kind === 'asphalt') return <group>{Array.from({ length: 8 }, (_, i) => <GltfProp key={i} name="road_straight" p={[ROAD_X, -0.04, z0 - 1 - i * 2]} s={1} />)}</group>;
+  const len = 24, z0 = -6.4;
+  if (kind === 'asphalt') return <group>{Array.from({ length: 12 }, (_, i) => <GltfProp key={i} name="road_straight" p={[ROAD_X, -0.04, z0 - 1 - i * 2]} s={1} />)}</group>;
   return (
     <mesh rotation={[-Math.PI / 2, 0, Math.PI / 2]} position={[ROAD_X, -0.015, z0 - len / 2]} receiveShadow material={mat(kind === 'dirt' ? '#8a6a46' : '#9a948a', { map: kind === 'dirt' ? 'dirt' : 'flagstone', rep: [8, 1] })}>
       <planeGeometry args={[len, 1.8]} />
@@ -438,12 +468,12 @@ export function Forest({ era }: { era: number }) {
     const kinds = era >= 6 ? FOREST.colony : era === 5 ? FOREST.park : FOREST.wild;
     const rnd = mulberry(1000 + era);
     const total = kinds.reduce((a, k) => a + k.weight, 0);
-    const count = era >= 5 ? 70 : 150;
+    const count = era >= 5 ? 110 : 240;
     // place: a ring around the island; the side facing the camera keeps only low bushes and rocks
     const spots: { kind: ForestKind; x: number; z: number; rot: number; sc: number }[] = [];
     let guard = 0;
     while (spots.length < count && guard++ < count * 20) {
-      const a = rnd() * Math.PI * 2, r = 8 + rnd() * 10;
+      const a = rnd() * Math.PI * 2, r = 8 + Math.sqrt(rnd()) * 18;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       if (Math.abs(x) < 7.4 && Math.abs(z) < 7.4) continue;
       if (HORIZON[era]?.road && z < -5 && Math.abs(x - ROAD_X) < 2.2) continue; // the road
@@ -490,7 +520,7 @@ export function Forest({ era }: { era: number }) {
     <group>
       {/* the meadow the forest stands on, level with the island top */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.04, 0]} receiveShadow material={mat(era >= 6 ? '#8a8f96' : era === 5 ? '#6f8f4a' : '#4f6e2e', { map: era >= 6 ? 'dirt' : 'grass', rep: [14, 14] })}>
-        <circleGeometry args={[22, 48]} />
+        <circleGeometry args={[34, 64]} />
       </mesh>
       <group ref={ref} />
       <Horizon era={era} />
