@@ -95,7 +95,8 @@ export function Pine({ p, s = 1 }: { p: V3; s?: number; c?: string }) {
 export function Tree({ p, s = 1 }: { p: V3; s?: number }) {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => { if (ref.current) ref.current.rotation.z = Math.sin(clock.elapsedTime * 0.7 + p[0]) * 0.025; });
-  return <group ref={ref} position={p}><GltfProp name={Math.abs(Math.round(p[2])) % 2 ? 'trees_A_medium' : 'trees_B_medium'} p={[0, 0, 0]} h={2.8 * s} /></group>;
+  // two narrow trees instead of a wide cluster, so the crown never reaches through the house walls
+  return <group ref={ref} position={p}><GltfProp name="tree_single_B" p={[0, 0, 0]} h={3.0 * s} /><GltfProp name="tree_single_A" p={[-0.7, 0, -0.6]} h={2.2 * s} r={[0, 1, 0]} /></group>;
 }
 
 export function Bush({ p, s = 1, c = '#46702f', flowers }: { p: V3; s?: number; c?: string; flowers?: string }) {

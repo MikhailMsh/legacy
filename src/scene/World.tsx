@@ -11,15 +11,16 @@ import type { FocusKind } from '../game/types';
 import { EraRoom, StationCtx, type StationApi } from './rooms';
 import { LAYOUTS } from './layout';
 import { CharacterModel, releaseSpots } from './Character';
-import { Heirlooms } from './Heirlooms';
+import { Heirlooms, InventionShelf } from './Heirlooms';
+import { relics } from '../game/engine';
 import { mat } from './textures';
 
 export const ERA_LIGHT = [
   { sky: '#8d9fd4', ground: '#4a3020', hemi: 1.0, sun: '#b8c4f0', sunI: 1.4, amb: 0.32, bg: ['#2a2a48', '#0d0b16'] },
   { sky: '#ffcf9a', ground: '#4a2e1e', hemi: 0.8, sun: '#ffb070', sunI: 1.7, amb: 0.25, bg: ['#5a3a48', '#150e14'] },
   { sky: '#cfe6ff', ground: '#6a5a40', hemi: 1.05, sun: '#fff0d8', sunI: 2.6, amb: 0.3, bg: ['#6a8ab0', '#1a2230'] },
-  { sky: '#8a98d0', ground: '#3a2418', hemi: 0.7, sun: '#9fb0e8', sunI: 0.9, amb: 0.22, bg: ['#30284a', '#0e0a14'] },
-  { sky: '#c8c0b0', ground: '#3a3030', hemi: 0.8, sun: '#e8d8c0', sunI: 1.3, amb: 0.25, bg: ['#4a4650', '#141218'] },
+  { sky: '#c8c4e8', ground: '#5a3a24', hemi: 1.0, sun: '#ffe2b8', sunI: 1.7, amb: 0.34, bg: ['#30284a', '#0e0a14'] },
+  { sky: '#e0d8c8', ground: '#4a3c34', hemi: 1.0, sun: '#ffe4c4', sunI: 1.7, amb: 0.32, bg: ['#4a4650', '#141218'] },
   { sky: '#ffd8b8', ground: '#4a4040', hemi: 0.95, sun: '#ffd0a0', sunI: 1.9, amb: 0.3, bg: ['#4a5a80', '#14182a'] },
   { sky: '#a0d8ff', ground: '#203040', hemi: 0.85, sun: '#c0e8ff', sunI: 1.3, amb: 0.3, bg: ['#1a3a6a', '#05080f'] },
 ];
@@ -83,7 +84,9 @@ function CameraRig({ interactive }: { interactive: boolean }) {
 
 function Lights({ era, high, dark }: { era: number; high: boolean; dark: boolean }) {
   const L0 = ERA_LIGHT[era];
-  const L = dark ? { ...L0, hemi: 0.6, amb: 0.18, sunI: 0.8 } : L0;
+  const L1 = dark ? { ...L0, hemi: 0.6, amb: 0.18, sunI: 0.8 } : L0;
+  // without bloom and shadows the scene reads darker: lift the fill light so walls and floors keep their colour
+  const L = high ? L1 : { ...L1, hemi: L1.hemi * 1.2, amb: L1.amb + (dark ? 0.06 : 0.16) };
   return (
     <>
       <hemisphereLight args={[L.sky, L.ground, L.hemi]} />
@@ -145,6 +148,7 @@ function Diorama({ interactive }: { interactive: boolean }) {
   const [hovered, setHovered] = useState<FocusKind | null>(null);
   const roomRef = useRef<THREE.Group>(null);
   const t = useRef(0);
+  const firstEra = useRef(era);
 
   useEffect(() => {
     if (era === shown) return;
@@ -156,12 +160,16 @@ function Diorama({ interactive }: { interactive: boolean }) {
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05);
     const g = roomRef.current; if (!g) return;
+    // the family home folds down into golden dust and the next era's home grows from the same ground
     if (leaving) {
-      g.position.y = THREE.MathUtils.lerp(g.position.y, -0.6, dt * 2);
+      g.position.y = THREE.MathUtils.lerp(g.position.y, -1.6, dt * 2.6);
+      g.scale.y = THREE.MathUtils.lerp(g.scale.y, 0.15, dt * 2.6);
     } else {
       t.current += dt;
-      if (t.current < dt * 1.5) g.position.y = -0.8;
-      g.position.y = THREE.MathUtils.lerp(g.position.y, 0, Math.min(1, dt * 1.6));
+      if (t.current < dt * 1.5 && shown !== firstEra.current) { g.position.y = -1.2; g.scale.y = 0.2; }
+      g.position.y = THREE.MathUtils.lerp(g.position.y, 0, Math.min(1, dt * 2.2));
+      g.scale.y = THREE.MathUtils.lerp(g.scale.y, 1, Math.min(1, dt * 2.6));
+      if (Math.abs(1 - g.scale.y) < 0.002) g.scale.y = 1;
     }
   });
 
@@ -190,8 +198,9 @@ function Diorama({ interactive }: { interactive: boolean }) {
           did: game && game.era === 0 && game.phase !== 'setup' ? { craft: !!game.flags.did_craft, lore: !!game.flags.lore, community: !!game.flags.community } : { craft: true, lore: true, community: true },
         }} />
         {game && <Heirlooms key={'h' + shown} owned={game.heirlooms} onPick={(h) => interactive && setRelic(h)} />}
+        {game && !leaving && <InventionShelf key={'i' + shown} items={relics(game).filter((r) => r.kind === 'invention')} onPick={(id) => interactive && setRelic({ kind: 'invention', id })} />}
       </group>
-
+      {leaving && <Sparkles count={140} scale={[11, 3.5, 11]} position={[0, 1.2, 0]} size={5} speed={1.6} color="#ffe2a8" />}
 
       {game && !leaving && chars.slice(0, 18).map((c) => (
         <CharacterModel key={c.id} c={c} age={ageOf(game, c)} era={shown} focus={game.focus} isHead={c.id === game.headId}

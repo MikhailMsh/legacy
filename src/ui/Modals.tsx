@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore } from '../store';
 import * as E from '../game/engine';
+import { INV, INVENTIONS } from '../game/data/inventions';
 import { EVENT_MAP } from '../game/data/events';
 import { ERAS, ERA_GOALS, FOCUS_STAT, HEIRLOOMS, STAT_NAMES, TRAITS } from '../game/data/core';
 import type { GameState, Pending } from '../game/types';
@@ -64,7 +65,8 @@ function MarriageCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'mar
       <p className="story">{who.id === g.headId && !Object.values(g.characters).some((c) => c.spouseId === who.id) && g.turn <= 2
         ? `Однажды у реки ${who.name} ${who.sex === 'm' ? 'встретил' : 'встретила'} людей из соседнего племени. Двое из них не сводят с ${who.sex === 'm' ? 'него' : 'неё'} глаз. С кем ${who.name} разделит огонь?`
         : `${who.name} (${E.ageOf(g, who)} ${ageWord(E.ageOf(g, who))}) в возрасте, когда пора создавать семью. Есть две партии.`}</p>
-      <p className="muted small">Супруг войдёт в род и будет жить в доме. Каждая его черта с шансом 30% перейдёт к детям. Знатный род даёт +6 Славы.</p>
+      <p className="muted small">Супруг войдёт в род и будет жить в доме: +1,2 достатка расходов на пропитание каждые 10 лет. Каждая его черта с шансом 30% перейдёт к детям. Знатный род даёт +6 Славы.</p>
+      <p className="muted small lineage-odds">Дети пары: в вашем роду — {Math.round((1 - E.spouseLineChance(g)) * 100)}%, в роду супруга — {Math.round(E.spouseLineChance(g) * 100)}% (у знатной партии {Math.round(E.spouseLineChance(g, true) * 100)}%). Пока в роду меньше трёх молодых наследников, все дети остаются у вас{g.traditions.includes('ancestors') ? '; традиция «Память предков» удерживает детей в роду' : ''}.</p>
       <div className="cands">
         {p.candidates.map((c, i) => (
           <button key={i} className="cand" onClick={() => apply((s) => E.resolveMarriage(s, i), 'chime')}>
@@ -95,6 +97,7 @@ function SuccessionCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 's
         <Portrait c={dead} age={E.ageOf(g, dead)} era={g.era} size={48} dead />
         <div><b>{dead.name}</b><span>{dead.sex === 'm' ? 'прожил' : 'прожила'} {E.ageOf(g, dead)} {ageWord(E.ageOf(g, dead))} · {dead.deathCause}</span></div>
       </div>
+      <p className="muted small">Это смена поколения внутри рода, не смена эпохи. Семья, полка реликвий ({E.relics(g).length}) и изобретения остаются; меняется только глава.</p>
       <p className="story">Род должен выбрать нового главу. Наследник примет реликвии ({g.heirlooms.map((h) => HEIRLOOMS[h.id].name).join(', ') || 'нет'}) и, если был близок с предшественником, переймёт одну из его черт.</p>
       <h3>Наследник</h3>
       <div className="heirs">
@@ -107,7 +110,8 @@ function SuccessionCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 's
                 <b>{c.name}</b>
                 <span>{E.relationTo(g, c, dead)} · {a} {ageWord(a)}{a < 16 ? ' · юн' : ''}</span>
                 <Traits ids={c.traits} />
-                <div className="loyal" title="Доверие к роду"><i style={{ width: `${(c.loyalty + 100) / 2}%` }} /></div>
+                <div className="loyal-row small"><span>Близость к {dead.name}: {c.loyalty >= 40 ? 'переймёт черту' : 'черту не переймёт'}</span><div className="loyal" data-tip="Доверие к ушедшему главе. От 40 и выше наследник перенимает одну из его черт."><i style={{ width: `${(c.loyalty + 100) / 2}%` }} /><em style={{ left: '70%' }} /></div></div>
+                {c.id === g.heirId && <span className="badge">назначен заранее</span>}
               </div>
             </button>
           );
@@ -129,17 +133,28 @@ function SuccessionCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 's
 function EraCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'era' }> }) {
   const apply = useStore((s) => s.apply);
   const e = ERAS[p.to];
+  const st = E.eraStatus(g);
+  const news = (g.world?.news ?? []).filter((n) => n.era === p.from).slice(-2);
+  const mine = (g.inventions ?? []).filter((i) => i.era === p.from).map((i) => INV[i.id]?.name).filter(Boolean);
+  const newInv = INVENTIONS.filter((d) => d.era === p.to);
   return (
-    <div className="era-overlay" role="dialog" aria-label={e.name}>
+    <div className="era-overlay" role="dialog" aria-label="Новая эпоха открыта">
       <div className="era-card">
-        <div className="modal-kicker">Минули века · {e.epoch}</div>
-        <div className="modal-kicker" style={{ justifyContent: 'center' }}>Открытие рода · {ERA_GOALS[p.from].name}</div>
-        <p><b>{E.head(g).name}</b> {E.head(g).sex === 'm' ? ERA_GOALS[p.from].m : ERA_GOALS[p.from].f} и {E.head(g).sex === 'm' ? 'передал' : 'передала'} это знание детям.</p>
+        <div className="modal-kicker">Новая эпоха открыта · {e.epoch}</div>
         <h1>{e.name}</h1>
-        <p>{e.intro}</p>
-        <p className="muted">Новая цель: «{ERA_GOALS[p.to].name}» — {ERA_GOALS[p.to].hint}.</p>
-        <p className="muted">Реликвии рода ({g.heirlooms.length}) и традиции ({g.traditions.length}) переходят в новую эпоху. Дом перестроится вместе с миром.</p>
-        <button className="btn primary big" onClick={() => apply((s) => E.resolveEra(s), 'era')}>Войти в новую эпоху</button>
+        <p>Мир меняется. Новые знания и возможности становятся частью жизни людей. Ваша семья готова сделать следующий шаг.</p>
+        <div className="era-why">
+          <p><b>Почему сейчас:</b> «{st.keyName}» {st.keyBy === 'family' ? 'открыто вашим родом' : 'уже известно другим народам'}; род подготовился — {mine.join(', ') || '—'}.</p>
+          {news.map((n, i) => <p key={i} className="muted small">🌍 {n.text}</p>)}
+          <p><b>Что изменится:</b> {e.intro} Новые занятия: {Object.values(e.focusNames).join(', ')}. Новые изобретения: {newInv.map((d) => d.name).join(', ')}.</p>
+          <p><b>Что останется:</b> вся семья, глава и наследники, достаток и показатели, все {E.relics(g).length} реликвий на полке, традиции. Дом перестроится, но это тот же дом.</p>
+          <p className="muted small">Неизобретённое из этой эпохи останется доступным и позже. Если остаться, кнопка перехода будет ждать у цели эпохи — сама эпоха не сменится.</p>
+        </div>
+        <p><b>Перейти в новую эпоху?</b></p>
+        <div className="row-center">
+          <button className="btn ghost big" onClick={() => apply((s) => E.declineEra(s), 'click')}>Пока остаться</button>
+          <button className="btn primary big" onClick={() => apply((s) => E.resolveEra(s), 'era')}>Да, перейти</button>
+        </div>
       </div>
     </div>
   );

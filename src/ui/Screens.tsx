@@ -341,6 +341,7 @@ export function Ending() {
           ? `В эпоху «${ERAS[end.era].name}» не осталось ни одного кровного потомка, кто мог бы продолжить род. ${sum.branches > 0 ? `Но ${sum.branches} ${sum.branches === 1 ? 'ветвь' : 'ветви'}, когда-то ушедшие из дома, живут где-то в мире, и, быть может, однажды кто-то из них найдёт эту летопись.` : 'Дом опустел, а реликвии разошлись по чужим рукам.'}`
           : EPILOGUE[end.choice ?? 'ai']}</p>
         {!extinct && <p className="story">{DOMINANT[sum.dominant]}</p>}
+        {(g.collapses ?? 0) > 0 && <p className="story">Однажды род ответил врагу ядерным огнём, и мир вернулся к кострам{(g.collapses ?? 0) > 1 ? ` — ${g.collapses} раза` : ''}. Но полка изобретений уцелела, и род поднялся снова.</p>}
         <div className="discoveries">{(g.discoveries ?? []).map((d, i) => <span key={i}>{i > 0 && <span className="disc-arrow">→ </span>}<span className="disc" data-tip={`${d.by}, год рода ${d.year}`}>{d.name}</span></span>)}</div>
         <div className="end-stats">
           <div><b>{sum.generations}</b><span>поколений</span></div>
@@ -351,7 +352,7 @@ export function Ending() {
         </div>
         <div className="end-cols">
           <div><h3>Путь главенства</h3><ol className="heads">{sum.heads.map((c) => <li key={c.id}>{c.name}</li>)}</ol></div>
-          <div><h3>Реликвии</h3>{g.heirlooms.length ? <ul>{g.heirlooms.map((h) => <li key={h.id}>{HEIRLOOMS[h.id].name}</li>)}</ul> : <p className="muted small">Не сохранилось</p>}
+          <div><h3>Полка рода · {E.relics(g).length}</h3>{E.relics(g).length ? <ul className="end-relics">{E.relics(g).map((r) => <li key={r.key}>{r.icon} {r.name}</li>)}</ul> : <p className="muted small">Не сохранилось</p>}
             <h3>Традиции</h3>{g.traditions.length ? <ul>{g.traditions.map((t) => <li key={t}>{TRADITIONS[t].name}</li>)}</ul> : <p className="muted small">Нет</p>}</div>
         </div>
         <div className="row-end">

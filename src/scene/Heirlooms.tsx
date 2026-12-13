@@ -121,3 +121,57 @@ export function Heirlooms({ owned, onPick }: { owned: HeirloomOwned[]; onPick: (
     </group>
   );
 }
+
+
+// ───────── Invention relics on the wall shelf: one framed token per invention, never hidden ─────────
+const tokCache = new Map<string, THREE.CanvasTexture>();
+function tokenTexture(icon: string) {
+  let t = tokCache.get(icon);
+  if (t) return t;
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const grd = g.createRadialGradient(64, 56, 10, 64, 64, 64);
+  grd.addColorStop(0, '#f6e7c4'); grd.addColorStop(1, '#c9a464');
+  g.fillStyle = grd; g.beginPath(); g.roundRect(4, 4, 120, 120, 18); g.fill();
+  g.lineWidth = 6; g.strokeStyle = '#7a5226'; g.stroke();
+  g.font = '76px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(icon, 64, 70);
+  t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  tokCache.set(icon, t);
+  return t;
+}
+
+export function InventionShelf({ items, onPick }: { items: { id: string; icon: string; name: string }[]; onPick: (id: string) => void }) {
+  const [hover, setHover] = useState<string | null>(null);
+  // two shelf boards hold every invention in the game (16 each); heirloom models stand in front of them
+  const z0 = -0.45, z1 = 3.4, perRow = 16;
+  const step = (z1 - z0) / (perRow - 1);
+  const ys = [0.95, 1.85];
+  return (
+    <group>
+      {items.map((it, i) => {
+        const row = Math.min(Math.floor(i / perRow), 1);
+        const col = row === 1 ? i - perRow : i;
+        const z = z0 + Math.min(col, perRow - 1) * step;
+        const y = ys[row] + 0.15 + (col >= perRow ? 0.26 : 0);
+        return (
+          <group key={it.id} position={[-4.66, y, z]} rotation={[0, Math.PI / 2, 0]} scale={1.25}
+            onPointerOver={(e) => { e.stopPropagation(); setHover(it.id); document.body.style.cursor = 'pointer'; }}
+            onPointerOut={() => { setHover(null); document.body.style.cursor = ''; }}
+            onClick={(e) => { e.stopPropagation(); onPick(it.id); }}>
+            <group>
+              <mesh castShadow><boxGeometry args={[0.23, 0.23, 0.03]} /><meshStandardMaterial color="#6b4423" /></mesh>
+              <mesh position={[0, 0, 0.017]}><planeGeometry args={[0.21, 0.21]} /><meshStandardMaterial map={tokenTexture(it.icon)} roughness={0.6} /></mesh>
+              <B p={[0, -0.13, -0.05]} s={[0.1, 0.03, 0.08]} c="#4a2c18" />
+            </group>
+            {hover === it.id && (
+              <Html position={[0, 0.4, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+                <div className="world-label relic">{it.name}</div>
+              </Html>
+            )}
+          </group>
+        );
+      })}
+    </group>
+  );
+}

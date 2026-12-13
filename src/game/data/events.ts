@@ -417,7 +417,7 @@ export const EVENTS: GameEventDef[] = [
 
   // ───────────── Кризисы: хороших вариантов нет, выбираем меньшее зло ─────────────
   {
-    id: 'raid', crisis: true, weight: 1.4, cond: (s) => s.stats.honor < 35 || !!s.flags.feud,
+    id: 'raid', eras: [0, 1, 2, 3], crisis: true, weight: 1.4, cond: (s) => s.stats.honor < 35 || !!s.flags.feud,
     title: 'Набег',
     text: 'Ночью на дом напали чужаки. Слабых не боятся — их грабят.',
     choices: [
@@ -447,7 +447,7 @@ export const EVENTS: GameEventDef[] = [
     ],
   },
   {
-    id: 'drought', crisis: true, weight: 1, eras: [0, 1, 2, 3, 4],
+    id: 'drought', eras: [0, 1, 2, 3, 4], crisis: true, weight: 1,
     title: 'Засуха',
     text: 'Второй год без дождя. Колодцы сухие, соседи просят хлеба.',
     choices: [
@@ -458,17 +458,17 @@ export const EVENTS: GameEventDef[] = [
     ],
   },
   {
-    id: 'betrayal', crisis: true, weight: 2, actor: 'adult', cond: (s) => s.stats.unity < 40,
+    id: 'betrayal', eras: [0, 1, 2, 3, 4], crisis: true, weight: 2, actor: 'adult', cond: (s) => s.stats.unity < 40,
     title: 'Предательство',
     text: 'Ночью {actor} тайком {a:собрал|собрала} мешок с общими запасами. Утром {a:его|её} поймали у ворот.',
     choices: [
-      { label: 'Отпустить с добычей', effects: [W(-12), LEAVE], result: '{actor} ушёл{a:|ла} навсегда, унеся часть богатства рода.' },
+      { label: 'Отпустить с добычей', effects: [W(-12), LEAVE], result: '{actor} {a:ушёл|ушла} навсегда, унеся часть богатства рода.' },
       { label: 'Отобрать и наказать', effects: [L(-40), U(-6), H(-2)], result: 'Запасы вернули. Но в доме теперь живёт обида.' },
       { label: 'Простить и поговорить', effects: [W(-6), L(25), U(4)], result: '{actor} плакал{a:|а} и клял{a:ся|ась} в верности.' },
     ],
   },
   {
-    id: 'revolt', crisis: true, weight: 3, once: true, cond: (s) => !!s.flags.greed,
+    id: 'revolt', eras: [1, 2, 3, 4], crisis: true, weight: 3, once: true, cond: (s) => !!s.flags.greed,
     title: 'Бунт',
     text: 'Соседи помнят твою жадность. Толпа с факелами стоит у дома.',
     choices: [
@@ -488,7 +488,7 @@ export const EVENTS: GameEventDef[] = [
     ],
   },
   {
-    id: 'crop_fail', crisis: true, weight: 1, eras: [1, 2, 3, 4],
+    id: 'crop_fail', eras: [1, 2, 3, 4], crisis: true, weight: 1,
     title: 'Неурожай',
     text: 'Саранча съела поле за одну ночь.',
     choices: [
@@ -506,7 +506,7 @@ export const EVENTS: GameEventDef[] = [
     choices: [
       { label: 'Отдать долю', effects: [W(-12), L(20)], result: '{actor} получил{a:|а} своё и остался{a:|ась} доволен.' },
       { label: 'Отказать', effects: [L(-30), H(2)], result: 'Слова сказаны. В доме повисла тишина.',
-        risk: { p: 0.35, label: 'Риск', effects: [LEAVE], result: '{actor} хлопнул{a:|а} дверью и ушёл{a:|ла} навсегда.' } },
+        risk: { p: 0.35, label: 'Риск', effects: [LEAVE], result: '{actor} хлопнул{a:|а} дверью и {a:ушёл|ушла} навсегда.' } },
       { label: 'Разделить хозяйство на всех', effects: [W(-6), U(-6), H(4)], result: 'Каждый получил свой угол. Но общий котёл опустел.' },
     ],
   },
@@ -518,11 +518,11 @@ export const EVENTS: GameEventDef[] = [
       { label: 'Благословить', effects: [F('feud', false), H(-6), U(4), L(20), { t: 'birth' }], result: 'Свадьбу сыграли наперекор всем. Старая вражда утихла.' },
       { label: 'Запретить', effects: [L(-30), H(4)], result: 'Род сохранил гордость.',
         risk: { p: 0.45, label: 'Риск', effects: [LEAVE], result: 'Ночью {actor} сбежал{a:|а} к любимому человеку.' } },
-      { label: 'Отпустить в чужую семью', effects: [LEAVE, H(2)], result: '{actor} ушёл{a:|ла} в другой род. Мир дороже.' },
+      { label: 'Отпустить в чужую семью', effects: [LEAVE, H(2)], result: '{actor} {a:ушёл|ушла} в другой род. Мир дороже.' },
     ],
   },
   {
-    id: 'impostor', weight: 0.9,
+    id: 'impostor', eras: [0, 1, 2, 3, 4], weight: 0.9,
     title: 'Самозванец?',
     text: 'Чужак клянётся, что он — сын вашего давно пропавшего родича. Доказательств нет, только старый амулет.',
     choices: [
@@ -533,7 +533,7 @@ export const EVENTS: GameEventDef[] = [
     ],
   },
   {
-    id: 'debt', weight: 1, once: true,
+    id: 'debt', eras: [0, 1, 2, 3], weight: 1, once: true,
     title: 'Просьба соседа',
     text: 'Сосед просит в долг большую часть запасов: «Верну вдвое, клянусь богами».',
     choices: [
@@ -607,7 +607,7 @@ export const EVENTS: GameEventDef[] = [
     ],
   },
   {
-    id: 'storm', weight: 1,
+    id: 'storm', eras: [0, 1, 2, 3], weight: 1,
     title: 'Буря',
     text: 'Буря снесла часть дома. Дождь льёт прямо на постели детей.',
     choices: [
@@ -631,7 +631,7 @@ export const EVENTS: GameEventDef[] = [
     title: 'Чужой учитель',
     text: 'Странствующий лекарь зовёт {actor} в ученики. Уйти придётся надолго, может — навсегда.',
     choices: [
-      { label: 'Отпустить', effects: [K(8), LEAVE], result: '{actor} ушёл{a:|ла} постигать врачевание.' },
+      { label: 'Отпустить', effects: [K(8), LEAVE], result: '{actor} {a:ушёл|ушла} постигать врачевание.' },
       { label: 'Оставить дома', effects: [L(-15), W(3)], result: '{actor} остал{a:ся|ась}, но смотрит вслед каждому страннику.' },
     ],
   },
@@ -713,6 +713,198 @@ export const EVENTS: GameEventDef[] = [
       { label: 'Ни за что', effects: [U(6), H(3)], result: 'Собиратель ушёл ни с чем, а семья гордится выбором главы.' },
     ],
   },
+
+  // ───────── Эпохи: свои беды и свои возможности ─────────
+  {
+    id: 'granary', eras: [1, 2], weight: 1.2, cooldown: 6,
+    title: 'Амбар',
+    text: 'Урожай удался — зерна больше, чем помещается в доме. Мыши уже нашли мешки.',
+    choices: [
+      { label: 'Построить амбар на сваях', effects: [W(-10), F('granary')], result: 'Амбар встал на сваях из дуба. Теперь в голодный год будет что достать.', req: { stat: ['wealth', 10] } },
+      { label: 'Продать излишки соседям', effects: [W(12), H(1)], result: 'Зерно ушло соседям. Деньги в доме, но запаса нет.' },
+      { label: 'Раздать бедным в округе', effects: [W(-4), H(4), U(2)], result: 'О щедрости рода говорят у каждого очага.' },
+    ],
+  },
+  {
+    id: 'granary_saves', eras: [1, 2, 3], weight: 3, once: true, cond: (s) => !!s.flags.granary && s.stats.wealth < 30,
+    title: 'Запас в амбаре',
+    text: 'Пришёл тощий год. Соседи голодают, а в амбаре рода ещё лежит зерно.',
+    choices: [
+      { label: 'Кормить только своих', effects: [W(14), F('granary', false)], result: 'Семья пережила зиму сытой. Соседи запомнили запертую дверь.' },
+      { label: 'Поделиться с соседями', effects: [W(6), H(6), F('granary', false)], result: 'Зерна хватило всем впроголодь. Соседи стали должниками рода.' },
+    ],
+  },
+  {
+    id: 'canal', eras: [1, 2], weight: 1, cooldown: 6, cond: (s) => !!s.inventions?.some((i) => i.id === 'irrigation'),
+    title: 'Канал засорился',
+    text: 'Паводок забил оросительный канал илом. Без воды поле пересохнет за месяц.',
+    choices: [
+      { label: 'Всей семьёй чистить канал', effects: [U(3), W(-2)], result: 'Работали от зари до зари. Вода пошла, а спины болели неделю.' },
+      { label: 'Позвать соседей и делить воду', effects: [H(3), W(-5)], result: 'Канал общий, вода общая. Соседи стали ближе.' },
+      { label: 'Подождать, вдруг вода сама размоет', effects: [], result: 'Не размыла.', risk: { p: 0.6, label: 'Неурожай', effects: [W(-14), U(-4)], result: 'Поле пересохло. В доме ругались, кто был прав.' } },
+    ],
+  },
+  {
+    id: 'caravan_robbed', eras: [2, 3], weight: 1, cooldown: 6, cond: (s) => s.stats.wealth >= 20,
+    title: 'Караван ограблен',
+    text: 'Караван, в который род вложил деньги, разграбили на перевале. Говорят, разбойники продают товар в соседнем городе.',
+    choices: [
+      { label: 'Нанять стражу и вернуть товар', effects: [W(-12), H(4)], result: 'Стража нашла половину товара. Разбойники знают теперь имя рода.', risk: { p: 0.25, label: 'Засада', effects: [DIE('погиб в засаде на перевале', 'random')], result: 'Засада. Один из своих не вернулся.' } },
+      { label: 'Пожаловаться правителю', effects: [H(-2), F('petition')], result: 'Жалобу приняли. Обещали разобраться.' },
+      { label: 'Принять убыток', effects: [W(-8)], result: 'Род списал потерю и стал осторожнее.' },
+    ],
+  },
+  {
+    id: 'petition_answer', eras: [2, 3, 4], weight: 3, once: true, cond: (s) => !!s.flags.petition,
+    title: 'Ответ правителя',
+    text: 'Пришёл гонец: правитель помнит жалобу рода и предлагает сделку — службу за компенсацию.',
+    choices: [
+      { label: 'Отправить {actor} на службу', effects: [W(14), H(4), F('petition', false), L(-10)], result: '{actor} уехал{a:|а} ко двору. Деньги вернулись, но {a:он|она} обижен{a:|а}, что выбрали {a:его|её}.' },
+      { label: 'Отказаться от сделки', effects: [H(-2), F('petition', false)], result: 'Правитель холодно кивнул. Компенсации не будет.' },
+    ],
+    actor: 'adult',
+  },
+  {
+    id: 'water_supply', crisis: true, eras: [2, 3], weight: 1, cooldown: 7,
+    title: 'Плохая вода',
+    text: 'Вода в городском колодце помутнела. В квартале начался понос и жар.',
+    choices: [
+      { label: 'Носить воду из источника за городом', effects: [W(-4), U(-2)], result: 'Каждое утро — два часа с вёдрами. Устали, но никто не заболел.' },
+      { label: 'Кипятить и молиться', effects: [K(3)], result: 'Кто-то заметил: кипячёная вода не вредит.', risk: { p: 0.35, label: 'Болезнь', effects: [DIE('умер от болезни из дурной воды', 'random')], result: 'Болезнь всё же пришла в дом.' } },
+      { label: 'Вложиться в новый колодец для квартала', effects: [W(-14), H(6)], result: 'Новый колодец назвали именем рода.', req: { stat: ['wealth', 14] } },
+    ],
+  },
+  {
+    id: 'guild', eras: [3], weight: 1.3, once: true,
+    title: 'Цех мастеров',
+    text: 'Цех ремесленников предлагает роду вступить в гильдию. Взнос высок, но без гильдии торговать в городе всё труднее.',
+    choices: [
+      { label: 'Вступить и платить взнос', effects: [W(-15), F('guild'), H(3)], result: 'Род вписан в цеховую книгу. Заказы пошли, но и правила теперь чужие.', req: { stat: ['wealth', 15] } },
+      { label: 'Торговать в обход цеха', effects: [W(8), F('feud')], result: 'Дешевле и свободнее. Цеховые мастера затаили злобу.' },
+      { label: 'Отказаться и жить ремеслом для своих', effects: [U(3), W(-3)], result: 'Род остался сам по себе — бедней, но вольнее.' },
+    ],
+  },
+  {
+    id: 'guild_order', eras: [3, 4], weight: 2, cond: (s) => !!s.flags.guild, cooldown: 6,
+    title: 'Большой заказ',
+    text: 'Гильдия поручает роду заказ для собора. Нужен лучший мастер семьи на несколько лет.',
+    choices: [
+      { label: 'Отдать заказ {actor}', effects: [W(16), H(4), L(10)], result: '{actor} работал{a:|а} три года. Имя рода выбито на камне собора.' },
+      { label: 'Отказать: дома дел хватает', effects: [H(-3)], result: 'Гильдия передала заказ соперникам.' },
+    ],
+    actor: 'adult',
+  },
+  {
+    id: 'dynasty_claim', eras: [3, 4], weight: 0.8, once: true, cond: (s) => s.stats.honor >= 35 && Object.values(s.characters).filter((c) => c.status === 'alive' && c.blood).length >= 4,
+    title: 'Спор о наследстве',
+    text: 'Двоюродная ветвь рода требует часть земель: «Наш прадед был старшим сыном». У них есть старая грамота.',
+    choices: [
+      { label: 'Отдать часть земли миром', effects: [W(-12), U(4), H(2)], result: 'Земли меньше, зато нет войны в семье.' },
+      { label: 'Судиться', effects: [W(-6), K(2)], result: 'Суд шёл годами.', risk: { p: 0.5, label: 'Проигрыш', effects: [W(-14), U(-6), H(-4)], result: 'Суд проигран. Ветви рода больше не здороваются.' } },
+      { label: 'Объявить грамоту подделкой', effects: [H(-2), U(-5), F('feud')], result: 'Грамоту объявили подделкой. Родичи стали врагами.' },
+    ],
+  },
+  {
+    id: 'factory_accident', crisis: true, eras: [4, 5], weight: 1, cooldown: 7, actor: 'adult',
+    title: 'Авария в цеху',
+    text: 'На фабрике рода лопнул котёл. {actor} был{a:|а} рядом и обжёг руки. Рабочие требуют новых правил.',
+    choices: [
+      { label: 'Остановить цех и поставить новый котёл', effects: [W(-14), U(2), H(3)], result: 'Месяц простоя. Зато новый котёл с клапаном, а рабочие держатся за место.', req: { stat: ['wealth', 14] } },
+      { label: 'Подлатать и работать дальше', effects: [W(4), L(-15)], result: 'Цех снова гудит. {actor} молча смотрит на свои руки.', risk: { p: 0.3, label: 'Новый взрыв', effects: [DIE('погиб при взрыве котла', 'random'), H(-5)], result: 'Котёл взорвался второй раз. Газеты писали о фабрике целую неделю.' } },
+      { label: 'Поручить {actor} разобраться в причинах', effects: [K(6), W(-6)], result: '{actor} нашёл{a:|ла} изъян в клапанах и придумал{a:|а}, как его исправить.' },
+    ],
+  },
+  {
+    id: 'bank_crash', crisis: true, eras: [4, 5], weight: 0.9, cooldown: 8, cond: (s) => s.stats.wealth >= 25,
+    title: 'Банк лопнул',
+    text: 'Утром у дверей банка выстроилась очередь. К обеду двери закрыли. Там лежали сбережения рода.',
+    choices: [
+      { label: 'Стоять в очереди до конца', effects: [W(-10)], result: 'Вернули меньше половины. Остальное пропало.' },
+      { label: 'Продать всё ценное, пока не поздно', effects: [W(-4), U(-3)], result: 'Продали мебель и украшения. Капитал спасли, но в доме пусто и обидно.' },
+      { label: 'Вложить остатки в дешёвые акции', effects: [W(-12)], result: 'Рискнули последним.', risk: { p: 0.45, label: 'Рынок вырос', effects: [W(30)], result: 'Через пять лет акции выросли втрое. Об этом решении будут рассказывать внукам.' } },
+    ],
+  },
+  {
+    id: 'flood_city', crisis: true, eras: [4, 5, 6], weight: 1, cooldown: 7,
+    title: 'Подтопление',
+    text: 'Ливни переполнили городскую канализацию. Вода стоит в подвале дома, мокнут проводка и архив семьи.',
+    choices: [
+      { label: 'Вызвать мастеров немедленно', effects: [W(-12)], result: 'За неделю всё высушили и переложили провода.', req: { stat: ['wealth', 12] } },
+      { label: 'Пусть разберётся {actor}', effects: [K(4), W(-4), L(5)], result: '{actor} перекрыл{a:|а} стоки и перенёс{a:|ла} архив наверх. Справились сами.' },
+      { label: 'Отложить ремонт', effects: [F('damp')], result: 'Вода ушла сама. В подвале остался запах сырости.' },
+      { label: 'Объединиться с соседями и требовать ремонт от города', effects: [H(4), W(-3), U(-2)], result: 'Город отремонтировал трубы через год. Пока ждали, в доме спорили.' },
+    ],
+    actor: 'adult',
+  },
+  {
+    id: 'damp_quarrel', eras: [4, 5, 6], weight: 3, once: true, cond: (s) => !!s.flags.damp,
+    title: 'Плесень',
+    text: 'Отложенный ремонт напомнил о себе: по стенам пошла плесень, дети кашляют, а взрослые спорят, кто виноват.',
+    choices: [
+      { label: 'Сделать большой ремонт', effects: [W(-16), F('damp', false), U(2)], result: 'Дом отремонтировали, ссора утихла.', req: { stat: ['wealth', 16] } },
+      { label: 'Переехать на время к родне', effects: [U(-4), H(-1), F('damp', false)], result: 'Год жили в тесноте у родственников. Ссорились постоянно.' },
+    ],
+  },
+  {
+    id: 'invest_tech', eras: [5, 6], weight: 1, once: true, cond: (s) => s.stats.wealth >= 25,
+    title: 'Молодая компания',
+    text: 'Друг {actor} основал компанию: хочет учить машины понимать речь. Просит вложиться.',
+    choices: [
+      { label: 'Вложиться', effects: [W(-18), F('tech_stake')], result: 'Доля в компании записана на род.', req: { stat: ['wealth', 18] } },
+      { label: 'Помочь знаниями, но не деньгами', effects: [K(5), L(5)], result: '{actor} по вечерам помогает другу.' },
+      { label: 'Не связываться', effects: [], result: 'Друг ушёл искать денег в другом месте.' },
+    ],
+    actor: 'adult',
+  },
+  {
+    id: 'tech_interest', eras: [5, 6], weight: 3, once: true, cond: (s) => !!s.flags.tech_stake,
+    title: 'Покупатель на долю',
+    text: 'Компания, в которую вложился род, выросла. Крупная корпорация хочет купить долю рода.',
+    choices: [
+      { label: 'Продать долю', effects: [W(30), F('tech_stake', false)], result: 'Сделка закрыта. Род богат как никогда.' },
+      { label: 'Оставить и войти в совет директоров', effects: [H(6), F('tech_board')], result: 'Представитель рода теперь сидит в совете.' },
+    ],
+  },
+  {
+    id: 'tech_board_offer', eras: [5, 6], weight: 3, once: true, cond: (s) => !!s.flags.tech_board, actor: 'adult',
+    title: 'Предложение от совета',
+    text: 'Совет директоров предлагает {actor} возглавить исследовательский отдел. Это годы вдали от дома.',
+    choices: [
+      { label: 'Согласиться', effects: [K(14), H(5), U(-4)], result: '{actor} уехал{a:|а}. Отдел совершил прорыв, но семья видит {a:его|её} только по праздникам.' },
+      { label: 'Отказаться ради семьи', effects: [U(4), H(-2)], result: '{actor} остал{a:ся|ась} дома. Карьера подождёт.' },
+    ],
+  },
+  {
+    id: 'automation', eras: [6], weight: 1.2, once: true,
+    title: 'Машины вместо людей',
+    text: 'Роботы взяли на себя работу, которой род кормился три поколения. Молодые не знают, чем заняться.',
+    choices: [
+      { label: 'Переучиться всей семьёй', effects: [K(10), W(-10), U(2)], result: 'Два года учёбы. Новое ремесло нашлось у каждого.' },
+      { label: 'Жить на общественный доход', effects: [W(4), U(-4), H(-2)], result: 'Денег хватает, но без дела в доме тоскливо и раздражительно.' },
+      { label: 'Выйти на протест', effects: [H(4), U(3)], result: 'Протест вошёл в новости. Компании стали осторожнее.', risk: { p: 0.3, label: 'Задержание', effects: [W(-8), H(-3)], result: 'Протест разогнали, пришлось платить штрафы.' } },
+    ],
+  },
+  {
+    id: 'ai_incident', crisis: true, eras: [6], weight: 1, cooldown: 7,
+    title: 'Ошибка домашнего ИИ',
+    text: 'Домашний помощник по ошибке перевёл все сбережения рода на чужой счёт. Банк разводит руками.',
+    choices: [
+      { label: 'Поручить {actor} найти уязвимость', effects: [K(8), W(-6)], result: '{actor} нашёл{a:|ла} ошибку в программе. Часть денег вернули.' , },
+      { label: 'Судиться с разработчиком', effects: [W(-4)], result: 'Иск подан.', risk: { p: 0.5, label: 'Победа', effects: [W(20), H(3)], result: 'Суд выигран, деньги вернули с процентами. Дело вошло в учебники права.' } },
+      { label: 'Отключить ИИ из дома навсегда', effects: [W(-12), U(3)], result: 'Без помощника хлопотнее, зато спокойнее.' },
+    ],
+    actor: 'adult',
+  },
+  {
+    id: 'cyber', eras: [5, 6], weight: 0.9, cooldown: 8,
+    title: 'Утечка',
+    text: 'Кто-то выложил в сеть семейную переписку. Там есть то, что не стоило видеть посторонним.',
+    choices: [
+      { label: 'Открыто признать и извиниться', effects: [H(-3), U(3)], result: 'Неловко, но честно. Шум быстро утих.' },
+      { label: 'Нанять специалистов, чтобы убрать всё из сети', effects: [W(-12)], result: 'Почти всё удалили. Почти.' },
+      { label: 'Найти, кто из своих слил переписку', effects: [U(-6)], result: 'Подозрения пали на родных. В доме ищут виноватого.' },
+    ],
+  },
   {
     id: 'runaway', weight: 2, actor: 'adult', cond: (s) => s.stats.unity < 35 && Object.values(s.characters).filter((c) => c.status === 'alive' && c.blood).length >= 4,
     title: 'На пороге',
@@ -733,6 +925,23 @@ export const EVENTS: GameEventDef[] = [
     ],
   },
 ];
+
+// Any outcome that speaks of offence, quarrel or resentment must cost Unity: the text and the numbers agree.
+const RESENT: [RegExp, number][] = [
+  [/(вражд|проклина|ненавид|врагами|не здороваются)/i, 7],
+  [/(ссор|злоб|раздор|ругал|спорят|виноват|раздражит)/i, 5],
+  [/(обид|недовол|затаил|холодно|тоскливо)/i, 3],
+];
+function resentment(text: string): number { for (const [rx, v] of RESENT) if (rx.test(text)) return v; return 0; }
+for (const e of EVENTS) {
+  for (const ch of e.choices) {
+    for (const part of [ch, ch.risk].filter(Boolean) as { effects: Effect[]; result: string }[]) {
+      const sev = resentment(part.result);
+      const u = part.effects.filter((x) => x.t === 'stat' && x.k === 'unity').reduce((a, x) => a + (x as { v: number }).v, 0);
+      if (sev && u > -sev) part.effects.push(U(-sev - Math.max(0, u)));
+    }
+  }
+}
 
 // Every choice has a price: one-sided options get a counter-cost so there is always doubt.
 const COST: Record<string, Effect> = { wealth: U(-4), knowledge: W(-5), honor: W(-4), unity: W(-4) };

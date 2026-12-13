@@ -231,7 +231,7 @@ export function tex(name: string, repeat: [number, number] = [1, 1], size = 512)
   const hit = cache.get(key);
   if (hit) return hit;
   let base = cache.get(name + '|base');
-  if (!base && PAINTED[name]) {
+  if (!base && PAINTED[name] && !(globalThis as { __procTex?: string[] }).__procTex?.includes(name)) {
     base = loader.load(PAINTED[name]);
     base.colorSpace = THREE.SRGBColorSpace;
     base.wrapS = base.wrapT = THREE.RepeatWrapping;

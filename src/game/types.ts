@@ -45,6 +45,11 @@ export interface Character {
   look: Look;
   notes: { year: number; text: string }[];
   wasHead?: boolean;
+  trial?: { until: number; extended?: boolean }; // newcomer still finding their place
+  trialResult?: string;
+  exiled?: boolean;
+  lineage?: 'spouse'; // raised in the spouse's family line
+  vice?: boolean;     // fallen into drink (industrial era onward)
 }
 
 export interface HeirloomOwned {
@@ -113,10 +118,27 @@ export interface GameState {
   eraTurns: number[]; // turns spent in each era
   discoveries: { name: string; by: string; year: number; era: number }[];
   difficulty?: Difficulty;
+  inventions?: InventionOwned[];
+  world?: { known: string[]; news: { year: number; era: number; text: string }[] };
+  eraReady?: boolean;        // the next era is open; the player decides when to enter
+  heirId?: string;           // heir named in advance by the head
+  disinherited?: string[];
+  ledger?: LedgerItem[];     // wealth changes since the last turn report
+  lastLedger?: { items: LedgerItem[]; carried: LedgerItem[]; start: number; end: number };
+  eventLast?: Record<string, number>;
+  rival?: { name: string; strength: number; since: number };
+  collapses?: number;
+  market?: number;
+  surname?: string;   // modern family surname, plural (e.g. «Огнёвы», «Кузнецовы»), fixed once
+  surnameWhy?: string;
+  focusTurns?: Partial<Record<FocusKind, number>>;
+  titleLast?: string;   // modern-era business cycle, -2..2 // times the world was thrown back to the stone age // turn when each event last happened
   bought?: string[]; // shop / relic actions used this turn
   boons?: { healer?: boolean; patron?: boolean; noble?: boolean };
 }
 export type Difficulty = 'easy' | 'normal' | 'hard';
+export interface InventionOwned { id: string; year: number; era: number; by: string; gen: number }
+export interface LedgerItem { src: string; v: number }
 
 // ---- Event definitions ----
 export type ActorSpec = 'head' | 'child' | 'youth' | 'adult' | 'elder' | 'member' | 'single' | 'spouse';
@@ -151,6 +173,7 @@ export interface GameEventDef {
   cond?: (s: GameState) => boolean;
   needsHeirloom?: boolean;
   crisis?: boolean;
+  cooldown?: number; // turns before it may happen again
   title: string;
   text: string;
   choices: Choice[];

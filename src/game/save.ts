@@ -1,6 +1,6 @@
 import type { Difficulty } from './types';
 import type { GameState } from './types';
-import { SAVE_VERSION } from './engine';
+import { SAVE_VERSION, migrate } from './engine';
 
 const KEY = 'legacy.save.v1';
 const SETTINGS_KEY = 'legacy.settings.v1';
@@ -17,7 +17,7 @@ export function deserialize(raw: string): GameState | null {
   try {
     const s = JSON.parse(raw) as GameState;
     if (!s || s.version !== SAVE_VERSION || !s.characters || !s.headId) return null;
-    return s;
+    return migrate(s);
   } catch { return null; }
 }
 

@@ -1,0 +1,228 @@
+import { describe, expect, it } from 'vitest';
+import * as E from './engine';
+import { INVENTIONS, KEY_INVENTION } from './data/inventions';
+import { EVENTS } from './data/events';
+import { serialize, deserialize } from './save';
+import type { GameState } from './types';
+
+function begin(seed: number): GameState {
+  let s = E.createGame(seed);
+  s = E.chooseFounder(s, Object.keys(s.characters)[0]);
+  s = E.resolveEvent(s, 0); // first fire
+  return s;
+}
+const clear = (s: GameState) => { let g = s; let n = 0; while (g.queue.length && n++ < 50) { const q = g.queue[0]; g = q.kind === 'event' ? E.resolveEvent(g, 0) : q.kind === 'marriage' ? E.resolveMarriage(g, 0) : q.kind === 'succession' ? E.resolveSuccession(g, E.successionCandidates(g)[0].id, 'equal') : q.kind === 'era' ? E.declineEra(g) : E.resolveFinale(g, 'ai'); } return g; };
+
+/** A family in the stone age that has everything needed for the next era. */
+function readyForEra(): GameState {
+  let s = begin(11);
+  s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 200, wealth: 60 }, world: { known: [KEY_INVENTION(0).id], news: [] } };
+  s = E.invent(s, 'knife'); s = E.invent(s, 'pot');
+  for (let i = 0; i < 6 && s.phase === 'play'; i++) { s = clear(s); s = E.advanceTurn(s, 'craft'); }
+  return clear(s);
+}
+
+describe('изобретения становятся реликвиями', () => {
+  it('огонь — первая реликвия, сразу после пролога', () => {
+    const s = begin(3);
+    expect(E.relics(s).map((r) => r.id)).toContain('fire');
+  });
+  it('знания списываются ровно один раз, повторно изобрести нельзя', () => {
+    let s = begin(5);
+    s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 50 } };
+    const cost = E.inventionStatus(s, INVENTIONS.find((d) => d.id === 'knife')!).cost;
+    const s2 = E.invent(s, 'knife');
+    expect(s2.stats.knowledge).toBe(50 - cost);
+    expect(E.invent(s2, 'knife')).toBe(s2);
+    expect(s2.inventions!.filter((i) => i.id === 'knife')).toHaveLength(1);
+    expect(E.relics(s2).filter((r) => r.id === 'knife')).toHaveLength(1);
+  });
+  it('без знаний изобрести нельзя, и ничего не списывается само', () => {
+    let s = begin(5);
+    s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 3 } };
+    expect(E.invent(s, 'knife')).toBe(s);
+    const after = E.advanceTurn(s, 'lore');
+    expect(after.inventions).toEqual(s.inventions);
+  });
+  it('эффект изобретения реально работает', () => {
+    let s = begin(5);
+    s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 50 } };
+    const before = E.focusGain(s, 'craft').amount;
+    const after = E.focusGain(E.invent(s, 'knife'), 'craft').amount;
+    expect(after).toBeGreaterThan(before);
+    const up0 = E.upkeep(s);
+    expect(E.upkeep(E.invent(s, 'pot'))).toBeLessThanOrEqual(up0);
+  });
+  it('реликвии переживают смерть создателя, смену эпохи и сохранение', () => {
+    let s = readyForEra();
+    const n = E.relics(s).length;
+    expect(s.eraReady).toBe(true);
+    s = E.resolveEra(E.proposeEra(s));
+    expect(s.era).toBe(1);
+    for (const c of E.living(s)) if (c.id !== s.headId) E.killCharacter(s, c, 'тест');
+    expect(E.relics(s).length).toBe(n);
+    const loaded = deserialize(serialize(s))!;
+    expect(E.relics(loaded).map((r) => r.key)).toEqual(E.relics(s).map((r) => r.key));
+  });
+  it('старые сохранения получают реликвии только из записанных открытий', () => {
+    const s = begin(4);
+    const old = { ...structuredClone(s), inventions: undefined, discoveries: [{ name: 'Огонь', by: 'Кай', year: 0, era: 0 }, { name: 'Земледелие', by: 'другие народы', year: 60, era: 0 }] };
+    const m = E.migrate(old as GameState);
+    expect(m.inventions!.map((i) => i.id)).toEqual(['fire']);
+  });
+});
+
+describe('эпохи не наступают сами', () => {
+  it('эпоха открывается, но не начинается без решения игрока', () => {
+    let s = readyForEra();
+    expect(s.eraReady).toBe(true);
+    for (let i = 0; i < 5; i++) { s = clear(s); s = E.advanceTurn(s, 'craft'); }
+    expect(s.era).toBe(0);
+  });
+  it('«пока остаться» не переносит, переход можно сделать позже и после загрузки', () => {
+    let s = readyForEra();
+    s = E.declineEra(E.proposeEra(s));
+    expect(s.era).toBe(0);
+    s = clear(E.advanceTurn(s, 'craft'));
+    const loaded = deserialize(serialize(s))!;
+    expect(loaded.eraReady).toBe(true);
+    const moved = E.resolveEra(E.proposeEra(loaded));
+    expect(moved.era).toBe(1);
+    expect(moved.eraReady).toBe(false);
+  });
+  it('без ключевого открытия в мире эпоха не открывается', () => {
+    let s = begin(11);
+    s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 200, wealth: 60 } };
+    s = E.invent(s, 'knife'); s = E.invent(s, 'pot');
+    s = { ...s, turnsInEra: 10, world: { known: [], news: [] } };
+    expect(E.eraStatus(s).ready).toBe(false);
+    expect(E.proposeEra(s)).toBe(s);
+  });
+});
+
+describe('экономика: один источник правды', () => {
+  it('журнал достатка сходится с балансом', () => {
+    let s = begin(8);
+    for (let i = 0; i < 8 && s.phase === 'play'; i++) {
+      s = clear(s);
+      s = E.advanceTurn(s, i % 2 ? 'craft' : 'hearth');
+      const L = s.lastLedger!;
+      const sum = [...L.carried, ...L.items].reduce((a, x) => a + x.v, 0);
+      expect(L.start + sum).toBe(L.end);
+      expect(L.end).toBe(s.stats.wealth);
+    }
+  });
+});
+
+describe('обиды снижают Единство', () => {
+  it('каждый исход с обидой или ссорой имеет минус к Единству', () => {
+    const rx = /(обид|ссор|злоб|вражд|раздор|недовол|затаил)/i;
+    for (const e of EVENTS) for (const ch of e.choices) for (const part of [ch, ch.risk].filter(Boolean) as { effects: { t: string; k?: string; v?: number }[]; result: string }[]) {
+      if (!rx.test(part.result)) continue;
+      const u = part.effects.filter((x) => x.t === 'stat' && x.k === 'unity').reduce((a, x) => a + (x.v ?? 0), 0);
+      expect(u, `${e.id}: ${part.result}`).toBeLessThan(0);
+    }
+  });
+  it('высокое Единство растёт медленнее', () => {
+    const s = begin(2);
+    const lo = structuredClone(s); lo.stats.unity = 30; E.addStat(lo, 'unity', 10);
+    const hi = structuredClone(s); hi.stats.unity = 85; E.addStat(hi, 'unity', 10);
+    expect(hi.stats.unity - 85).toBeLessThan(lo.stats.unity - 30);
+  });
+});
+
+describe('семья', () => {
+  it('назначенный наследник становится главой', () => {
+    let s = readyForEra();
+    const kids = E.livingBlood(s).filter((c) => c.id !== s.headId);
+    if (kids.length < 1) return;
+    const pickId = kids[kids.length - 1].id;
+    s = E.nameHeir(s, pickId);
+    expect(E.successionCandidates(s)[0].id).toBe(pickId);
+  });
+  it('изгнанный не живёт в доме и не наследует', () => {
+    let s = begin(13);
+    for (let i = 0; i < 5 && s.phase === 'play'; i++) { s = clear(s); s = E.advanceTurn(s, 'craft'); }
+    s = clear(s);
+    const adult = E.living(s).find((c) => c.id !== s.headId && E.ageOf(s, c) >= 14 && E.familyActions(s, c).canExile);
+    if (!adult) return;
+    const u = s.stats.unity;
+    const s2 = E.exile(s, adult.id);
+    expect(s2.characters[adult.id].status).not.toBe('alive');
+    expect(E.successionCandidates(s2).some((c) => c.id === adult.id)).toBe(false);
+    expect(s2.stats.unity).toBeLessThan(u);
+  });
+  it('часть детей уходит в род супруга, решение сохраняется', () => {
+    let gone = 0, total = 0;
+    for (let seed = 1; seed <= 40; seed++) {
+      let s = begin(seed);
+      for (let i = 0; i < 12 && s.phase === 'play'; i++) { s = clear(s); s = E.advanceTurn(s, 'craft'); }
+      for (const c of Object.values(s.characters)) if (c.blood && c.birthYear > 0) { total++; if (c.lineage === 'spouse') { gone++; expect(c.status).toBe('left'); } }
+      const re = deserialize(serialize(s))!;
+      expect(Object.values(re.characters).filter((c) => c.lineage).length).toBe(Object.values(s.characters).filter((c) => c.lineage).length);
+    }
+    expect(gone).toBeGreaterThan(0);
+    expect(gone / total).toBeLessThan(0.2);
+  });
+  it('у испытания новичка разные исходы', () => {
+    const seen = new Set<string>();
+    for (let seed = 1; seed <= 120; seed++) {
+      let s = begin(seed);
+      s = clear(s);
+      const id = Object.keys(s.characters)[0];
+      const c = Object.values(s.characters).find((x) => x.status === 'alive')!;
+      void id;
+      const nc = structuredClone(s);
+      const extra = { ...structuredClone(c), id: 'newbie', name: 'Новичок', blood: true, trial: { until: nc.year + 10 }, loyalty: 40, birthYear: nc.year - 20, spouseId: undefined, fatherId: undefined, motherId: undefined, notes: [], traits: seed % 3 ? ['kind' as const] : ['proud' as const] };
+      nc.characters.newbie = extra;
+      nc.stats.unity = (seed * 37) % 100;
+      // a second blood relative so the newcomer is allowed to leave
+      nc.characters.kin = { ...structuredClone(extra), id: 'kin', name: 'Родич', trial: undefined, birthYear: nc.year - 10 };
+      nc.characters.kin2 = { ...structuredClone(extra), id: 'kin2', name: 'Родич2', trial: undefined, birthYear: nc.year - 12 };
+      const after = E.advanceTurn(nc, 'hearth');
+      const r = after.characters.newbie.trialResult; if (r) seen.add(r);
+    }
+    expect(seen.size).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('соперники и ядерный удар', () => {
+  it('вражда создаёт соперника, мир снимает вражду', () => {
+    let s = begin(21);
+    s = { ...s, flags: { ...s.flags, feud: true, community: true }, stats: { ...s.stats, honor: 40 } };
+    s = clear(E.advanceTurn(s, 'craft'));
+    expect(s.rival).toBeTruthy();
+    s = E.wage(s, 'peace');
+    expect(s.rival).toBeUndefined();
+    expect(s.flags.feud).toBe(false);
+  });
+  it('ядерный удар отбрасывает мир в каменный век, но изобретения остаются', () => {
+    let s = begin(22);
+    s = { ...s, era: 5, flags: { ...s.flags, feud: true }, rival: { name: 'Змея', strength: 60, since: 0 } };
+    const n = (s.inventions ?? []).length;
+    expect(E.warOptions(s).some((o) => o.id === 'nuke')).toBe(true);
+    const after = E.wage(s, 'nuke');
+    expect(after.era).toBe(0);
+    expect(after.rival).toBeUndefined();
+    expect((after.inventions ?? []).length).toBe(n);
+    expect(after.collapses).toBe(1);
+    expect(E.warOptions({ ...s, era: 3 }).some((o) => o.id === 'nuke')).toBe(false);
+  });
+});
+
+describe('имя рода', () => {
+  it('склоняемое имя становится фамилией, иначе — прозвище по делу рода', () => {
+    let s = begin(31);
+    s = { ...s, familyName: 'Огня', era: 3, eraReady: false, queue: [{ kind: 'era', from: 3, to: 4 }] } as GameState;
+    const a = E.resolveEra({ ...s, turnsInEra: 9, eraReady: true, inventions: [{ id: 'clock', year: 0, era: 3, by: 'x', gen: 1 }, { id: 'mill', year: 0, era: 3, by: 'x', gen: 1 }, { id: 'glasses', year: 0, era: 3, by: 'x', gen: 1 }] });
+    expect(a.surname).toBe('Огнёвы');
+    expect(E.familyTitle(a)).toMatch(/Огнёвых$/);
+    const b = E.resolveEra({ ...s, familyName: 'Звезды', focusTurns: { craft: 9, lore: 2 }, turnsInEra: 9, eraReady: true, inventions: a.inventions });
+    expect(b.surname).toBe('Кузнецовы');
+  });
+  it('титул растёт со Славой', () => {
+    const s = begin(32);
+    expect(E.familyTitle({ ...s, era: 3, stats: { ...s.stats, honor: 70, wealth: 70 } })).toMatch(/^Княжеский дом/);
+    expect(E.familyTitle({ ...s, era: 3, stats: { ...s.stats, honor: 10 } })).toMatch(/^Род/);
+  });
+});

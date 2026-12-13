@@ -192,7 +192,14 @@ export const ERA_GOALS: GoalDef[] = [
   { name: 'Искусственный разум', m: 'создал искусственный разум', f: 'создала искусственный разум', hint: 'последняя глава: создать разум, который расскажет историю рода' },
 ];
 
-const SURNAMES: Record<string, string> = { 'Сокола': 'Соколовы', 'Волка': 'Волковы', 'Медведя': 'Медведевы', 'Ворона': 'Вороновы', 'Оленя': 'Оленевы', 'Огня': 'Огнёвы', 'Дуба': 'Дубовы', 'Реки': 'Речные', 'Рыси': 'Рысевы', 'Камня': 'Каменевы' };
+export const SURNAMES: Record<string, string> = { 'Сокола': 'Соколовы', 'Волка': 'Волковы', 'Медведя': 'Медведевы', 'Ворона': 'Вороновы', 'Оленя': 'Оленевы', 'Огня': 'Огнёвы', 'Дуба': 'Дубовы', 'Камня': 'Каменевы' };
+/** Surnames earned by what the family was known for, when the clan name does not turn into one. */
+export const DEED_SURNAMES: Record<string, [string, string]> = {
+  craft: ['Кузнецовы', 'за славу лучших кузнецов и мастеров округи'], lore: ['Писаревы', 'за то, что в роду всегда были писари и книжники'],
+  community: ['Головины', 'за то, что род всегда держал голову в общине'], hearth: ['Домовитовы', 'за крепкий и гостеприимный дом'],
+};
+export const genPlural = (p: string) => (p.endsWith('ые') ? p.slice(0, -2) + 'ых' : p.slice(0, -1) + 'ых');
+export function surnameFromPlural(p: string, sex: 'm' | 'f') { return p.endsWith('ые') ? p.slice(0, -2) + (sex === 'm' ? 'ой' : 'ая') : sex === 'm' ? p.slice(0, -1) : p.slice(0, -1) + 'а'; }
 /** «Сокола» → «Соколовы»: the clan name slowly becomes a family surname. */
 export function surnamePlural(name: string): string {
   if (SURNAMES[name]) return SURNAMES[name];

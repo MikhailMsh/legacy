@@ -1,5 +1,7 @@
+import { ERAS } from './game/data/core';
 import { create } from 'zustand';
-import type { FocusKind, GameState, HeirloomOwned } from './game/types';
+import type { FocusKind, GameState } from './game/types';
+export interface RelicRef { kind?: 'heirloom' | 'invention'; id: string }
 import * as E from './game/engine';
 import { clearSave, loadGame, loadSettings, saveGame, saveSettings, type Settings } from './game/save';
 import { audio } from './audio/audio';
@@ -24,11 +26,14 @@ interface Store {
   settings: Settings;
   overlay: Overlay;
   selectedId: string | null;
-  relic: HeirloomOwned | null;
+  relic: RelicRef | null;
+  inv: boolean;
+  setInv: (v: boolean) => void;
+  act: (fn: (g: GameState) => GameState, sfx?: Parameters<typeof audio.sfx>[0]) => void;
   shop: boolean;
   setShop: (v: boolean) => void;
   buy: (id: string) => void;
-  relicAct: (id: HeirloomOwned['id'], act: 'sell' | 'gift' | 'honor') => void;
+  relicAct: (id: string, act: 'sell' | 'gift' | 'honor') => void;
   focusPicker: FocusKind | null;
   toast: string | null;
   story: { title: string; text: string; ids: string[]; chips: { text: string; good: boolean }[] } | null;
@@ -47,7 +52,7 @@ interface Store {
   advance: (focus?: FocusKind) => void;
   setFocus: (f: FocusKind) => void;
   select: (id: string | null) => void;
-  setRelic: (h: HeirloomOwned | null) => void;
+  setRelic: (h: RelicRef | null) => void;
   setFocusPicker: (f: FocusKind | null) => void;
   showToast: (t: string) => void;
   manualSave: () => void;
@@ -66,7 +71,10 @@ export const useStore = create<Store>((set, get) => ({
   selectedId: null,
   relic: null,
   shop: false,
-  setShop: (v) => { audio.sfx('click'); set({ shop: v, relic: null, selectedId: null }); },
+  inv: false,
+  setInv: (v) => { audio.sfx('click'); set({ inv: v, shop: false, relic: null, selectedId: null }); },
+  act: (fn, sfx = 'chime') => { const before = get().game; get().apply(fn, sfx); const g = get().game; if (g && g !== before && g.lastResult && g.lastResult !== before?.lastResult) get().showToast(g.lastResult.text); },
+  setShop: (v) => { audio.sfx('click'); set({ shop: v, inv: false, relic: null, selectedId: null }); },
   buy: (id) => { get().apply((g) => E.buy(g, id), 'chime'); const r = get().game?.lastResult; if (r) get().showToast(r.text); },
   relicAct: (id, act) => { get().apply((g) => E.relicAction(g, id, act), act === 'honor' ? 'chime' : 'choice'); const r = get().game?.lastResult; if (r) get().showToast(r.text); if (act !== 'honor') set({ relic: null }); },
   focusPicker: null,
@@ -126,11 +134,12 @@ export const useStore = create<Store>((set, get) => ({
     saveGame(next);
     const ns = newStats(g, next);
     if (ns.length && next.phase === 'play') set({ story: { title: 'Род учится', text: statStory(ns), ids: [], chips: [] } });
+    else if (!g.eraReady && next.eraReady && next.era < ERAS.length - 1) set({ story: { title: 'Новая эпоха открыта', text: `Мир меняется: наступает эпоха «${ERAS[next.era + 1].name}». ${E.eraStatus(next).keyBy === 'world' ? `«${E.eraStatus(next).keyName}» уже знают другие народы.` : `Род сам открыл «${E.eraStatus(next).keyName}».`} Семья готова сделать шаг, но торопиться не обязательно: кнопка перехода ждёт у цели эпохи, а здесь ещё можно доделать начатое.`, ids: [], chips: [] } });
     set({ game: next, focusPicker: null, selectedId: get().selectedId && next.characters[get().selectedId!]?.status === 'alive' ? get().selectedId : null });
   },
   setFocus: (f) => { audio.sfx('click'); get().apply((g) => E.setFocus(g, f)); },
-  select: (id) => { if (id) audio.sfx('click'); set({ selectedId: id, relic: null, shop: false }); },
-  setRelic: (relic) => { if (relic) audio.sfx('click'); set({ relic, selectedId: null, shop: false }); },
+  select: (id) => { if (id) audio.sfx('click'); set({ selectedId: id, relic: null, shop: false, inv: false }); },
+  setRelic: (relic) => { if (relic) audio.sfx('click'); set({ relic, selectedId: null, shop: false, inv: false }); },
   setFocusPicker: (focusPicker) => { if (focusPicker) audio.sfx('click'); set({ focusPicker }); },
   showToast: (t) => {
     if (toastTimer) clearTimeout(toastTimer);
