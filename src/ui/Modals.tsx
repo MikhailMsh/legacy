@@ -137,7 +137,7 @@ function FinaleCard({ g }: { g: GameState }) {
       <p className="story">От костра под скалой до звёзд за окном прошло {g.year} лет. Сменилось {g.heads.length} глав рода. Теперь {E.head(g).name} должен{E.head(g).sex === 'f' ? 'на' : ''} решить, каким будет итог всей истории.</p>
       <div className="choices">
         {E.FINALE_CHOICES.map((c) => (
-          <button key={c.id} className="choice" onClick={() => apply((s) => E.resolveFinale(s, c.id), 'era')}>
+          <button key={c.id} className={'choice' + (c.id === 'ai' ? ' main-choice' : '')} onClick={() => apply((s) => E.resolveFinale(s, c.id), 'era')}>
             <span className="choice-label">{c.label}</span><span className="hints"><em className="hint">{c.desc}</em></span>
           </button>
         ))}

@@ -628,8 +628,9 @@ export function resolveEra(prev: GameState): GameState {
   return s;
 }
 
-export type FinaleChoice = 'stars' | 'earth' | 'memory';
+export type FinaleChoice = 'ai' | 'stars' | 'earth' | 'memory';
 export const FINALE_CHOICES: { id: FinaleChoice; label: string; desc: string }[] = [
+  { id: 'ai', label: 'Создать ИИ и рассказать историю рода', desc: 'Главный путь. Потомки создадут разум, который превратит всю летопись рода в живую игру.' },
   { id: 'stars', label: 'Лететь к звёздам', desc: 'Род поднимется на борт ковчега и понесёт свою историю к новым мирам.' },
   { id: 'earth', label: 'Остаться и хранить Землю', desc: 'Род останется там, где всё началось, и станет хранителем родного мира.' },
   { id: 'memory', label: 'Открыть память рода миру', desc: 'История рода станет частью общей памяти человечества.' },

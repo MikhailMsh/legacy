@@ -33,7 +33,7 @@ function resolveTop(s: GameState, policy: 'random' | 'reckless' = 'random'): Gam
       return resolveSuccession(s, c[0].id, (['heir', 'equal', 'community'] as const)[Math.floor(r * 3)]);
     }
     case 'era': return resolveEra(s);
-    case 'finale': return resolveFinale(s, 'stars');
+    case 'finale': return resolveFinale(s, 'ai');
   }
 }
 

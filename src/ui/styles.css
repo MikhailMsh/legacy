@@ -278,3 +278,5 @@ h2 { font-size: 30px; } h3 { font-size: 21px; margin-top: 14px; } h4 { font-size
   .tree-side, .chron-side { display: none; }
   .end-stats { grid-template-columns: repeat(3, 1fr); }
 }
+
+.choice.main-choice { border-color: var(--gold); background: linear-gradient(180deg, rgba(224, 180, 90, 0.2), rgba(224, 180, 90, 0.05)); }

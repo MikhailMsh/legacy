@@ -108,7 +108,7 @@ export interface GameState {
   lastResult?: { title: string; text: string };
   lastVictim?: string;
   phase: 'setup' | 'play' | 'ending';
-  ending?: { kind: 'complete' | 'extinct'; choice?: 'stars' | 'earth' | 'memory'; era: number; year: number };
+  ending?: { kind: 'complete' | 'extinct'; choice?: 'ai' | 'stars' | 'earth' | 'memory'; era: number; year: number };
   eraTurns: number[]; // turns spent in each era
 }
 
