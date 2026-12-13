@@ -25,6 +25,10 @@ interface Store {
   overlay: Overlay;
   selectedId: string | null;
   relic: HeirloomOwned | null;
+  shop: boolean;
+  setShop: (v: boolean) => void;
+  buy: (id: string) => void;
+  relicAct: (id: HeirloomOwned['id'], act: 'sell' | 'gift' | 'honor') => void;
   focusPicker: FocusKind | null;
   toast: string | null;
   story: { title: string; text: string; ids: string[]; chips: { text: string; good: boolean }[] } | null;
@@ -61,6 +65,10 @@ export const useStore = create<Store>((set, get) => ({
   overlay: null,
   selectedId: null,
   relic: null,
+  shop: false,
+  setShop: (v) => { audio.sfx('click'); set({ shop: v, relic: null, selectedId: null }); },
+  buy: (id) => { get().apply((g) => E.buy(g, id), 'chime'); const r = get().game?.lastResult; if (r) get().showToast(r.text); },
+  relicAct: (id, act) => { get().apply((g) => E.relicAction(g, id, act), act === 'honor' ? 'chime' : 'choice'); const r = get().game?.lastResult; if (r) get().showToast(r.text); if (act !== 'honor') set({ relic: null }); },
   focusPicker: null,
   toast: null,
   story: null,
@@ -71,8 +79,8 @@ export const useStore = create<Store>((set, get) => ({
 
   setScreen: (screen) => set({ screen }),
   setOverlay: (overlay) => { audio.sfx('click'); set({ overlay }); },
-  startDraft: (name) => set({ draft: E.createGame((Math.random() * 1e9) | 0, name), screen: 'newgame' }),
-  rerollDraft: (name) => set({ draft: E.createGame((Math.random() * 1e9) | 0, name) }),
+  startDraft: (name) => set({ draft: { ...E.createGame((Math.random() * 1e9) | 0, name), difficulty: get().settings.difficulty ?? 'normal' }, screen: 'newgame' }),
+  rerollDraft: (name) => set({ draft: { ...E.createGame((Math.random() * 1e9) | 0, name), difficulty: get().settings.difficulty ?? 'normal' } }),
   confirmFounder: (id) => {
     const d = get().draft; if (!d) return;
     const g = E.chooseFounder(d, id);
@@ -121,8 +129,8 @@ export const useStore = create<Store>((set, get) => ({
     set({ game: next, focusPicker: null, selectedId: get().selectedId && next.characters[get().selectedId!]?.status === 'alive' ? get().selectedId : null });
   },
   setFocus: (f) => { audio.sfx('click'); get().apply((g) => E.setFocus(g, f)); },
-  select: (id) => { if (id) audio.sfx('click'); set({ selectedId: id, relic: null }); },
-  setRelic: (relic) => { if (relic) audio.sfx('click'); set({ relic, selectedId: null }); },
+  select: (id) => { if (id) audio.sfx('click'); set({ selectedId: id, relic: null, shop: false }); },
+  setRelic: (relic) => { if (relic) audio.sfx('click'); set({ relic, selectedId: null, shop: false }); },
   setFocusPicker: (focusPicker) => { if (focusPicker) audio.sfx('click'); set({ focusPicker }); },
   showToast: (t) => {
     if (toastTimer) clearTimeout(toastTimer);
@@ -141,6 +149,8 @@ export const useStore = create<Store>((set, get) => ({
     audio.setVolumes(s.music, s.sfx);
     audio.setMuted(s.muted);
     set({ settings: s });
+    const g = get().game;
+    if (p.difficulty && g && g.difficulty !== p.difficulty) set({ game: { ...g, difficulty: p.difficulty } });
   },
 }));
 

@@ -27,6 +27,7 @@ function Tooltip() {
 }
 
 export default function App() {
+  const loading = useStore((s) => s.loading);
   const screen = useStore((s) => s.screen);
   const overlay = useStore((s) => s.overlay);
   const game = useStore((s) => s.game);
@@ -63,6 +64,7 @@ export default function App() {
   return (
     <div className={'app era-' + era}>
       <World interactive={inGame && !ended && !overlay} />
+      <div className={'load-veil' + (loading >= 1 ? ' gone' : '')} />
       {screen === 'menu' && <MainMenu />}
       {screen === 'newgame' && <NewGame />}
       {inGame && !ended && <Hud />}

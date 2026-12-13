@@ -276,6 +276,13 @@ export function Settings() {
           <button className={st.quality === 'high' ? 'on' : ''} onClick={() => s.updateSettings({ quality: 'high' })}>Высокая</button>
           <button className={st.quality === 'low' ? 'on' : ''} onClick={() => s.updateSettings({ quality: 'low' })}>Быстрая</button>
         </div>
+        <div className="seg">
+          <span>Сложность</span>
+          {([['easy', 'Лёгкая'], ['normal', 'Обычная'], ['hard', 'Сложная']] as const).map(([k, n]) => (
+            <button key={k} className={(st.difficulty ?? 'normal') === k ? 'on' : ''} onClick={() => s.updateSettings({ difficulty: k })}>{n}</button>
+          ))}
+        </div>
+        <p className="muted small">{{ easy: 'Беды реже, люди живут дольше, ошибки прощаются.', normal: 'Баланс: решения важны, но удача тоже вмешивается.', hard: 'Почти всё решают ваши выборы: удача почти не сглаживает их, жизнь дороже, беды чаще. Дойти до конца можно, но не гарантировано.' }[st.difficulty ?? 'normal']}</p>
         <p className="muted small">«Быстрая» графика отключает тени и свечение. Подходит для слабых компьютеров.</p>
         <button className="btn ghost" onClick={() => s.updateSettings({ introSeen: false })} disabled={!st.introSeen}>Показать обучение снова</button>
         <div className="row-end"><button className="btn primary" onClick={back}>Готово</button></div>

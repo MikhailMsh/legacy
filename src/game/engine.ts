@@ -7,6 +7,7 @@ import {
   MAX_TRADITIONS, MAX_TURNS_IN_ERA, MIN_TURNS_IN_ERA, NAMES, STAT_NAMES, TRADITIONS, TRAITS, YEARS_PER_TURN,
 } from './data/core';
 import { EVENTS, EVENT_MAP } from './data/events';
+import { needsMet } from './needs';
 
 export const SAVE_VERSION = 1;
 
@@ -204,13 +205,20 @@ export function focusGain(s: GameState, focus: FocusKind): { stat: StatKey; amou
   }
   const base = stat === 'knowledge' ? 6 : 7;
   const workers = Math.min(adults.length, 6);
-  const amount = base + Math.min(bonus, 10) + (stat === 'wealth' ? Math.round(workers * 1.0) : 0);
+  const amount = Math.round((base + Math.min(bonus, 10) + (stat === 'wealth' ? Math.round(workers * 1.0) : 0)) * diff(s).gain);
   return { stat, amount, helpers };
 }
 
+const DIFF = {
+  easy: { death: 0.7, upkeep: 0.8, gain: 1.2, risk: 0.6, crisis: 0.6, birth: 1.15, spread: 0.4, mercy: true },
+  normal: { death: 1, upkeep: 1, gain: 1, risk: 1, crisis: 1, birth: 1, spread: 0.7, mercy: true },
+  hard: { death: 1.2, upkeep: 1.3, gain: 0.9, risk: 1.25, crisis: 1.4, birth: 0.9, spread: 0.2, mercy: false },
+} as const;
+export const diff = (s: GameState) => DIFF[s.difficulty ?? 'normal'];
+
 export function upkeep(s: GameState) {
   const n = living(s).length;
-  return Math.round(n * 1.2);
+  return Math.round(n * 1.2 * diff(s).upkeep);
 }
 
 export function canAdvance(s: GameState) { return s.phase === 'play' && s.queue.length === 0; }
@@ -226,7 +234,9 @@ function deathChance(s: GameState, c: Character): number {
   if (a >= 58 && s.era >= 5 && a < 85) p *= 0.8; // medicine
   for (const t of c.traits) p *= TRAITS[t].mortality ?? 1;
   if (s.stats.wealth < 10) p *= 1.7;
-  if (c.blood && livingBlood(s).length <= 2 && a < 60) p *= 0.5; // fate spares the last of the line, a little
+  p *= diff(s).death;
+  if (s.boons?.healer) p *= 0.5;
+  if (diff(s).mercy && c.blood && livingBlood(s).length <= 2 && a < 60) p *= 0.5; // fate spares the last of the line, a little
   p = clamp(p, 0, 1);
   return 1 - (1 - p) ** (YEARS_PER_TURN / 6); // odds were tuned per 5 years; slightly gentler per year
 }
@@ -329,6 +339,8 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   if (!unlockedFocus(s)[s.focus]) s.focus = 'craft';
   s.turn++; s.year += YEARS_PER_TURN; s.turnsInEra++; s.eraTurns[s.era]++;
   s.interactedThisTurn = false;
+  s.bought = [];
+  if (s.boons) s.boons.healer = false;
   s.lastResult = undefined;
   const lines: string[] = [];
 
@@ -372,7 +384,7 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   // 4. Births
   const crowd = living(s).length;
   for (const m of fertileCouples(s)) {
-    let p = 0.62 * (0.7 + s.stats.unity / 200);
+    let p = 0.62 * (0.7 + s.stats.unity / 200) * diff(s).birth;
     if (livingBlood(s).length <= 3) p *= 1.4;
     if (livingBlood(s).length <= 1) p = Math.max(p, 0.85); // the founder's line must get its chance
     if (crowd >= 10) p *= 0.5;
@@ -440,14 +452,16 @@ function eventEligible(s: GameState, e: GameEventDef): boolean {
   if (e.cond && !e.cond(s)) return false;
   if (e.needsHeirloom && s.heirlooms.length === 0) return false;
   if (e.actor && actorsFor(s, e.actor).length === 0) return false;
+  if (!needsMet(s, e, (c) => ageOf(s, c))) return false;
   return true;
 }
 
 function pickCrisis(s: GameState): Pending | null {
   if (s.turn < 3) return null;
   const weak = (['wealth', 'honor', 'unity'] as StatKey[]).filter((k) => s.stats[k] < 22).length;
-  const p = 0.24 + weak * 0.14 + Math.min(s.era, 4) * 0.02;
+  const p = (0.24 + weak * 0.14 + Math.min(s.era, 4) * 0.02) * diff(s).crisis;
   if (rand(s) > p) return null;
+  if (s.boons?.patron) { s.boons.patron = false; log(s, 'Беда прошла стороной: покровитель рода заступился за семью.', 'event'); return null; }
   const recent = s.seenEvents.slice(-6);
   const pool = EVENTS.filter((e) => e.crisis && eventEligible(s, e) && !recent.includes(e.id));
   if (!pool.length) return null;
@@ -477,7 +491,7 @@ function pickEvent(s: GameState): Pending | null {
 }
 
 function makeCandidate(s: GameState, sex: Sex, age: number): Candidate {
-  const noble = s.stats.honor >= 45 && rand(s) < 0.4 + s.stats.honor / 200;
+  const noble = !!s.boons?.noble || (s.stats.honor >= 45 && rand(s) < 0.4 + s.stats.honor / 200);
   return {
     name: eraName(s, sex), sex, age: sex === 'f' ? clamp(Math.min(age, 32) - randInt(s, 0, 8), 17, 44) : clamp(age + randInt(s, -2, 5), 18, 50),
     traits: randomTraits(s, noble ? 2 : 1, rand(s) < 0.75 ? GOOD_TRAITS : ALL_TRAITS),
@@ -537,7 +551,7 @@ function applyEffects(s: GameState, effects: Effect[], actorId?: string, heirloo
   for (const e of effects) {
     if (s.phase !== 'play') return;
     switch (e.t) {
-      case 'stat': { const v = Math.round(e.v * (0.65 + rand(s) * 0.7)) || Math.sign(e.v); addStat(s, e.k, v); break; }
+      case 'stat': { const sp = diff(s).spread; const v = Math.round(e.v * (1 - sp / 2 + rand(s) * sp)) || Math.sign(e.v); addStat(s, e.k, v); break; }
       case 'trait': {
         const who = e.who === 'head' ? head(s) : actor;
         if (who && who.status === 'alive' && addTrait(who, e.id)) who.notes.push({ year: s.year, text: `Обрел${who.sex === 'm' ? '' : 'а'} черту «${TRAITS[e.id].name}».` });
@@ -611,7 +625,7 @@ export function resolveEvent(prev: GameState, choiceIndex: number): GameState {
   const actorAlive = !actor || actor.status === 'alive';
   if (!actorAlive) { s.lastResult = { title: def.title, text: 'Время ушло — решать стало некому.' }; return s; }
   applyEffects(s, ch.effects, top.actorId, top.heirloom);
-  if (ch.risk && s.phase === 'play' && rand(s) < ch.risk.p) {
+  if (ch.risk && s.phase === 'play' && rand(s) < ch.risk.p * diff(s).risk) {
     s.lastVictim = undefined;
     const pre = fillText(s, ch.risk.result, top.actorId, top.heirloom);
     applyEffects(s, ch.risk.effects, top.actorId, top.heirloom);
@@ -643,6 +657,7 @@ export function resolveMarriage(prev: GameState, candidateIndex: number | null):
   sp.notes.push({ year: s.year, text: `Вош${sp.sex === 'm' ? 'ёл' : 'ла'} в род, ${sp.sex === 'm' ? 'женившись на' : 'выйдя замуж за'} ${who.name}.` });
   who.notes.push({ year: s.year, text: `${who.sex === 'm' ? 'Женился на' : 'Вышла замуж за'} ${sp.name}.` });
   if (cd.noble) addStat(s, 'honor', 6);
+  if (s.boons) s.boons.noble = false;
   addStat(s, 'unity', 3);
   addStat(s, 'wealth', -3);
   const text = `${who.name} и ${sp.name} поженились.${cd.noble ? ' Знатная семья невесты принесла роду почёт.'.replace('невесты', sp.sex === 'f' ? 'невесты' : 'жениха') : ''}`;
@@ -823,4 +838,78 @@ export function diffChips(a: GameState, b: GameState): { text: string; good: boo
   }
   for (const [f, on] of Object.entries(b.flags)) if (on && !a.flags[f] && (f === 'feud' || f === 'greed')) out.push({ text: f === 'feud' ? 'Нажит враг' : 'Соседи запомнят жадность', good: false });
   return out;
+}
+
+
+// ── Spending wealth and fame ──────────────────────────────────────────────
+export interface ShopItem { id: string; stat: 'wealth' | 'honor'; cost: number; name: string; desc: string; need?: (s: GameState) => string | null }
+export const SHOP: ShopItem[] = [
+  { id: 'feast', stat: 'wealth', cost: 20, name: 'Устроить пир', desc: '+Единство, родня теплеет к главе.' },
+  { id: 'healer', stat: 'wealth', cost: 25, name: 'Позвать лекаря', desc: 'Следующие 10 лет смертей вдвое меньше.' },
+  { id: 'teacher', stat: 'wealth', cost: 30, name: 'Нанять учителя', desc: '+Знания для детей рода.', need: (s) => (s.flags.lore ? null : 'Сначала род должен научиться копить знания') },
+  { id: 'relic', stat: 'wealth', cost: 70, name: 'Заказать реликвию', desc: 'Мастер сделает вещь, что переживёт поколения.', need: (s) => (s.era < 1 ? 'Мастеров ещё нет' : unownedRelics(s).length ? null : 'Все реликвии уже у рода') },
+  { id: 'reconcile', stat: 'honor', cost: 15, name: 'Помирить родню', desc: 'Слово главы весомо: обиды забыты.' },
+  { id: 'trade', stat: 'honor', cost: 18, name: 'Связи и торговля', desc: 'Имя рода открывает двери: +Достаток.' },
+  { id: 'noble', stat: 'honor', cost: 20, name: 'Знатное сватовство', desc: 'Следующая партия — из знатной семьи.', need: (s) => (s.boons?.noble ? 'Сваты уже в пути' : null) },
+  { id: 'patron', stat: 'honor', cost: 25, name: 'Найти покровителя', desc: 'Отведёт следующую беду от рода.', need: (s) => (s.boons?.patron ? 'Покровитель уже есть' : null) },
+];
+
+function unownedRelics(s: GameState): HeirloomId[] {
+  const have = new Set([...s.heirlooms, ...s.lostHeirlooms].map((h) => h.id));
+  return (Object.keys(HEIRLOOMS) as HeirloomId[]).filter((id) => !have.has(id));
+}
+
+export function canBuy(s: GameState, it: ShopItem): string | null {
+  if (s.phase !== 'play') return 'Сейчас не время';
+  if (!unlockedStats(s)[it.stat]) return `«${STAT_NAMES[it.stat]}» ещё не открыт`;
+  if (s.bought?.includes(it.id)) return 'Уже сделано в эти годы';
+  if (s.stats[it.stat] < it.cost) return `Нужно ${it.cost} (${STAT_NAMES[it.stat].toLowerCase()})`;
+  return it.need?.(s) ?? null;
+}
+
+export function buy(prev: GameState, id: string): GameState {
+  const it = SHOP.find((x) => x.id === id);
+  if (!it || canBuy(prev, it)) return prev;
+  const s = structuredClone(prev);
+  s.bought = [...(s.bought ?? []), id];
+  s.boons = s.boons ?? {};
+  s.stats[it.stat] -= it.cost;
+  const h = s.characters[s.headId];
+  let text = '';
+  switch (id) {
+    case 'feast': addStat(s, 'unity', 12); for (const c of living(s)) c.loyalty = clamp(c.loyalty + 10, -100, 100); text = `${h.name} устроил${h.sex === 'f' ? 'а' : ''} пир для всей родни.`; break;
+    case 'healer': s.boons.healer = true; text = 'В доме поселился лекарь.'; break;
+    case 'teacher': addStat(s, 'knowledge', 14); text = 'Учитель занялся детьми рода.'; break;
+    case 'relic': { const rid = pick(s, unownedRelics(s)); s.heirlooms.push({ id: rid, year: s.year, era: s.era, by: h.name }); text = `Мастер закончил работу: «${HEIRLOOMS[rid].name}».`; break; }
+    case 'reconcile': for (const c of living(s)) c.loyalty = clamp(c.loyalty + 25, -100, 100); addStat(s, 'unity', 5); text = 'Старые обиды забыты.'; break;
+    case 'trade': addStat(s, 'wealth', 25); text = 'Имя рода принесло выгодную сделку.'; break;
+    case 'noble': s.boons.noble = true; text = 'Сваты поехали к знатной семье.'; break;
+    case 'patron': s.boons.patron = true; text = 'У рода появился влиятельный покровитель.'; break;
+  }
+  log(s, `${it.name}. ${text}`, 'event');
+  s.lastResult = { title: it.name, text };
+  return s;
+}
+
+// ── Relics on the shelf ───────────────────────────────────────────────────
+export const relicPrice = (s: GameState) => 30 + s.era * 6;
+export function relicAction(prev: GameState, id: HeirloomId, act: 'sell' | 'gift' | 'honor'): GameState {
+  const idx = prev.heirlooms.findIndex((h) => h.id === id);
+  if (idx < 0 || prev.phase !== 'play') return prev;
+  if (act === 'honor' && prev.bought?.includes('honor_relic')) return prev;
+  const s = structuredClone(prev);
+  const name = HEIRLOOMS[id].name;
+  let text = '';
+  if (act === 'honor') {
+    s.bought = [...(s.bought ?? []), 'honor_relic'];
+    addStat(s, 'unity', 6); for (const c of living(s)) c.loyalty = clamp(c.loyalty + 5, -100, 100);
+    text = `Семья собралась у реликвии «${name}» и вспоминала предков.`;
+  } else {
+    const [h] = s.heirlooms.splice(idx, 1); s.lostHeirlooms.push(h);
+    if (act === 'sell') { addStat(s, 'wealth', relicPrice(s)); addStat(s, 'unity', -8); if (unlockedStats(s).honor) addStat(s, 'honor', -6); text = `Реликвию «${name}» продали. Старики отвернулись к стене.`; }
+    else { addStat(s, 'honor', 22); addStat(s, 'unity', -4); text = `Реликвию «${name}» поднесли в дар правителю. О роде заговорили.`; }
+  }
+  log(s, text, 'event');
+  s.lastResult = { title: name, text };
+  return s;
 }

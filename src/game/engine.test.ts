@@ -1,3 +1,4 @@
+import * as E from './engine';
 import { describe, expect, it } from 'vitest';
 import {
   advanceTurn, ageOf, chooseFounder, choiceAvailable, createGame, fillText, interact, killCharacter, living, livingBlood,
@@ -45,8 +46,9 @@ function resolveTop(s: GameState, policy: 'random' | 'reckless' = 'random'): Gam
   }
 }
 
-function playToEnd(seed: number, policy: 'random' | 'reckless' = 'random') {
+function playToEnd(seed: number, policy: 'random' | 'reckless' = 'random', difficulty?: 'easy' | 'normal' | 'hard') {
   let s = start(seed);
+  if (difficulty) s = { ...s, difficulty };
   let steps = 0;
   while (s.phase === 'play' && steps++ < 2000) {
     if (s.queue.length) s = resolveTop(s, policy);
@@ -190,6 +192,36 @@ describe('полное прохождение', () => {
     const s = playToEnd(77);
     const eras = s.chronicle.filter((e) => e.kind === 'era').map((e) => e.era);
     for (let i = 1; i < eras.length; i++) expect(eras[i]).toBeGreaterThanOrEqual(eras[i - 1]);
+  });
+});
+
+describe('сложность и траты', () => {
+  it('лёгкая сложность проще обычной, сложная — труднее, но проходима', () => {
+    const done = (d: 'easy' | 'normal' | 'hard') => { let n = 0; for (let seed = 1; seed <= 120; seed++) if (playToEnd(seed, 'random', d).ending?.kind === 'complete') n++; return n; };
+    const easy = done('easy'), normal = done('normal'), hard = done('hard');
+    console.log('complete of 120:', { easy, normal, hard });
+    expect(easy).toBeGreaterThan(normal);
+    expect(normal).toBeGreaterThan(hard);
+    expect(hard).toBeGreaterThan(0);
+  });
+  it('покупки тратят показатель и доступны раз за ход', () => {
+    let s = grow(4);
+    while (s.queue.length) s = resolveTop(s);
+    s = { ...s, flags: { ...s.flags, community: true }, stats: { ...s.stats, wealth: 100, honor: 100 } };
+    const s2 = E.buy(s, 'feast');
+    expect(s2.stats.wealth).toBe(80);
+    expect(E.buy(s2, 'feast')).toBe(s2);
+    const s3 = E.buy(s2, 'patron');
+    expect(s3.boons?.patron).toBe(true);
+    expect(s3.stats.honor).toBe(75);
+  });
+  it('реликвию можно продать', () => {
+    let s = start(9);
+    while (s.queue.length) s = resolveTop(s);
+    const id = s.heirlooms[0].id; const w = s.stats.wealth;
+    const s2 = E.relicAction(s, id, 'sell');
+    expect(s2.heirlooms.some((h) => h.id === id)).toBe(false);
+    expect(s2.stats.wealth).toBeGreaterThan(w);
   });
 });
 

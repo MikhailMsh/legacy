@@ -39,6 +39,8 @@ function usePrev<T>(v: T) {
 }
 
 export function Hud() {
+  const shopOpen = useStore((st) => st.shop);
+  const setShop = useStore((st) => st.setShop);
   const g = useStore((s) => s.game)!;
   const setOverlay = useStore((s) => s.setOverlay);
   const advance = useStore((s) => s.advance);
@@ -78,6 +80,7 @@ export function Hud() {
           {!ust.wealth && <div className="stat muted small" style={{ minWidth: 200 }}>Показатели появятся, когда род чему-то научится</div>}
         </div>
         <div className="top-buttons">
+          <button className={'icon-btn' + (shopOpen ? ' on' : '')} onClick={() => setShop(!shopOpen)} data-tip="Влияние: потратить достаток и славу"><Icon name="coin" /></button>
           <button className="icon-btn" onClick={() => setOverlay('tree')} data-tip="Древо рода (T)"><Icon name="tree" /></button>
           <button className="icon-btn" onClick={() => setOverlay('chronicle')} data-tip="Летопись и эпохи (L)"><Icon name="scroll" /></button>
           <button className="icon-btn" onClick={() => setOverlay('pause')} data-tip="Меню (Esc)"><Icon name="menu" /></button>
@@ -93,6 +96,8 @@ export function Hud() {
 
       <CharacterPanel />
       <RelicPanel />
+      <ShopPanel />
+      <RelicShelf />
 
       <div className="hud-bottom">
         <div className="panel family-strip">
@@ -207,9 +212,16 @@ function CharacterPanel() {
 
 function RelicPanel() {
   const r = useStore((s) => s.relic);
+  const g = useStore((s) => s.game)!;
   const setRelic = useStore((s) => s.setRelic);
+  const act = useStore((s) => s.relicAct);
+  const [confirm, setConfirm] = useState<null | 'sell' | 'gift'>(null);
+  useEffect(() => setConfirm(null), [r?.id]);
   if (!r) return null;
   const d = HEIRLOOMS[r.id];
+  const honored = g.bought?.includes('honor_relic');
+  const ust = E.unlockedStats(g);
+  const busy = g.queue.length > 0;
   return (
     <div className="panel side relic-panel">
       <button className="x" onClick={() => setRelic(null)} aria-label="Закрыть"><Icon name="close" size={14} /></button>
@@ -217,6 +229,68 @@ function RelicPanel() {
       <h3>{d.name}</h3>
       <p>{d.desc}</p>
       <p className="muted small">Появилась в эпоху «{ERAS[r.era].name}», год рода {r.year}. Связана с именем: {r.by}.</p>
+      {confirm ? (
+        <div className="relic-confirm">
+          <p>{confirm === 'sell' ? `Продать за ${E.relicPrice(g)} достатка? Родня этого не простит сразу: −Единство${ust.honor ? ', −Слава' : ''}.` : 'Поднести в дар правителю? +Слава, но вещь уйдёт из рода навсегда.'}</p>
+          <div className="row-end"><button className="btn ghost" onClick={() => setConfirm(null)}>Нет</button><button className="btn primary" onClick={() => act(r.id, confirm)}>Да</button></div>
+        </div>
+      ) : (
+        <div className="relic-actions">
+          <button className="btn" disabled={honored || busy} onClick={() => act(r.id, 'honor')} data-tip="Раз в 10 лет: +Единство, родня теплеет">{honored ? 'Уже чтили в эти годы' : 'Почтить память'}</button>
+          <button className="btn" disabled={busy || !ust.wealth} onClick={() => setConfirm('sell')}>Продать · +{E.relicPrice(g)}</button>
+          <button className="btn" disabled={busy || !ust.honor} onClick={() => setConfirm('gift')} data-tip={ust.honor ? '' : 'Слава ещё не открыта'}>Поднести в дар</button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function RelicShelf() {
+  const g = useStore((s) => s.game)!;
+  const cur = useStore((s) => s.relic);
+  const setRelic = useStore((s) => s.setRelic);
+  if (!g.heirlooms.length) return null;
+  return (
+    <div className="panel relic-shelf">
+      <div className="shelf-title">Реликвии</div>
+      {g.heirlooms.map((h) => (
+        <button key={h.id} className={'shelf-item' + (cur?.id === h.id ? ' on' : '')} onClick={() => setRelic(cur?.id === h.id ? null : h)} data-tip={HEIRLOOMS[h.id].name}>
+          <Icon name="relic" size={18} /><span>{HEIRLOOMS[h.id].name}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function ShopPanel() {
+  const open = useStore((s) => s.shop);
+  const g = useStore((s) => s.game)!;
+  const setShop = useStore((s) => s.setShop);
+  const buy = useStore((s) => s.buy);
+  if (!open) return null;
+  const ust = E.unlockedStats(g);
+  const busy = g.queue.length > 0;
+  const groups: ['wealth' | 'honor', string][] = [['wealth', 'Потратить достаток'], ['honor', 'Потратить славу']];
+  return (
+    <div className="panel side shop-panel">
+      <button className="x" onClick={() => setShop(false)} aria-label="Закрыть"><Icon name="close" size={14} /></button>
+      <div className="modal-kicker"><Icon name="coin" size={14} /> Влияние рода</div>
+      <p className="muted small">Каждое дело — раз в 10 лет. Траты сразу видны в показателях.</p>
+      {groups.map(([k, title]) => (
+        <div key={k} className="shop-group">
+          <h4><StatIcon k={k} size={16} /> {title} <span className="muted small">· есть {ust[k] ? g.stats[k] : '—'}</span></h4>
+          {!ust[k] ? <p className="muted small">{STAT_NAMES[k]} ещё не открыт{k === 'honor' ? 'а' : ''}: род должен до этого дорасти.</p> :
+            E.SHOP.filter((it) => it.stat === k).map((it) => {
+              const why = busy ? 'Сначала решите текущее событие' : E.canBuy(g, it);
+              return (
+                <button key={it.id} className="shop-item" disabled={!!why} onClick={() => buy(it.id)} data-tip={why ?? it.desc}>
+                  <b>{it.name}</b><span className="cost">−{it.cost}</span>
+                  <small>{why && why !== 'Уже сделано в эти годы' && !why.startsWith('Нужно') ? why : it.desc}{why === 'Уже сделано в эти годы' ? ' · уже сделано' : ''}</small>
+                </button>
+              );
+            })}
+        </div>
+      ))}
     </div>
   );
 }

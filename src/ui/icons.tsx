@@ -27,7 +27,7 @@ export function FocusIcon({ k, size = 22 }: { k: FocusKind; size?: number }) {
   );
 }
 
-export function Icon({ name, size = 20 }: { name: 'tree' | 'scroll' | 'menu' | 'close' | 'crown' | 'save' | 'sound' | 'next' | 'dice' | 'relic'; size?: number }) {
+export function Icon({ name, size = 20 }: { name: 'tree' | 'scroll' | 'coin' | 'menu' | 'close' | 'crown' | 'save' | 'sound' | 'next' | 'dice' | 'relic'; size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" aria-hidden>
       <g {...sw}>
@@ -40,6 +40,7 @@ export function Icon({ name, size = 20 }: { name: 'tree' | 'scroll' | 'menu' | '
         {name === 'sound' && <><path d="M4 9v6h4l5 4V5L8 9z" /><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" /></>}
         {name === 'next' && <><path d="M5 5l7 7-7 7M12 5l7 7-7 7" /></>}
         {name === 'dice' && <><rect x="4" y="4" width="16" height="16" rx="3" /><circle cx="9" cy="9" r="1" /><circle cx="15" cy="15" r="1" /><circle cx="15" cy="9" r="1" /><circle cx="9" cy="15" r="1" /></>}
+        {name === 'coin' && <><circle cx="12" cy="12" r="8" /><path d="M14.5 9.5c-.6-.9-1.5-1.3-2.5-1.3-1.5 0-2.6.8-2.6 1.9 0 2.6 5.3 1.4 5.3 4 0 1.1-1.1 1.9-2.7 1.9-1.1 0-2.1-.5-2.7-1.4M12 6.5v1.7M12 15.8v1.7" /></>}
         {name === 'relic' && <><path d="M12 3l7 6-7 12L5 9z" /><path d="M5 9h14M12 3l-3 6 3 12 3-12z" /></>}
       </g>
     </svg>

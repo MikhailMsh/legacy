@@ -112,7 +112,11 @@ export interface GameState {
   ending?: { kind: 'complete' | 'extinct'; choice?: 'ai' | 'stars' | 'earth' | 'memory'; era: number; year: number };
   eraTurns: number[]; // turns spent in each era
   discoveries: { name: string; by: string; year: number; era: number }[];
+  difficulty?: Difficulty;
+  bought?: string[]; // shop / relic actions used this turn
+  boons?: { healer?: boolean; patron?: boolean; noble?: boolean };
 }
+export type Difficulty = 'easy' | 'normal' | 'hard';
 
 // ---- Event definitions ----
 export type ActorSpec = 'head' | 'child' | 'youth' | 'adult' | 'elder' | 'member' | 'single' | 'spouse';

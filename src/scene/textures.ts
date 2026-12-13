@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 
 // Hand-painted textures generated in Figma AI (see README). Fallback: procedural canvas painters below.
-const files = import.meta.glob('../assets/tex/*.{jpg,png}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const files = import.meta.glob('../assets/tex/*.{jpg,png,webp}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export const PAINTED: Record<string, string> = {};
-for (const [path, url] of Object.entries(files)) PAINTED[path.split('/').pop()!.replace(/\.(jpg|png)$/, '')] = url;
+for (const [path, url] of Object.entries(files)) PAINTED[path.split('/').pop()!.replace(/\.(jpg|png|webp)$/, '')] = url;
 const loader = new THREE.TextureLoader();
 
 // Procedurally painted textures, generated once and cached.

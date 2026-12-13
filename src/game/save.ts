@@ -1,11 +1,12 @@
+import type { Difficulty } from './types';
 import type { GameState } from './types';
 import { SAVE_VERSION } from './engine';
 
 const KEY = 'legacy.save.v1';
 const SETTINGS_KEY = 'legacy.settings.v1';
 
-export interface Settings { music: number; sfx: number; quality: 'high' | 'low'; introSeen: boolean; muted: boolean }
-export const DEFAULT_SETTINGS: Settings = { music: 0.5, sfx: 0.7, quality: 'high', introSeen: false, muted: false };
+export interface Settings { music: number; sfx: number; quality: 'high' | 'low'; introSeen: boolean; muted: boolean; difficulty: Difficulty }
+export const DEFAULT_SETTINGS: Settings = { music: 0.5, sfx: 0.7, quality: 'high', introSeen: false, muted: false, difficulty: 'normal' };
 
 function storage(): Storage | null {
   try { return typeof localStorage !== 'undefined' ? localStorage : null; } catch { return null; }

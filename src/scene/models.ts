@@ -131,7 +131,7 @@ export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'>, age: n
     inst.updateMatrixWorld(true);
     // frame the face: fit the camera to the visible head mesh
     let headMesh: THREE.Object3D | undefined;
-    inst.traverse((o) => { if (!headMesh && (o as THREE.Mesh).isMesh && o.visible && /_Head$/i.test(o.name)) headMesh = o; });
+    inst.traverse((o) => { if (!headMesh && (o as THREE.Mesh).isMesh && o.visible && /_Head(_|$)/i.test(o.name)) headMesh = o; });
     const box = new THREE.Box3();
     if (headMesh) box.setFromObject(headMesh); else box.setFromCenterAndSize(new THREE.Vector3(0, 1.4, 0), new THREE.Vector3(0.6, 0.6, 0.6));
     const center = box.getCenter(new THREE.Vector3());
