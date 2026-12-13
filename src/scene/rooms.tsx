@@ -202,11 +202,11 @@ function Cave({ pr }: { pr: Progress }) {
       {pr.did.craft && <GltfProp name="bone_A" p={[2.1, 0.05, 1.6]} r={[0, 0.7, 0]} s={0.4} />}
       {pr.did.craft && <GltfProp name="bone_C" p={[-2.0, 0.05, -0.6]} r={[0, 2.1, 0]} s={0.4} />}
       {/* outside */}
-      <Pine p={[-6.8, 0, -6.6]} s={1.8} />
-      <Pine p={[-4.0, 0, -7.0]} s={1.5} />
-      <Pine p={[-7.0, 0, -3.0]} s={1.6} />
-      <Pine p={[2.5, 0, -7.0]} s={1.3} />
-      <Pine p={[-7.1, 0, 2.6]} s={1.3} />
+      <Pine p={[-8.6, 0, -8.6]} s={1.8} />
+      <Pine p={[-4.0, 0, -8.6]} s={1.5} />
+      <Pine p={[-8.6, 0, -3.0]} s={1.6} />
+      <Pine p={[2.5, 0, -8.6]} s={1.3} />
+      <Pine p={[-8.6, 0, 2.6]} s={1.3} />
       <Bush p={[5.6, 0, 5.4]} flowers="#f2d25a" />
       <Bush p={[-5.6, 0, 5.6]} s={1.1} />
       <Fern p={[5.6, 0, -1.6]} />
@@ -272,10 +272,10 @@ function Village(_: { pr: Progress }) {
       <Window p={[3.4, 2.2, -4.98]} w={0.7} h={0.6} frame="#5a3c26" glow="#ffd49a" ei={1.5} />
       {/* outside: field & trees */}
       {Array.from({ length: 14 }, (_, i) => <Cyl key={i} p={[5.4 + (i % 2) * 0.35, 0.35, -5.0 + i * 0.75]} r={0.04} rt={0.08} h={0.7} c="#c9a03a" cast={false} />)}
-      <Tree p={[-7.0, 0, -6.4]} s={1.6} />
-      <Tree p={[-3.2, 0, -7.2]} s={1.3} />
-      <Pine p={[2.5, 0, -7.2]} s={1.2} />
-      <Tree p={[-7.2, 0, 1.6]} s={1.2} />
+      <Tree p={[-8.6, 0, -8.6]} s={1.6} />
+      <Tree p={[-3.2, 0, -8.6]} s={1.3} />
+      <Pine p={[2.5, 0, -8.6]} s={1.2} />
+      <Tree p={[-8.6, 0, 1.6]} s={1.2} />
       <Bush p={[5.7, 0, 5.6]} flowers="#e8e8f0" />
       <Bush p={[-5.6, 0, 5.7]} />
     </group>
@@ -339,10 +339,10 @@ function Ancient(_: { pr: Progress }) {
       <P d={10}><PottedPlant p={[0.0, 0, -4.5]} s={1.1} pot="#b25f32" leaf="#6b8a3a" /></P>
       <Window p={[3.1, 2.4, -4.98]} w={1.0} h={1.4} frame="#e9e1d0" glow="#bfe0ff" ei={0.9} />
       <Window p={[-4.98, 2.6, -2.6]} r={Math.PI / 2} w={1.0} h={1.4} frame="#e9e1d0" glow="#bfe0ff" ei={0.9} />
-      <Tree p={[-7.0, 0, -6.6]} s={1.4} />
-      <Pine p={[-3.0, 0, -7.2]} s={1.6} c="#3a5a30" />
-      <Pine p={[1.0, 0, -7.2]} s={1.9} c="#3a5a30" />
-      <Tree p={[-7.2, 0, 2.2]} s={1.2} />
+      <Tree p={[-8.6, 0, -8.6]} s={1.4} />
+      <Pine p={[-3.0, 0, -8.6]} s={1.6} c="#3a5a30" />
+      <Pine p={[1.0, 0, -8.6]} s={1.9} c="#3a5a30" />
+      <Tree p={[-8.6, 0, 2.2]} s={1.2} />
       <Bush p={[5.6, 0, 5.4]} flowers="#d85a8a" />
       <Bush p={[5.7, 0, -2.5]} />
     </group>
@@ -421,10 +421,10 @@ function Medieval(_: { pr: Progress }) {
       <GltfProp name="crates_stacked" p={[4.3, 0, -3.3]} r={[0, 0.3, 0]} h={1.1} />
       <Window p={[-4.98, 2.5, -2.8]} r={Math.PI / 2} w={0.9} h={1.0} />
       <Window p={[-1.6, 2.6, -4.98]} w={0.7} h={0.9} />
-      <Tree p={[-6.9, 0, -6.6]} s={1.5} />
-      <Pine p={[-3.0, 0, -7.1]} s={1.6} />
-      <Pine p={[1.8, 0, -7.0]} s={1.4} />
-      <Tree p={[-7.1, 0, 2.0]} s={1.3} />
+      <Tree p={[-8.6, 0, -8.6]} s={1.5} />
+      <Pine p={[-3.0, 0, -8.6]} s={1.6} />
+      <Pine p={[1.8, 0, -8.6]} s={1.4} />
+      <Tree p={[-8.6, 0, 2.0]} s={1.3} />
       <Bush p={[5.6, 0, 5.5]} flowers="#e8586a" />
       <Bush p={[5.7, 0, -1.0]} flowers="#f2d25a" />
       <Bush p={[-4.0, 0, 5.8]} s={0.9} flowers="#b878e8" />
@@ -522,8 +522,8 @@ function Industrial(_: { pr: Progress }) {
       <GltfProp name="armchair" p={[3.6, 0, 3.6]} r={[0, -2.4, 0]} h={1.0} />
       <GltfProp name="pictureframe_medium" p={[1.5, 2.4, -4.95]} h={0.7} />
       <GltfProp name="streetlight" p={[6.2, 0, 2.6]} r={[0, -Math.PI / 2, 0]} h={3.2} />
-      <Tree p={[-7.0, 0, -6.6]} s={1.3} />
-      <Tree p={[-7.2, 0, 1.0]} s={1.2} />
+      <Tree p={[-8.6, 0, -8.6]} s={1.3} />
+      <Tree p={[-8.6, 0, 1.0]} s={1.2} />
       <Bush p={[5.6, 0, 5.5]} />
       {/* fence */}
       {Array.from({ length: 10 }, (_, i) => <B key={i} p={[6.0, 0.35, -4.5 + i * 1.0]} s={[0.06, 0.7, 0.06]} c="#2a2a2a" />)}
@@ -602,9 +602,9 @@ function Modern(_: { pr: Progress }) {
       <GltfProp name="firehydrant" p={[6.1, 0, -3.4]} h={0.7} />
       <GltfProp name="building_B_withoutBase" p={[-2.0, 0, -11.5]} h={9} />
       <GltfProp name="building_D_withoutBase" p={[-11.5, 0, -2.5]} r={[0, Math.PI / 2, 0]} h={11} />
-      <Pine p={[-6.9, 0, -6.6]} s={1.5} />
-      <Tree p={[-7.2, 0, 1.0]} s={1.3} />
-      <Tree p={[1.6, 0, -7.1]} s={1.2} />
+      <Pine p={[-8.6, 0, -8.6]} s={1.5} />
+      <Tree p={[-8.6, 0, 1.0]} s={1.3} />
+      <Tree p={[1.6, 0, -8.6]} s={1.2} />
       <Bush p={[5.6, 0, 5.4]} flowers="#ffffff" />
       <Bush p={[5.7, 0, -3.0]} s={0.9} />
     </group>
