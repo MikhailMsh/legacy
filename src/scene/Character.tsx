@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import type { Character, FocusKind } from '../game/types';
 import { mat } from './textures';
 import { LAYOUTS, type XZ } from './layout';
-import { instantiate, loadModel, lookFor } from './models';
+import { clipsFor, instantiate, loadModel, lookFor } from './models';
 
 // ── spot reservation shared by all walkers ──
 const reserved = new Map<string, string>();
@@ -73,14 +73,14 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
   // load & attach the rigged model
   useEffect(() => {
     let alive = true;
-    Promise.all([loadModel(look.model), loadModel(look.head)]).then(([gltf, headGltf]) => {
+    Promise.all([loadModel(look.model), loadModel(look.head), clipsFor(look.model)]).then(([gltf, headGltf, clips]) => {
       if (!alive || !holder.current) return;
       const inst = instantiate(gltf, look.model, look, era, headGltf);
       holder.current.clear();
       holder.current.add(inst);
       const mixer = new THREE.AnimationMixer(inst);
       const actions = new Map<string, THREE.AnimationAction>();
-      for (const clip of gltf.animations) actions.set(clip.name, mixer.clipAction(clip));
+      for (const clip of clips) actions.set(clip.name, mixer.clipAction(clip));
       const idle = actions.get('Idle'); idle?.play();
       mixer.update(Math.random() * 2);
       anim.current = { mixer, actions, current: idle };

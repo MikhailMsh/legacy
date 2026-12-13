@@ -13,8 +13,26 @@ const SETS = [
   [`${V}/KayKit-Dungeon-Remastered-1.0/addons/kaykit_dungeon_remastered/Assets/gltf`, ['chest'], '.glb'],
   [`${V}/KayKit-Medieval-Hexagon-Pack-1.0/addons/kaykit_medieval_hexagon_pack/Assets/gltf`, null, '.gltf'],
 ];
-const NATURE = ['tree_single_A', 'tree_single_B', 'trees_A_medium', 'trees_B_medium', 'rock_single_A', 'rock_single_B', 'rock_single_C', 'rock_single_E', 'building_well_yellow'];
 const sizes = {};
+const V3 = '/home/claude/vendor3';
+const PACKS = [
+  [`${V3}/KayKit-Furniture-Bits-1.0`, ['armchair', 'couch_pillows', 'bed_double_A', 'bed_single_A', 'book_set', 'cabinet_medium_decorated', 'chair_A_wood', 'chair_B', 'lamp_standing', 'lamp_table', 'pictureframe_large_A', 'pictureframe_medium', 'rug_rectangle_stripes_A', 'rug_oval_A', 'shelf_B_large_decorated', 'shelf_A_big', 'table_medium_long', 'table_low', 'cactus_medium_A', 'cabinet_small_decorated']],
+  [`${V3}/KayKit-City-Builder-Bits-1.0`, ['streetlight', 'bench', 'car_sedan', 'car_taxi', 'building_B_withoutBase', 'building_D_withoutBase', 'building_F_withoutBase', 'trash_A', 'firehydrant', 'bush', 'trafficlight_A', 'dumpster']],
+  [`${V3}/KayKit-Space-Base-Bits-1.0`, ['solarpanel', 'windturbine_tall', 'lights', 'cargo_A_stacked', 'containers_A', 'lander_A', 'basemodule_A', 'rocks_A', 'structure_low', 'drill_structure']],
+];
+for (const [root, names] of PACKS) {
+  const files = fs.readdirSync(root, { recursive: true });
+  for (const n of names) {
+    const f = files.find((x) => x.endsWith(`/${n}.gltf`) && x.includes('gltf'));
+    if (!f) { console.log('missing', n); continue; }
+    const doc = await io.read(`${root}/${f}`);
+    const b = getBounds(doc.getRoot().listScenes()[0]);
+    sizes[n] = [+(b.max[0] - b.min[0]).toFixed(3), +(b.max[1] - b.min[1]).toFixed(3), +(b.max[2] - b.min[2]).toFixed(3)];
+    await doc.transform(prune(), dedup(), quantize(), meshopt({ encoder: MeshoptEncoder }));
+    await io.write(`public/props/${n}.glb`, doc);
+  }
+}
+const NATURE = ['tree_single_A', 'tree_single_B', 'trees_A_medium', 'trees_B_medium', 'rock_single_A', 'rock_single_B', 'rock_single_C', 'rock_single_E', 'building_well_yellow'];
 for (const [dir, names, ext] of SETS) {
   let list = names;
   if (!list) { // find nature files anywhere under the hexagon pack

@@ -519,6 +519,9 @@ function Industrial(_: { pr: Progress }) {
       {/* chimney stacks outside */}
       <B p={[-3.5, 4.8, -5.4]} s={[0.8, 1.5, 0.8]} m={mat('#ffffff', { map: 'bricks' })} />
       <Smoke p={[-3.5, 5.6, -5.4]} s={0.9} />
+      <GltfProp name="armchair" p={[3.6, 0, 3.6]} r={[0, -2.4, 0]} h={1.0} />
+      <GltfProp name="pictureframe_medium" p={[1.5, 2.4, -4.95]} h={0.7} />
+      <GltfProp name="streetlight" p={[6.2, 0, 2.6]} r={[0, -Math.PI / 2, 0]} h={3.2} />
       <Tree p={[-7.0, 0, -6.6]} s={1.3} />
       <Tree p={[-7.2, 0, 1.0]} s={1.2} />
       <Bush p={[5.6, 0, 5.5]} />
@@ -544,14 +547,8 @@ function Modern(_: { pr: Progress }) {
       <Rug p={[0.2, 0.07, 0.6]} w={3.6} d={3.0} map="fabric" c="#8a96a6" />
       <St k="hearth">
         <P d={2} position={[0.2, 0, 0.6]}>
-          <Table p={[0, 0, 0]} w={1.8} d={1.0} h={0.75} c="#e6dccd" />
-          {[[-0.55, -0.75], [0.55, -0.75], [-0.55, 0.75], [0.55, 0.75]].map(([x, z], i) => (
-            <group key={i} position={[x, 0, z]} rotation={[0, z > 0 ? Math.PI : 0, 0]}>
-              <B p={[0, 0.45, 0]} s={[0.42, 0.06, 0.42]} c="#2f3a4a" />
-              <B p={[0, 0.75, -0.2]} s={[0.42, 0.55, 0.05]} c="#2f3a4a" />
-              {[-1, 1].map((sx) => [-1, 1].map((sz) => <Cyl key={sx + ':' + sz} p={[sx * 0.17, 0.22, sz * 0.17]} r={0.02} h={0.44} c="#1a1a1a" />))}
-            </group>
-          ))}
+          <GltfProp name="table_medium_long" p={[0, 0, 0]} r={[0, Math.PI / 2, 0]} h={0.78} />
+          {[[-0.5, -0.8, 0], [0.5, -0.8, 0], [-0.5, 0.8, Math.PI], [0.5, 0.8, Math.PI]].map(([x, z, r], i) => <GltfProp key={i} name="chair_B" p={[x, 0, z]} r={[0, r, 0]} h={0.9} />)}
           {[-0.5, 0.1, 0.6].map((x) => <Cyl key={x} p={[x, 0.8, 0]} r={0.15} h={0.02} c="#ffffff" />)}
           <PottedPlant p={[0, 0.79, 0.2]} s={0.4} pot="#f0f0f0" />
           <Cyl p={[0, 2.9, 0]} r={0.01} h={1.6} c="#1a1a1a" />
@@ -587,22 +584,24 @@ function Modern(_: { pr: Progress }) {
           <B p={[0, 0.3, 0.1]} s={[2.0, 0.5, 0.5]} c="#2a2a2a" />
           <B p={[0, 1.45, -0.05]} s={[1.8, 1.0, 0.06]} c="#111111" />
           <mesh position={[0, 1.45, -0.01]}><planeGeometry args={[1.7, 0.92]} /><meshStandardMaterial ref={screenRef} color="#3a6ab8" emissive="#3a7ad8" emissiveIntensity={1.2} /></mesh>
-          <group position={[0, 0, 2.3]}>
-            <B p={[0, 0.3, 0]} s={[2.2, 0.4, 0.9]} c="#4a5a6a" />
-            <B p={[0, 0.7, 0.38]} s={[2.2, 0.6, 0.2]} c="#4a5a6a" />
-            {[-1, 1].map((sx) => <B key={sx} p={[sx * 1.05, 0.5, 0]} s={[0.15, 0.4, 0.9]} c="#3e4c5a" />)}
-            <B p={[-0.5, 0.55, 0.15]} s={[0.4, 0.3, 0.12]} c="#e8b84a" r={[0.3, 0.2, 0]} />
-          </group>
+          <GltfProp name="couch_pillows" p={[0, 0, 2.6]} r={[0, Math.PI, 0]} h={0.6} />
+          <GltfProp name="table_low" p={[0, 0, 1.5]} h={0.32} />
         </P>
       </St>
       <P d={6}><PottedPlant p={[1.2, 0, -4.4]} s={1.6} pot="#f0f0f0" leaf="#2f6a35" /></P>
       <P d={7}><PottedPlant p={[-3.8, 0, 4.4]} s={1.2} pot="#2f3a4a" /></P>
-      <P d={8} position={[4.3, 0, 1.0]}>
-        <Cyl p={[0, 0.02, 0]} r={0.18} h={0.04} c="#1a1a1a" />
-        <Cyl p={[0, 0.85, 0]} r={0.015} h={1.7} c="#1a1a1a" />
-        <Cyl p={[0, 1.8, 0]} r={0.16} rt={0.1} h={0.25} m={mat('#fff2c8', { emissive: '#ffd890', ei: 1.5 })} />
-        <pointLight position={[0, 1.6, 0]} color="#ffd59a" intensity={2} distance={5} />
-      </P>
+      <GltfProp name="lamp_standing" p={[4.3, 0, 1.0]} h={1.8} />
+      <pointLight position={[4.3, 1.6, 1.0]} color="#ffd59a" intensity={2} distance={5} />
+      <GltfProp name="shelf_B_large_decorated" p={[4.4, 0, -2.4]} r={[0, -Math.PI / 2, 0]} h={2.0} />
+      <GltfProp name="pictureframe_large_A" p={[-4.95, 2.3, 4.0]} r={[0, Math.PI / 2, 0]} h={0.9} />
+      <GltfProp name="cactus_medium_A" p={[3.9, 0, 4.3]} h={0.8} />
+      {/* the street outside */}
+      <GltfProp name="streetlight" p={[6.2, 0, 3.0]} r={[0, -Math.PI / 2, 0]} h={3.4} />
+      <GltfProp name="car_sedan" p={[7.4, 0, -1.0]} r={[0, 0, 0]} h={1.3} />
+      <GltfProp name="bench" p={[6.0, 0, 0.6]} r={[0, -Math.PI / 2, 0]} h={0.8} />
+      <GltfProp name="firehydrant" p={[6.1, 0, -3.4]} h={0.7} />
+      <GltfProp name="building_B_withoutBase" p={[-2.0, 0, -11.5]} h={9} />
+      <GltfProp name="building_D_withoutBase" p={[-11.5, 0, -2.5]} r={[0, Math.PI / 2, 0]} h={11} />
       <Pine p={[-6.9, 0, -6.6]} s={1.5} />
       <Tree p={[-7.2, 0, 1.0]} s={1.3} />
       <Tree p={[1.6, 0, -7.1]} s={1.2} />
@@ -699,6 +698,14 @@ function Future(_: { pr: Progress }) {
           <Sph p={[0, h + 0.1, 0]} r={0.15} m={glow} />
         </group>
       ))}
+      {/* the colony outside: solar fields, wind and landers */}
+      <GltfProp name="solarpanel" p={[6.6, 0, 3.2]} r={[0, -Math.PI / 2, 0]} h={1.2} />
+      <GltfProp name="solarpanel" p={[6.6, 0, 1.2]} r={[0, -Math.PI / 2, 0]} h={1.2} />
+      <GltfProp name="windturbine_tall" p={[-9.5, 0, -8.5]} h={9} />
+      <GltfProp name="lander_A" p={[9.5, 0, -5.5]} r={[0, 0.6, 0]} h={1.8} />
+      <GltfProp name="cargo_A_stacked" p={[7.2, 0, -7.0]} h={1.0} />
+      <GltfProp name="basemodule_A" p={[-1.5, 0, -11.5]} h={4} />
+      <GltfProp name="lights" p={[6.0, 0, 5.6]} h={1.6} />
       <Bush p={[5.6, 0, 5.5]} c="#2f8a5a" flowers="#7ff0ff" />
       <Bush p={[5.7, 0, -2.0]} c="#2f8a5a" />
     </group>

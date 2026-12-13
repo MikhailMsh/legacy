@@ -225,7 +225,7 @@ export function TipCard() {
       <div className="modal story-card tip-card" role="dialog" aria-label={tip.title}>
         <div className="modal-kicker" style={{ justifyContent: 'center' }}>Как это устроено</div>
         <h2>{tip.title}</h2>
-        <p className="story">{tip.text}</p>
+        <p className="story">{tip.text.replace('«Наскальные рисунки» (потом — письмо, книги, лаборатории)', `«${ERAS[g.era].focusNames.lore}»`).replace('(занятие вроде «Охоты»)', `(занятие «${ERAS[g.era].focusNames.craft}»)`).replace('«Костёр»', `«${ERAS[g.era].focusNames.hearth}»`).replace('«Тотем племени»', `«${ERAS[g.era].focusNames.community}»`)}</p>
         <button className="btn primary big" onClick={() => apply((s) => E.markTip(s, tip.id), 'click')} autoFocus>Понятно</button>
       </div>
     </div>
