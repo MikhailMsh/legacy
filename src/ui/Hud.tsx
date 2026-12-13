@@ -91,7 +91,6 @@ export function Hud() {
         </div>
       )}
 
-      <TurnReport />
       <CharacterPanel />
       <RelicPanel />
 
@@ -107,6 +106,8 @@ export function Hud() {
             );
           })}
         </div>
+        <div className="actions-col">
+        <TurnReport />
         <div className="panel actions">
           <div className="focus-row">
             {FOCUS_ORDER.map((k) => {
@@ -124,9 +125,10 @@ export function Hud() {
             <div className="advice" data-tip="Подсказка летописца">{adv.text}</div>
             <div className="advance-hint">+{gain.amount} {STAT_NAMES[gain.stat].toLowerCase()} · −{E.upkeep(g)} достатка на пропитание</div>
             <button className="btn primary advance" disabled={blocked} onClick={() => advance()}>
-              Прожить 5 лет <Icon name="next" size={18} />
+              Прожить 10 лет <Icon name="next" size={18} />
             </button>
           </div>
+        </div>
         </div>
       </div>
     </div>
@@ -143,7 +145,7 @@ function TurnReport() {
       <button className="x" onClick={() => setHiddenKey(key)} aria-label="Закрыть"><Icon name="close" size={14} /></button>
             {g.lastSummary && g.lastSummary.lines.length > 0 && (
         <>
-          <h4>Минуло пять лет · год {g.lastSummary.year}</h4>
+          <h4>Минуло десять лет · год {g.lastSummary.year}</h4>
           <ul>{g.lastSummary.lines.map((l, i) => <li key={i}>{l}</li>)}</ul>
         </>
       )}

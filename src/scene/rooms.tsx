@@ -6,7 +6,7 @@ import type { FocusKind } from '../game/types';
 import { mat } from './textures';
 import {
   Amphora, B, Banner, Barrel, Basket, Bed, Bench, Bookcase, Bush, Candle, Chest, Column, Crate, Cyl, Fern, Fire, P, Pine, Pot,
-  PottedPlant, Rock, Rug, Skull, Smoke, Sph, Stool, Table, Torch, Tree, Window, latheGeo, type V3,
+  GltfProp, PottedPlant, Rock, Rug, Smoke, Sph, Stool, Table, Torch, Tree, Window, latheGeo, type V3,
 } from './kit';
 
 // ───────── station interaction context ─────────
@@ -183,7 +183,7 @@ function Cave({ pr }: { pr: Progress }) {
           <mesh position={[0, 1.3, 0]} castShadow material={mat('#ffffff', { map: 'totem', rep: [1, 1.4] })}><cylinderGeometry args={[0.26, 0.32, 2.6, 8]} /></mesh>
           {[-1, 1].map((sx) => <mesh key={sx} position={[sx * 0.5, 2.15, 0]} rotation={[0, 0, sx * -0.35]} castShadow material={mat('#ffffff', { map: 'totem', rep: [0.5, 0.3], flat: true })}><boxGeometry args={[0.7, 0.16, 0.12]} /></mesh>)}
           <Cyl p={[0, 0.05, 0]} r={0.45} h={0.1} c="#6e655e" seg={8} />
-          <Skull p={[0, 2.85, 0]} s={0.9} r={0.6} />
+          <GltfProp name="skull" p={[0, 2.6, 0.05]} r={[0, 0.5, 0]} h={0.32} />
           {[-1, 1].map((sx) => <B key={sx} p={[sx * 0.45, 1.9, 0]} s={[0.5, 0.12, 0.05]} c="#9b2a1a" r={[0, 0, sx * 0.3]} />)}
         </P>}
       </St>
@@ -195,10 +195,12 @@ function Cave({ pr }: { pr: Progress }) {
         <mesh position={[0, 0.7, 0]} rotation={[0, Math.PI / 4, 0]} castShadow material={mat('#b0875a', { map: 'fur', flat: true })}><coneGeometry args={[1.0, 1.5, 4, 1, true]} /></mesh>
         <Cyl p={[0, 1.5, 0]} r={0.03} h={0.6} c="#5a3c26" />
       </P>}
-      <P d={11}><Skull p={[0.4, 3.3, -4.55]} s={1.1} /></P>
+      <GltfProp name="skull" p={[0.7, 0.05, -4.2]} r={[0, 0.9, 0]} h={0.28} />
+      <GltfProp name="bone_B" p={[1.1, 0.05, -4.0]} r={[0, 2.2, 0]} s={0.4} />
       {pr.fire && pr.turn >= 1 && <Torch p={[2.6, 2.1, -4.85]} wall />}
       {pr.fire && pr.turn >= 2 && <Torch p={[-4.85, 2.1, -2.4]} />}
-      {[[2.0, 0.08, 1.6], [-2.0, 0.08, -0.6]].map((q, i) => <P key={i} d={12 + i}><Cyl p={q as V3} r={0.05} h={0.8} c="#e6dcc6" rot={[Math.PI / 2, i, 0.3]} /></P>)}
+      {pr.did.craft && <GltfProp name="bone_A" p={[2.1, 0.05, 1.6]} r={[0, 0.7, 0]} s={0.4} />}
+      {pr.did.craft && <GltfProp name="bone_C" p={[-2.0, 0.05, -0.6]} r={[0, 2.1, 0]} s={0.4} />}
       {/* outside */}
       <Pine p={[-6.8, 0, -6.6]} s={1.8} />
       <Pine p={[-4.0, 0, -7.0]} s={1.5} />
@@ -242,7 +244,8 @@ function Village(_: { pr: Progress }) {
           <Amphora p={[1.1, 0, 0.3]} c="#b25f32" />
           <Amphora p={[1.3, 0, -0.4]} s={0.8} c="#9b4a2a" />
           <Basket p={[-1.0, 0, 0.5]} />
-          <Rock p={[-0.8, 0.15, -0.5]} s={[0.4, 0.15, 0.3]} seed={33} color="#9a8a7a" />
+          <GltfProp name="barrel_small" p={[-1.1, 0, -0.5]} h={0.7} />
+          <GltfProp name="box_small" p={[0.4, 0, 1.0]} h={0.45} r={[0, 0.4, 0]} />
         </P>
       </St>
       <St k="lore">
@@ -257,7 +260,7 @@ function Village(_: { pr: Progress }) {
         <P d={6} position={[4.2, 0, 2.6]}>
           {[-0.9, 0.9].map((z) => <Cyl key={z} p={[0, 1.4, z]} r={0.12} h={2.8} c="#6b4a30" />)}
           <B p={[0, 2.85, 0]} s={[0.3, 0.25, 2.3]} c="#5a3c26" />
-          <Skull p={[0.1, 3.15, 0]} s={0.6} r={Math.PI / 2} />
+          <GltfProp name="skull" p={[0.1, 2.98, 0]} r={[0, Math.PI / 2, 0]} h={0.3} />
           {[-0.4, 0, 0.4].map((z, i) => <B key={z} p={[0.05, 2.35, z]} s={[0.02, 0.8, 0.3]} c={['#9b2a1a', '#c9a03a', '#3a5a7a'][i]} />)}
         </P>
       </St>
@@ -372,15 +375,9 @@ function Medieval(_: { pr: Progress }) {
           <Pot p={[-0.8, 2.55, 0.1]} s={0.8} c="#b8865a" />
         </P>
       </St>
-      <P d={3}><Table p={[0.4, 0, 0.9]} w={2.6} d={1.0} c="#6b4226" /></P>
-      <P d={4}><Bench p={[0.4, 0, 0.05]} w={2.3} /></P>
-      <P d={4}><Bench p={[0.4, 0, 1.75]} w={2.3} /></P>
-      <P d={5} position={[0.4, 0.8, 0.9]}>
-        {[-0.8, -0.2, 0.5].map((x, i) => <Cyl key={x} p={[x, 0.02, i % 2 ? 0.2 : -0.2]} r={0.17} h={0.03} c="#c9c0b0" />)}
-        <Sph p={[0.1, 0.1, 0]} r={0.16} s={[1.3, 0.7, 1]} c="#b0642a" />
-        <Candle p={[-0.5, 0, 0.05]} />
-        <Candle p={[0.9, 0, -0.05]} />
-      </P>
+      <P d={3}><GltfProp name="table_long_decorated_A" p={[0.4, 0, 0.9]} r={[0, Math.PI / 2, 0]} h={1.15} /></P>
+      <P d={4}><GltfProp name="chair" p={[-0.4, 0, 0.0]} h={0.85} /></P>
+      <P d={4}><GltfProp name="chair" p={[1.2, 0, 1.8]} r={[0, Math.PI, 0]} h={0.85} /></P>
       {/* chandelier */}
       <P d={6} position={[0.4, 3.4, 0.9]}>
         <Cyl p={[0, 0.6, 0]} r={0.015} h={1.2} c="#2a2a2a" />
@@ -419,6 +416,8 @@ function Medieval(_: { pr: Progress }) {
       <P d={10}><Bed p={[4.0, 0, 0.5]} /></P>
       <P d={11}><Chest p={[4.0, 0, 2.2]} /></P>
       <P d={12}><Barrel p={[2.2, 0, -4.4]} s={0.9} /></P>
+      <GltfProp name="shelf_small_candles" p={[1.9, 1.5, -4.82]} h={0.7} />
+      <GltfProp name="crates_stacked" p={[4.3, 0, -3.3]} r={[0, 0.3, 0]} h={1.1} />
       <Window p={[-4.98, 2.5, -2.8]} r={Math.PI / 2} w={0.9} h={1.0} />
       <Window p={[-1.6, 2.6, -4.98]} w={0.7} h={0.9} />
       <Tree p={[-6.9, 0, -6.6]} s={1.5} />
@@ -488,8 +487,8 @@ function Industrial(_: { pr: Progress }) {
           {[0.1, 0.4].map((x, i) => <mesh key={x} position={[x, 1.0, 0.1]} rotation={[Math.PI / 2, 0, 0]} material={mat('#b07a3a', { metal: 0.8, rough: 0.3 })}><torusGeometry args={[0.12 - i * 0.04, 0.03, 6, 12]} /></mesh>)}
           <Cyl p={[0.7, 1.15, -0.2]} r={0.02} h={0.5} c="#2a2a2a" />
           <Lantern p={[0.7, 1.4, -0.2]} s={0.6} />
-          <Crate p={[1.3, 0, 0.7]} s={0.9} r={0.2} />
-          <Crate p={[1.25, 0.45, 0.7]} s={0.6} r={-0.2} />
+          <GltfProp name="crates_stacked" p={[1.3, 0, 0.8]} r={[0, 0.2, 0]} h={1.0} />
+          <GltfProp name="barrel_small_stack" p={[-0.2, 0, 1.0]} h={0.7} />
         </P>
       </St>
       <St k="lore">

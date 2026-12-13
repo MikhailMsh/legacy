@@ -90,14 +90,14 @@ describe('новая игра', () => {
 });
 
 describe('ход и время', () => {
-  it('ход добавляет 5 лет и применяет занятие', () => {
+  it('ход добавляет 10 лет и применяет занятие', () => {
     let s = start(5);
     s = resolveTop(s);
     while (s.queue.length) s = resolveTop(s);
     const k0 = s.stats.knowledge;
     expect(advanceTurn(s, 'lore').focus).not.toBe('lore'); // locked until the charcoal story
     const s2 = advanceTurn(s, 'craft');
-    expect(s2.year).toBe(s.year + 5);
+    expect(s2.year).toBe(s.year + 10);
     expect(s2.turn).toBe(s.turn + 1);
     expect(s2.stats.knowledge).toBeGreaterThanOrEqual(k0);
     expect(s2.lastSummary?.lines.length).toBeGreaterThan(0);
@@ -118,7 +118,7 @@ describe('ход и время', () => {
     expect(s1.interactedThisTurn).toBe(true);
     expect(interact(s1, kid.id)).toBe(s1);
     const s2 = advanceTurn(s1);
-    if (s2.characters[kid.id].status === 'alive') expect(ageOf(s2, s2.characters[kid.id])).toBe(a0 + 5);
+    if (s2.characters[kid.id].status === 'alive') expect(ageOf(s2, s2.characters[kid.id])).toBe(a0 + 10);
     expect(s2.interactedThisTurn).toBe(false);
   });
 });

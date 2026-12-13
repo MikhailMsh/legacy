@@ -23,6 +23,7 @@ export interface Look {
   beard: boolean;
   build: number;  // 0.9..1.1
   cloth: number;  // clothing hue variant 0..3
+  face?: number;  // portrait index 0..8, unique among the living
 }
 
 export interface Character {

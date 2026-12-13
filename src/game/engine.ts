@@ -65,9 +65,18 @@ export function fillText(s: GameState, text: string, actorId?: string, heirloom?
     .replace(/\{relic\}/g, heirloom ? HEIRLOOMS[heirloom].name : 'реликвия');
 }
 
+const pendingFaces = new Set<number>();
+function freeFace(s: GameState): number {
+  const used = new Set([...living(s).map((c) => c.look.face ?? -1), ...pendingFaces]);
+  const free = Array.from({ length: 9 }, (_, i) => i).filter((i) => !used.has(i));
+  const f = free.length ? pick(s, free) : randInt(s, 0, 8);
+  pendingFaces.add(f);
+  return f;
+}
 function randomLook(s: GameState, sex: Sex, parents?: Character[]): Look {
   const p = parents && parents.length ? pick(s, parents) : undefined;
   return {
+    face: freeFace(s),
     skin: p && rand(s) < 0.7 ? p.look.skin : randInt(s, 0, 4),
     hair: p && rand(s) < 0.7 ? p.look.hair : randInt(s, 0, 5),
     style: randInt(s, 0, 3),
@@ -147,6 +156,7 @@ export const relationToHead = (s: GameState, c: Character) => relationTo(s, c, h
 // ───────── New game ─────────
 export function createGame(seed: number, familyName?: string): GameState {
   pendingNames.clear();
+  pendingFaces.clear();
   const s: GameState = {
     version: SAVE_VERSION, seed, rng: seed | 0, familyName: familyName || '',
     year: 0, turn: 0, era: 0, turnsInEra: 0,
@@ -157,8 +167,8 @@ export function createGame(seed: number, familyName?: string): GameState {
   };
   if (!s.familyName) s.familyName = pick(s, FAMILY_NAMES);
   // Two possible founders: a young man and a young woman. The player picks who starts the story alone.
-  const man = newChar(s, { name: eraName(s, 'm'), sex: 'm', birthYear: -randInt(s, 19, 22), generation: 1, traits: randomTraits(s, 2, GOOD_TRAITS), loyalty: 60 });
-  newChar(s, { name: eraName(s, 'f'), sex: 'f', birthYear: -randInt(s, 18, 21), generation: 1, traits: randomTraits(s, 2, GOOD_TRAITS), loyalty: 60 });
+  const man = newChar(s, { name: eraName(s, 'm'), sex: 'm', birthYear: -randInt(s, 17, 19), generation: 1, traits: randomTraits(s, 2, GOOD_TRAITS), loyalty: 60 });
+  newChar(s, { name: eraName(s, 'f'), sex: 'f', birthYear: -randInt(s, 17, 19), generation: 1, traits: randomTraits(s, 2, GOOD_TRAITS), loyalty: 60 });
   s.stats = { wealth: 22, knowledge: 0, honor: 10, unity: 55 };
   s.headId = man.id;
   s.heirlooms.push({ id: 'spear', year: 0, era: 0, by: man.name });
@@ -211,12 +221,14 @@ function deathChance(s: GameState, c: Character): number {
   if (a < 5) p = 0.04; else if (a < 35) p = 0.015; else if (a < 45) p = 0.04; else if (a < 55) p = 0.09;
   else if (a < 62) p = 0.18; else if (a < 70) p = 0.32; else if (a < 78) p = 0.5; else p = 0.7;
   p *= ERAS[s.era].mortality;
-  if (c.id === s.headId && s.turn <= 4) p = 0; // the founder gets twenty years to start a family
+  if (c.id === s.headId && s.turn * YEARS_PER_TURN <= 30) p = 0; // the founder gets twenty years to start a family
   if (a >= 85) p = 1;
   if (a >= 58 && s.era >= 5 && a < 85) p *= 0.8; // medicine
   for (const t of c.traits) p *= TRAITS[t].mortality ?? 1;
-  if (s.stats.wealth < 10) p *= 2.2;
-  return clamp(p, 0, 1);
+  if (s.stats.wealth < 10) p *= 1.7;
+  if (c.blood && livingBlood(s).length <= 2 && a < 60) p *= 0.5; // fate spares the last of the line, a little
+  p = clamp(p, 0, 1);
+  return 1 - (1 - p) ** (YEARS_PER_TURN / 6); // odds were tuned per 5 years; slightly gentler per year
 }
 
 const DEATH_CAUSES = ['ушёл к предкам во сне', 'умер от лихорадки', 'умер от старых ран', 'тихо угас на рассвете'];
@@ -281,7 +293,7 @@ function bornChild(s: GameState, mother: Character, father: Character | undefine
   const blood = mother.blood || !!father?.blood;
   const gen = Math.max(...parents.map((p) => p.generation)) + 1;
   const c = newChar(s, {
-    name: eraName(s, sex), sex, birthYear: s.year - randInt(s, 0, 3), generation: gen,
+    name: eraName(s, sex), sex, birthYear: s.year - randInt(s, 0, YEARS_PER_TURN - 2), generation: gen,
     fatherId: father?.id, motherId: mother.id, traits, blood, loyalty: 45, look: randomLook(s, sex, parents),
   });
   c.notes.push({ year: c.birthYear, text: 'Родил' + (sex === 'm' ? 'ся' : 'ась') + ` в эпоху «${ERAS[s.era].name}».` });
@@ -292,7 +304,7 @@ function bornChild(s: GameState, mother: Character, father: Character | undefine
 }
 
 function fertileCouples(s: GameState) {
-  return living(s).filter((c) => c.sex === 'f' && c.spouseId && s.characters[c.spouseId]?.status === 'alive' && ageOf(s, c) >= 18 && ageOf(s, c) <= 40 && (c.blood || s.characters[c.spouseId!].blood));
+  return living(s).filter((c) => c.sex === 'f' && c.spouseId && s.characters[c.spouseId]?.status === 'alive' && ageOf(s, c) >= 17 && ageOf(s, c) <= 44 && (c.blood || s.characters[c.spouseId!].blood));
 }
 
 function applyTraditions(s: GameState) {
@@ -311,6 +323,7 @@ export function setFocus(prev: GameState, focus: FocusKind): GameState {
 export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   if (!canAdvance(prev)) return prev;
   pendingNames.clear();
+  pendingFaces.clear();
   const s = structuredClone(prev);
   if (focus && unlockedFocus(s)[focus]) s.focus = focus;
   if (!unlockedFocus(s)[s.focus]) s.focus = 'craft';
@@ -359,11 +372,13 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   // 4. Births
   const crowd = living(s).length;
   for (const m of fertileCouples(s)) {
-    let p = 0.55 * (0.7 + s.stats.unity / 200);
+    let p = 0.62 * (0.7 + s.stats.unity / 200);
     if (livingBlood(s).length <= 3) p *= 1.4;
+    if (livingBlood(s).length <= 1) p = Math.max(p, 0.85); // the founder's line must get its chance
     if (crowd >= 10) p *= 0.5;
     if (crowd >= 13) p = 0;
-    if (rand(s) < p) bornChild(s, m, s.characters[m.spouseId!], lines);
+    // one roll per five years, so families grow as fast as before
+    for (let k = 0; k < YEARS_PER_TURN / 5; k++) if (rand(s) < p * (k ? 0.8 : 1)) bornChild(s, m, s.characters[m.spouseId!], lines);
   }
 
   // 5. Branches leave naturally when house is crowded / low unity
@@ -394,8 +409,7 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   if (crisis) s.queue.push(crisis);
   const ev = crisis && rand(s) < 0.5 ? null : pickEvent(s);
   if (ev) s.queue.push(ev);
-  const mar = pickMarriage(s);
-  if (mar) s.queue.push(mar);
+  for (let k = 0; k < YEARS_PER_TURN / 5; k++) { const mar = pickMarriage(s); if (mar) s.queue.push(mar); }
   if (s.era < FINAL_ERA) {
     const enough = s.stats.knowledge >= ERAS[s.era].knowledgeToNext && s.turnsInEra >= MIN_TURNS_IN_ERA;
     if (enough || s.turnsInEra >= MAX_TURNS_IN_ERA) s.queue.push({ kind: 'era', from: s.era, to: s.era + 1 });
@@ -465,15 +479,16 @@ function pickEvent(s: GameState): Pending | null {
 function makeCandidate(s: GameState, sex: Sex, age: number): Candidate {
   const noble = s.stats.honor >= 45 && rand(s) < 0.4 + s.stats.honor / 200;
   return {
-    name: eraName(s, sex), sex, age: clamp(age + randInt(s, -3, 3), 17, 50),
+    name: eraName(s, sex), sex, age: sex === 'f' ? clamp(Math.min(age, 32) - randInt(s, 0, 8), 17, 44) : clamp(age + randInt(s, -2, 5), 18, 50),
     traits: randomTraits(s, noble ? 2 : 1, rand(s) < 0.75 ? GOOD_TRAITS : ALL_TRAITS),
     look: randomLook(s, sex), noble,
   };
 }
 
 function pickMarriage(s: GameState): Pending | null {
-  if (s.queue.some((q) => q.kind === 'marriage')) return null;
-  const cand = singles(s).filter((c) => ageOf(s, c) >= 18);
+  if (s.queue.filter((q) => q.kind === 'marriage').length >= YEARS_PER_TURN / 5) return null;
+  const queued = new Set(s.queue.map((q) => q.kind === 'marriage' && q.actorId));
+  const cand = singles(s).filter((c) => ageOf(s, c) >= 18 && !queued.has(c.id));
   if (!cand.length) return null;
   if (livingBlood(s).length >= 6 && s.turn % 2 === 1 && rand(s) < 0.5 && cand.every((c) => c.id !== s.headId)) return null;
   // head first if widowed & young, otherwise oldest single
@@ -549,7 +564,7 @@ function applyEffects(s: GameState, effects: Effect[], actorId?: string, heirloo
         let victim: Character | undefined;
         if (e.who === 'actor') victim = actor;
         else if (e.who === 'head') victim = head(s);
-        else { const pool = living(s).filter((c) => c.id !== s.headId); victim = pool.length ? pick(s, pool) : head(s); }
+        else { const pool = living(s).filter((c) => c.id !== s.headId); victim = pool.length ? pick(s, pool) : s.year > 20 ? head(s) : undefined; }
         if (victim) { s.lastVictim = victim.name; killCharacter(s, victim, e.cause); }
         break;
       }
@@ -776,8 +791,8 @@ export function advice(s: GameState): Advice {
   const kids = livingBlood(s).filter((c) => c.id !== h.id).length;
   if (s.queue.length) return { text: 'Примите решение в открытом событии.' };
   if (s.stats.wealth <= 12) return { text: `Запасы на исходе! Выберите «${era.focusNames.craft}», иначе начнутся голод и болезни.`, focus: 'craft' };
-  if (!hasSpouse && kids === 0) return { text: `${h.name} пока ${h.sex === 'm' ? 'один' : 'одна'}. Нажмите «Прожить 5 лет»: скоро придёт сватовство, без детей род угаснет.` };
-  if (kids === 0) return { text: 'Род держится на одном человеке. Ждите детей: «Костёр»/очаг поднимает Единство, а с ним и шанс рождения.', focus: 'hearth' };
+  if (!hasSpouse && kids === 0) return { text: `${h.name} пока ${h.sex === 'm' ? 'один' : 'одна'}. Нажмите «Прожить ${YEARS_PER_TURN} лет»: скоро придёт сватовство, без детей род угаснет.` };
+  if (kids === 0) return { text: `Детей пока нет. «${era.focusNames.hearth}» поднимает Единство — а с ним и шанс рождения.`, focus: 'hearth' };
   if (s.stats.unity < 25) return { text: `Семья ссорится, родные могут уйти. Выберите «${era.focusNames.hearth}».`, focus: 'hearth' };
   if (s.era < 6) {
     const need = ERAS[s.era].knowledgeToNext;

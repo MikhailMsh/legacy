@@ -1,7 +1,9 @@
 import { useFrame } from '@react-three/fiber';
-import { useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
 import * as THREE from 'three';
 import { flameMat, glowMat, mat } from './textures';
+import { loadProp } from './models';
+import PROP_SIZES from '../assets/prop-sizes.json';
 
 export type V3 = [number, number, number];
 const easeOutBack = (x: number) => 1 + 2.4 * Math.pow(x - 1, 3) + 1.4 * Math.pow(x - 1, 2);
@@ -84,33 +86,18 @@ export function Sph({ p, r = 0.1, c, m, s }: { p: V3; r?: number; c?: string; m?
 }
 
 // ── vegetation ──
-export function Pine({ p, s = 1, c = '#2f5a35' }: { p: V3; s?: number; c?: string }) {
+export function Pine({ p, s = 1 }: { p: V3; s?: number; c?: string }) {
   const ref = useRef<THREE.Group>(null);
-  const ph = useMemo(() => p[0] * 1.7 + p[2], [p]);
-  useFrame(({ clock }) => { if (ref.current) ref.current.rotation.z = Math.sin(clock.elapsedTime * 0.8 + ph) * 0.02; });
-  return (
-    <group position={p} scale={s} ref={ref}>
-      <Cyl p={[0, 0.5, 0]} r={0.14} rt={0.1} h={1} c="#4a3222" />
-      {[0, 1, 2, 3].map((i) => (
-        <mesh key={i} position={[0, 1.1 + i * 0.62, 0]} castShadow material={mat(i % 2 ? c : '#2a5130', { flat: true, rough: 0.9 })}>
-          <coneGeometry args={[1.05 - i * 0.22, 1.2, 7]} />
-        </mesh>
-      ))}
-    </group>
-  );
+  useFrame(({ clock }) => { if (ref.current) ref.current.rotation.z = Math.sin(clock.elapsedTime * 0.8 + p[0] * 1.7 + p[2]) * 0.02; });
+  return <group ref={ref} position={p}><GltfProp name={Math.abs(Math.round(p[0] + p[2])) % 2 ? 'tree_single_A' : 'tree_single_B'} p={[0, 0, 0]} h={3.4 * s} /></group>;
 }
+
 export function Tree({ p, s = 1 }: { p: V3; s?: number }) {
   const ref = useRef<THREE.Group>(null);
   useFrame(({ clock }) => { if (ref.current) ref.current.rotation.z = Math.sin(clock.elapsedTime * 0.7 + p[0]) * 0.025; });
-  return (
-    <group position={p} scale={s} ref={ref}>
-      <Cyl p={[0, 0.8, 0]} r={0.16} rt={0.11} h={1.6} c="#54392a" />
-      {[[0, 2.0, 0, 0.95], [0.5, 1.7, 0.3, 0.7], [-0.45, 1.8, -0.2, 0.72], [0.1, 2.5, -0.3, 0.6]].map(([x, y, z, r], i) => (
-        <mesh key={i} geometry={rockGeo(30 + i, 1)} position={[x, y, z]} scale={r} castShadow material={mat(i % 2 ? '#5a8a3a' : '#467a30', { flat: true, rough: 0.9 })} />
-      ))}
-    </group>
-  );
+  return <group ref={ref} position={p}><GltfProp name={Math.abs(Math.round(p[2])) % 2 ? 'trees_A_medium' : 'trees_B_medium'} p={[0, 0, 0]} h={2.8 * s} /></group>;
 }
+
 export function Bush({ p, s = 1, c = '#46702f', flowers }: { p: V3; s?: number; c?: string; flowers?: string }) {
   return (
     <group position={p} scale={s}>
@@ -231,32 +218,17 @@ export function Candle({ p, light = false }: { p: V3; light?: boolean }) {
 
 // ── furniture & props ──
 export function Barrel({ p, s = 1 }: { p: V3; s?: number }) {
-  return (
-    <group position={p} scale={s}>
-      <mesh castShadow receiveShadow position={[0, 0.38, 0]} geometry={latheGeo('barrel', [[0, 0], [0.26, 0], [0.31, 0.38], [0.26, 0.76], [0, 0.76]], 14)} material={mat('#7a4c2a', { map: 'planks', rep: [1, 1] })} />
-      {[0.14, 0.62].map((y) => <Cyl key={y} p={[0, y, 0]} r={0.29} h={0.05} c="#3b3b3b" />)}
-    </group>
-  );
+  return <GltfProp name="barrel_small" p={p} h={0.85 * s} r={[0, p[0] * 3, 0]} />;
 }
+
 export function Crate({ p, s = 1, r = 0 }: { p: V3; s?: number; r?: number }) {
-  return (
-    <group position={p} scale={s} rotation={[0, r, 0]}>
-      <B p={[0, 0.25, 0]} s={[0.5, 0.5, 0.5]} m={mat('#8a5a32', { map: 'planks', rep: [0.4, 0.4] })} />
-      <B p={[0, 0.25, 0.26]} s={[0.52, 0.06, 0.02]} c="#4a2e18" />
-      <B p={[0.26, 0.25, 0]} s={[0.02, 0.06, 0.52]} c="#4a2e18" />
-    </group>
-  );
+  return <GltfProp name="box_small" p={p} h={0.55 * s} r={[0, r, 0]} />;
 }
-export function Chest({ p, r = 0, c = '#6b3f22' }: { p: V3; r?: number; c?: string }) {
-  return (
-    <group position={p} rotation={[0, r, 0]}>
-      <B p={[0, 0.22, 0]} s={[0.9, 0.44, 0.55]} m={mat(c, { map: 'planks', rep: [0.5, 0.5] })} />
-      <mesh position={[0, 0.44, 0]} rotation={[0, 0, Math.PI / 2]} castShadow material={mat(c, { map: 'planks', rep: [0.5, 0.5] })}><cylinderGeometry args={[0.27, 0.27, 0.9, 12, 1, false, 0, Math.PI]} /></mesh>
-      {[-0.3, 0.3].map((x) => <B key={x} p={[x, 0.36, 0]} s={[0.06, 0.74, 0.57]} c="#3a3330" />)}
-      <B p={[0, 0.36, 0.28]} s={[0.1, 0.12, 0.03]} m={mat('#d6a44a', { metal: 0.7, rough: 0.35 })} />
-    </group>
-  );
+
+export function Chest({ p, r = 0 }: { p: V3; r?: number; c?: string }) {
+  return <GltfProp name="chest" p={p} h={0.6} r={[0, r, 0]} />;
 }
+
 export function Amphora({ p, s = 1, c = '#b25f32' }: { p: V3; s?: number; c?: string }) {
   return <mesh position={p} scale={s} castShadow receiveShadow geometry={latheGeo('amph', [[0, 0], [0.06, 0.02], [0.2, 0.25], [0.22, 0.45], [0.12, 0.7], [0.07, 0.82], [0.1, 0.88], [0, 0.88]], 16)} material={mat(c, { rough: 0.7 })} />;
 }
@@ -289,25 +261,14 @@ export function Bench({ p, w = 1.6, r = 0, c = '#5e3b22' }: { p: V3; w?: number;
     </group>
   );
 }
-export function Stool({ p, c = '#6b4226' }: { p: V3; c?: string }) {
-  return (
-    <group position={p}>
-      <Cyl p={[0, 0.4, 0]} r={0.2} h={0.06} c={c} />
-      {[0, 1, 2].map((i) => <Cyl key={i} p={[Math.cos(i * 2.1) * 0.12, 0.2, Math.sin(i * 2.1) * 0.12]} r={0.025} h={0.4} c="#4a2c18" />)}
-    </group>
-  );
+export function Stool({ p }: { p: V3; c?: string }) {
+  return <GltfProp name="stool" p={p} h={0.42} />;
 }
-export function Bed({ p, r = 0, frame = '#5e3b22', blanket = '#9b2d2a', w = 1.3, l = 2.1 }: { p: V3; r?: number; frame?: string; blanket?: string; w?: number; l?: number }) {
-  return (
-    <group position={p} rotation={[0, r, 0]}>
-      <B p={[0, 0.25, 0]} s={[w, 0.3, l]} m={mat(frame, { map: 'planks', rep: [0.5, 0.5] })} />
-      <B p={[0, 0.45, 0.05]} s={[w - 0.1, 0.14, l - 0.15]} c="#e9dfc9" />
-      <B p={[0, 0.54, 0.25]} s={[w - 0.04, 0.08, l * 0.62]} m={mat(blanket, { map: 'fabric' })} />
-      <B p={[0, 0.58, -l / 2 + 0.3]} s={[w * 0.7, 0.14, 0.32]} c="#f4ecdc" />
-      <B p={[0, 0.65, -l / 2]} s={[w, 0.9, 0.1]} m={mat(frame, { map: 'planks', rep: [0.5, 0.5] })} />
-    </group>
-  );
+
+export function Bed({ p, r = 0 }: { p: V3; r?: number; frame?: string; blanket?: string; w?: number; l?: number }) {
+  return <GltfProp name="bed_decorated" p={p} h={0.95} r={[0, r, 0]} />;
 }
+
 export function Shelf({ p, r = 0, w = 1.6, c = '#5e3b22', rows = 3, items = true }: { p: V3; r?: number; w?: number; c?: string; rows?: number; items?: boolean }) {
   const m = mat(c, { map: 'planks', rep: [0.5, 0.3] });
   const cols = ['#8c5a3c', '#b8865a', '#6e7f86', '#a63a2a', '#c9a03a', '#d8cbb0'];
@@ -400,4 +361,22 @@ export function Column({ p, h = 3.6, c = '#e9e1d0' }: { p: V3; h?: number; c?: s
       <B p={[0, h - 0.1, 0]} s={[0.62, 0.2, 0.62]} m={m} />
     </group>
   );
+}
+
+/** A real modelled prop (KayKit, CC0) loaded from a compressed GLB. `h` = target height in world units. */
+export function GltfProp({ name, p, r = [0, 0, 0], s, h }: { name: string; p: V3; r?: V3; s?: number; h?: number }) {
+  const ref = useRef<THREE.Group>(null);
+  const size = (PROP_SIZES as Record<string, number[]>)[name];
+  const scale = h && size ? h / size[1] : s ?? 0.6;
+  useEffect(() => {
+    let alive = true;
+    loadProp(name).then((g) => {
+      if (!alive || !ref.current) return;
+      const obj = g.scene.clone(true);
+      obj.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+      ref.current.clear(); ref.current.add(obj);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, [name]);
+  return <group ref={ref} position={p} rotation={r} scale={scale} />;
 }

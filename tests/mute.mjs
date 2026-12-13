@@ -1,0 +1,13 @@
+import { chromium } from 'playwright';
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
+const page = await browser.newPage({ viewport: { width: 1400, height: 860 } });
+const shot = (n) => page.screenshot({ path: `tests/shots/mute-${n}.png`, clip: { x: 1000, y: 0, width: 400, height: 120 } });
+await page.goto('http://127.0.0.1:5173/'); await page.waitForTimeout(3000);
+await shot('menu');
+console.log(await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => /звук/.test(b.getAttribute('aria-label')||'')).map(b => b.className + ' ' + JSON.stringify(b.getBoundingClientRect()))));
+await page.getByText('Новая игра').click(); await page.waitForTimeout(800); await shot('newgame');
+console.log(await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => /звук/.test(b.getAttribute('aria-label')||'')).length));
+await page.getByText('Начать историю').click(); const skip = page.getByText('Пропустить'); if (await skip.count()) await skip.click();
+await page.waitForTimeout(2500); await shot('game');
+console.log(await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => /звук/.test(b.getAttribute('aria-label')||'')).length));
+await browser.close();

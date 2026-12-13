@@ -12,7 +12,7 @@ import './ui/styles.css';
 import App from './App';
 import { useStore } from './store';
 import { preloadModels } from './scene/models';
-preloadModels();
+preloadModels((d, t) => useStore.setState({ loading: d / t }));
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
 

@@ -29,6 +29,7 @@ interface Store {
   toast: string | null;
   story: { title: string; text: string; ids: string[]; chips: { text: string; good: boolean }[] } | null;
   warp: { from: number; to: number; key: number } | null;
+  loading: number;
   closeStory: () => void;
   hasSave: boolean;
   // actions
@@ -64,6 +65,7 @@ export const useStore = create<Store>((set, get) => ({
   toast: null,
   story: null,
   warp: null,
+  loading: 0,
   closeStory: () => { audio.sfx('click'); set({ story: null }); },
   hasSave: !!loadGame(),
 

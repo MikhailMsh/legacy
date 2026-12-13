@@ -99,7 +99,7 @@ h2 { font-size: 30px; } h3 { font-size: 21px; margin-top: 14px; } h4 { font-size
 .advance-hint { font-size: 11px; color: var(--muted); text-align: center; max-width: 200px; }
 .advance { padding: 14px 22px; font-size: 18px; font-family: var(--serif); }
 
-.report { position: absolute; right: 14px; bottom: 200px; width: 360px; padding: 14px 16px; max-height: 40vh; overflow: auto; animation: slidein 0.35s; }
+.report { position: relative; width: 360px; align-self: flex-end; padding: 14px 16px; max-height: 40vh; overflow: auto; animation: slidein 0.35s; }
 .report p { margin: 0 0 10px; line-height: 1.4; font-size: 14px; }
 .report ul { margin: 0; padding-left: 18px; font-size: 13px; color: var(--ink-dim); line-height: 1.5; }
 .x { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; border-radius: 50%; background: rgba(0, 0, 0, 0.4); border: 1px solid var(--line); cursor: pointer; display: grid; place-items: center; color: var(--ink-dim); }
@@ -323,4 +323,11 @@ body { font-size: 14px; }
 
 .mute-btn { position: absolute; top: 14px; right: 14px; z-index: 25; }
 
-.report { max-height: calc(100vh - 420px); }
+.report { max-height: 30vh; }
+.actions-col { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+.actions-col > * { pointer-events: auto; }
+.actions-col .actions { margin-left: 0; }
+
+.loadbar { position: relative; width: 300px; height: 22px; border-radius: 11px; background: rgba(0,0,0,.5); border: 1px solid var(--line); overflow: hidden; margin-bottom: 8px; }
+.loadbar i { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, #8a5f22, #e0b45a); transition: width .3s; }
+.loadbar span { position: relative; display: block; text-align: center; font-size: 12px; line-height: 20px; color: #fff; text-shadow: 0 1px 2px #000; }

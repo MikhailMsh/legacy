@@ -161,7 +161,7 @@ export const TRADITIONS: Record<TraditionId, TraditionDef> = {
 };
 
 export const MAX_TRADITIONS = 4;
-export const YEARS_PER_TURN = 5;
+export const YEARS_PER_TURN = 10;
 export const MIN_TURNS_IN_ERA = 6;
 export const MAX_TURNS_IN_ERA = 9;
 export const FINAL_ERA = 6;

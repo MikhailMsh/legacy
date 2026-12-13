@@ -5,7 +5,7 @@ const KEEP = new Set(['Idle', 'Walking_A', 'Walking_C', 'Interact', 'Use_Item', 
 const DROP = /(Axe|Shield|Sword|Crossbow|Knife|Throwable|Mug|Wand|Staff|Spellbook)/;
 const src = process.argv[2], out = process.argv[3];
 const io = new NodeIO();
-for (const name of ['Barbarian', 'Rogue', 'Mage']) {
+for (const name of ['Barbarian', 'Rogue', 'Rogue_Hooded', 'Mage', 'Knight']) {
   const doc = await io.read(`${src}/${name}.glb`);
   const root = doc.getRoot();
   for (const a of root.listAnimations()) if (!KEEP.has(a.getName())) a.dispose();
