@@ -68,6 +68,7 @@ export function Hud() {
   return (
     <div className="hud">
       <div className="hud-top">
+        <div className="left-col">
         <div className="panel crest">
           <div className="crest-emblem"><Icon name="crown" size={26} /></div>
           <div>
@@ -83,6 +84,13 @@ export function Hud() {
             </div>
           </div>
         </div>
+        {g.traditions.length > 0 && (
+          <div className="traditions">
+            {g.traditions.map((t) => <span key={t} className="tradition" data-tip={TRADITIONS[t].desc}>{TRADITIONS[t].name}</span>)}
+          </div>
+        )}
+        <RelicShelf />
+        </div>
         <div className="panel stats">
           {STATS.filter((k) => ust[k]).map((k) => <StatChip key={k} k={k} v={g.stats[k]} prev={prevStats[k]} />)}
           {!ust.wealth && <div className="stat muted small" style={{ minWidth: 200 }}>Показатели появятся, когда род чему-то научится</div>}
@@ -97,17 +105,10 @@ export function Hud() {
         </div>
       </div>
 
-      {g.traditions.length > 0 && (
-        <div className="traditions">
-          {g.traditions.map((t) => <span key={t} className="tradition" data-tip={TRADITIONS[t].desc}>{TRADITIONS[t].name}</span>)}
-        </div>
-      )}
-
       <CharacterPanel />
       <RelicPanel />
       <ShopPanel />
       <InventionPanel />
-      <RelicShelf />
 
       <div className="hud-bottom">
         <div className="panel family-strip">
@@ -141,7 +142,9 @@ export function Hud() {
           <div className="advance-col">
             <div className="advice" data-tip="Подсказка летописца">{adv.text}</div>
             <div className="advance-hint" data-tip="Прогноз без случайных событий: доход от занятия минус пропитание семьи. Точный расчёт — в отчёте после хода.">
-              Прогноз: {gain.stat === 'wealth' ? <>достаток {gain.amount - E.upkeep(g) >= 0 ? '+' : ''}{gain.amount - E.upkeep(g)} <small>(+{gain.amount} занятие − {E.upkeep(g)} пропитание)</small></> : <>+{gain.amount} {STAT_NAMES[gain.stat].toLowerCase()} · достаток −{E.upkeep(g)} на пропитание</>}
+              {gain.stat === 'wealth'
+                ? <><span>Прогноз достатка: <b className={gain.amount - E.upkeep(g) >= 0 ? 'inc' : 'exp'}>{gain.amount - E.upkeep(g) >= 0 ? '+' : ''}{gain.amount - E.upkeep(g)}</b></span><span className="muted">+{gain.amount} занятие · −{E.upkeep(g)} пропитание</span></>
+                : <><span>Прогноз: +{gain.amount} {STAT_NAMES[gain.stat].toLowerCase()}</span><span className="muted">достаток −{E.upkeep(g)} на пропитание</span></>}
             </div>
             <button className="btn primary advance" disabled={blocked} onClick={() => advance()}>
               Прожить 10 лет <Icon name="next" size={18} />
@@ -451,7 +454,7 @@ function ShopPanel() {
         <div key={k} className="shop-group">
           <h4><StatIcon k={k} size={16} /> {title} <span className="muted small">· есть {ust[k] ? g.stats[k] : '—'}</span></h4>
           {!ust[k] ? <p className="muted small">{STAT_NAMES[k]} ещё не открыт{k === 'honor' ? 'а' : ''}: род должен до этого дорасти.</p> :
-            E.SHOP.filter((it) => it.stat === k).map((it) => {
+            E.SHOP.filter((it) => it.stat === k && (!it.eras || it.eras.includes(g.era))).map((it) => {
               const why = busy ? 'Сначала решите текущее событие' : E.canBuy(g, it);
               return (
                 <button key={it.id} className="shop-item" disabled={!!why} onClick={() => buy(it.id)} data-tip={why ?? it.desc}>

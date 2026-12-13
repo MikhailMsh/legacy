@@ -330,17 +330,28 @@ export function Ending() {
   const sum = useMemo(() => E.endingSummary(g), [g]);
   const end = g.ending!;
   const extinct = end.kind === 'extinct';
+  const bad = end.kind === 'scattered' || end.kind === 'ashes';
+  const memo = Object.values(g.memo ?? {}).sort((a, b) => a.year - b.year).slice(-4);
+  const toneText = end.tone === 'hollow'
+    ? 'Но в доме давно не было тепла. Разум, который собрал историю рода, вышел холодным: он помнит все даты и ни одной песни у костра. Потомки смотрят на свою летопись как на чужую.'
+    : end.tone === 'bitter'
+    ? 'Цена была высока: пепел войн и годы нужды тоже вошли в летопись. История рода получилась честной — и горькой.'
+    : end.tone === 'bright' ? 'Семья пришла к финалу вместе — в достатке, в согласии и с именем, которое помнят.' : '';
   return (
     <div className="ending">
       <div className="panel ending-card">
-        <div className="modal-kicker">{extinct ? 'Род угас' : 'История завершена'} · {ERAS[end.era].name} · год рода {end.year}</div>
-        <h1>{extinct ? `Последний из рода ${g.familyName}` : end.choice === 'ai' ? 'История, ставшая игрой' : `Наследие рода ${g.familyName}`}</h1>
+        <div className="modal-kicker">{extinct ? 'Род угас' : end.kind === 'scattered' ? 'Семья распалась' : end.kind === 'ashes' ? 'Мир сгорел' : 'История завершена'} · {ERAS[end.era].name} · год рода {end.year}</div>
+        <h1>{end.kind === 'scattered' ? `Разошедшиеся: ${E.familyTitle(g)}` : end.kind === 'ashes' ? 'Пепел' : extinct ? `Последний из рода ${g.familyName}` : end.choice === 'ai' ? 'История, ставшая игрой' : `Наследие рода ${g.familyName}`}</h1>
         <p className="story">{extinct && end.year === 0
           ? `История рода ${g.familyName} закончилась, не успев начаться. Без огня в каменном веке не выжить: тот, кто ждёт, пока судьба решит за него, не доживает до утра. Попробуйте снова — и на этот раз возьмите огонь.`
           : extinct
           ? `В эпоху «${ERAS[end.era].name}» не осталось ни одного кровного потомка, кто мог бы продолжить род. ${sum.branches > 0 ? `Но ${sum.branches} ${sum.branches === 1 ? 'ветвь' : 'ветви'}, когда-то ушедшие из дома, живут где-то в мире, и, быть может, однажды кто-то из них найдёт эту летопись.` : 'Дом опустел, а реликвии разошлись по чужим рукам.'}`
+          : end.kind === 'scattered' ? `Единство иссякло. Тридцать лет в доме никто не говорил друг с другом по-доброму — и однажды родные просто разъехались. Люди живы, но рода больше нет: только фамилия в разных городах и полка реликвий, которую некому почтить.`
+          : end.kind === 'ashes' ? `Во второй раз род ответил врагу ядерным огнём. На этот раз подниматься было некому и не из чего. Последняя запись летописи — о том, как погасли все костры.`
           : EPILOGUE[end.choice ?? 'ai']}</p>
-        {!extinct && <p className="story">{DOMINANT[sum.dominant]}</p>}
+        {end.kind === 'complete' && toneText && <p className="story">{toneText}</p>}
+        {memo.length > 0 && <div className="memo"><h3>Решения, которые изменили историю</h3><ul>{memo.map((m, i) => <li key={i}><b>{m.year}</b> — {m.who.split('|')[0]}: «{m.label}» <span className="muted">({m.title})</span></li>)}</ul></div>}
+        {!extinct && !bad && <p className="story">{DOMINANT[sum.dominant]}</p>}
         {(g.collapses ?? 0) > 0 && <p className="story">Однажды род ответил врагу ядерным огнём, и мир вернулся к кострам{(g.collapses ?? 0) > 1 ? ` — ${g.collapses} раза` : ''}. Но полка изобретений уцелела, и род поднялся снова.</p>}
         <div className="discoveries">{(g.discoveries ?? []).map((d, i) => <span key={i}>{i > 0 && <span className="disc-arrow">→ </span>}<span className="disc" data-tip={`${d.by}, год рода ${d.year}`}>{d.name}</span></span>)}</div>
         <div className="end-stats">

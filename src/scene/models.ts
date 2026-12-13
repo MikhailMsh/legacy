@@ -20,16 +20,33 @@ export function preloadModels(onProgress?: (done: number, total: number) => void
   return Promise.all(names.map((n) => loadModel(n).catch(() => null).then(() => { done++; onProgress?.(done, names.length); })));
 }
 
-export interface Look3D { model: ModelName; scale: number; hide: RegExp; tintVariant: number }
+export interface Look3D { model: ModelName; head: ModelName; scale: number; hide: RegExp; tintVariant: number }
+/**
+ * All five KayKit models share one skeleton, so a head from one can sit on the body of another.
+ * Heads × bodies × hats × colours give every person a look of their own; the body steps one place
+ * along the list each generation, so a child never repeats the parent.
+ */
+const M_HEADS: ModelName[] = ['barbarian', 'knight'];
+const M_BODIES: ModelName[] = ['barbarian', 'knight', 'rogue'];
+const F_HEADS: ModelName[] = ['rogue', 'rogue_hooded'];
+const F_BODIES: ModelName[] = ['rogue', 'mage', 'knight'];
 export function lookFor(c: Pick<Character, 'sex' | 'look' | 'id'> & { generation?: number }, age: number, era: number): Look3D {
   const child = age < 14, elder = age >= 58;
   const v = c.look.cloth;
-  // body type alternates by generation, so a child never looks like a copy of the parent
-  const alt = ((c.generation ?? 0) + (c.look.style > 1 ? 1 : 0)) % 2 === 1;
-  if (elder) return { model: 'mage', scale: 0.95, hide: /(Hat|Cape)/, tintVariant: v };
-  const scale = child ? 0.5 + age * 0.03 : (age < 18 ? 0.9 : 1) * c.look.build;
-  if (c.sex === 'f') return { model: alt ? 'rogue_hooded' : 'rogue', scale, hide: child || era >= 4 ? /(Cape)/ : /^$/, tintVariant: v };
-  return { model: alt ? 'knight' : 'barbarian', scale, hide: alt ? /(Helmet|Cape)/ : child || era >= 4 ? /(Hat|Cape)/ : /(Hat)/, tintVariant: v };
+  const gen = c.generation ?? 0;
+  const h1 = c.look.style + c.look.hair * 2 + c.look.skin;
+  const h2 = c.look.hair + c.look.cloth * 3 + (c.look.face ?? 0);
+  const scale = child ? 0.5 + age * 0.03 : elder ? 0.95 : (age < 18 ? 0.9 : 1) * c.look.build;
+  const capeOff = child || era >= 4 || h2 % 2 === 0;
+  if (c.sex === 'f') {
+    const head = F_HEADS[(h1 + gen) % 2];
+    const body = elder ? 'mage' : child ? 'rogue' : F_BODIES[(h2 + gen) % 3];
+    return { model: body, head, scale, hide: new RegExp(`(${['Hat', 'Helmet', ...(capeOff ? ['Cape'] : [])].join('|')})`), tintVariant: v };
+  }
+  const head = elder && h1 % 2 === 0 ? 'mage' : M_HEADS[(h1 + gen) % 2];
+  const body = elder ? (h2 % 2 ? 'mage' : 'barbarian') : child ? 'barbarian' : M_BODIES[(h2 + gen) % 3];
+  const hat = !child && era <= 2 && h1 % 3 === 0 && head === 'barbarian';
+  return { model: body, head, scale, hide: new RegExp(`(${['Helmet', ...(hat ? [] : ['Hat']), ...(capeOff ? ['Cape'] : [])].join('|')})`), tintVariant: v };
 }
 
 // ── era recolouring of the shared texture atlas (skin tones are preserved) ──
@@ -78,8 +95,25 @@ export function eraTexture(base: THREE.Texture, key: string, era: number, varian
 }
 
 /** Ready-to-use instance: cloned skeleton, era texture, hidden props, normalised height. */
-export function instantiate(gltf: GLTF, name: ModelName, look: Look3D, era: number) {
+const HEAD_RX = /_Head(_|$)/i;
+export function instantiate(gltf: GLTF, name: ModelName, look: Look3D, era: number, headGltf?: GLTF) {
   const root = skeletonClone(gltf.scene) as THREE.Group;
+  if (headGltf && look.head !== name) {
+    // put another model's head on this body: same rig, so bind it to this skeleton
+    let bodyHead: THREE.SkinnedMesh | undefined; let srcHead: THREE.SkinnedMesh | undefined;
+    root.traverse((o) => { if (!bodyHead && (o as THREE.SkinnedMesh).isSkinnedMesh && HEAD_RX.test(o.name)) bodyHead = o as THREE.SkinnedMesh; });
+    headGltf.scene.traverse((o) => { if (!srcHead && (o as THREE.SkinnedMesh).isSkinnedMesh && HEAD_RX.test(o.name)) srcHead = o as THREE.SkinnedMesh; });
+    if (bodyHead && srcHead) {
+      const nh = srcHead.clone() as THREE.SkinnedMesh;
+      nh.name = srcHead.name;
+      nh.userData.model = look.head;
+      bodyHead.parent!.add(nh);
+      nh.bind(bodyHead.skeleton, bodyHead.bindMatrix);
+      bodyHead.visible = false; bodyHead.name = 'hidden_body_head';
+      // hats and helmets belong to the old head; keep them only if the head is from the same model
+    }
+    root.traverse((o) => { if (/(Hat|Helmet)$/.test(o.name)) o.visible = false; });
+  }
   root.traverse((o) => {
     if (look.hide.test(o.name)) o.visible = false;
     const m = o as THREE.SkinnedMesh;
@@ -87,7 +121,7 @@ export function instantiate(gltf: GLTF, name: ModelName, look: Look3D, era: numb
       m.castShadow = true; m.frustumCulled = false;
       const src = m.material as THREE.MeshStandardMaterial;
       const mat = src.clone();
-      if (src.map) mat.map = eraTexture(src.map, name, era, look.tintVariant);
+      if (src.map) mat.map = eraTexture(src.map, (m.userData.model as string) ?? name, era, look.tintVariant);
       mat.roughness = 0.8; mat.metalness = 0;
       m.material = mat;
     }
@@ -105,7 +139,7 @@ const portraitCache = new Map<string, string>();
 const pending = new Map<string, Promise<string>>();
 export function portraitKey(c: Pick<Character, 'sex' | 'look' | 'id'>, age: number, era: number) {
   const l = lookFor(c, age, era);
-  return `${l.model}|${era}|${l.tintVariant}|${l.hide.source}|${age < 14 ? 'c' : age >= 58 ? 'e' : 'a'}`;
+  return `${l.model}+${l.head}|${era}|${l.tintVariant}|${l.hide.source}|${age < 14 ? 'c' : age >= 58 ? 'e' : 'a'}`;
 }
 export function cachedPortrait(key: string) { return portraitCache.get(key); }
 export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'>, age: number, era: number): Promise<string> {
@@ -113,7 +147,7 @@ export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'>, age: n
   if (portraitCache.has(key)) return Promise.resolve(portraitCache.get(key)!);
   if (pending.has(key)) return pending.get(key)!;
   const look = lookFor(c, age, era);
-  const job = loadModel(look.model).then((gltf) => {
+  const job = Promise.all([loadModel(look.model), loadModel(look.head)]).then(([gltf, headGltf]) => {
     if (!pr) {
       const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
       renderer.setSize(160, 160); renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -123,7 +157,7 @@ export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'>, age: n
       const rim = new THREE.DirectionalLight('#9fc4ff', 1.2); rim.position.set(-2, 1.5, -1.5); scene.add(rim);
       pr = { renderer, scene, cam: new THREE.PerspectiveCamera(30, 1, 0.01, 50) };
     }
-    const inst = instantiate(gltf, look.model, { ...look, scale: 1 }, era);
+    const inst = instantiate(gltf, look.model, { ...look, scale: 1 }, era, headGltf);
     const mixer = new THREE.AnimationMixer(inst);
     const idle = gltf.animations.find((a) => a.name === 'Idle');
     if (idle) { mixer.clipAction(idle).play(); mixer.update(0.4); }
@@ -131,7 +165,7 @@ export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'>, age: n
     inst.updateMatrixWorld(true);
     // frame the face: fit the camera to the visible head mesh
     let headMesh: THREE.Object3D | undefined;
-    inst.traverse((o) => { if (!headMesh && (o as THREE.Mesh).isMesh && o.visible && /_Head(_|$)/i.test(o.name)) headMesh = o; });
+    inst.traverse((o) => { if (!headMesh && (o as THREE.Mesh).isMesh && o.visible && HEAD_RX.test(o.name)) headMesh = o; });
     const box = new THREE.Box3();
     if (headMesh) box.setFromObject(headMesh); else box.setFromCenterAndSize(new THREE.Vector3(0, 1.4, 0), new THREE.Vector3(0.6, 0.6, 0.6));
     const center = box.getCenter(new THREE.Vector3());

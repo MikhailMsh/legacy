@@ -177,7 +177,7 @@ describe('рождение, смерть, наследование', () => {
 
 describe('полное прохождение', () => {
   it('каждая партия завершается (финал или угасание) без тупиков', () => {
-    const kinds = { complete: 0, extinct: 0 };
+    const kinds = { complete: 0, extinct: 0, scattered: 0, ashes: 0 };
     let maxTurns = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const s = playToEnd(seed);
@@ -190,7 +190,7 @@ describe('полное прохождение', () => {
         expect(s.heads.length).toBeGreaterThan(1);
       }
     }
-    expect(kinds.complete).toBeGreaterThan(50); // random choices, random activities: many lines die out
+    expect(kinds.complete).toBeGreaterThan(30); // random choices, random activities: most lines die out or scatter
     expect(maxTurns).toBeLessThanOrEqual(ERAS.length * 22);
   });
   it('бездействие в первой сцене убивает основателя и род угасает', () => {
@@ -232,12 +232,13 @@ describe('сложность и траты', () => {
     s = advanceTurn(s, 'craft');
     while (s.queue.length) s = resolveTop(s);
     s = { ...s, phase: 'play', flags: { ...s.flags, community: true }, stats: { ...s.stats, wealth: 100, honor: 100 } };
-    const s2 = E.buy(s, 'feast');
-    expect(s2.stats.wealth).toBe(80);
-    expect(E.buy(s2, 'feast')).toBe(s2);
-    const s3 = E.buy(s2, 'patron');
-    expect(s3.boons?.patron).toBe(true);
-    expect(s3.stats.honor).toBe(75);
+    const s2 = E.buy(s, 'hunt_feast');
+    expect(s2.stats.wealth).toBe(85);
+    expect(E.buy(s2, 'hunt_feast')).toBe(s2);
+    const s3 = E.buy(s2, 'shaman');
+    expect(s3.boons?.healer).toBe(true);
+    expect(s3.stats.honor).toBe(88);
+    expect(E.buy(s3, 'gymnasium')).toBe(s3); // not in the stone age
   });
   it('реликвию можно продать', () => {
     let s = start(9);

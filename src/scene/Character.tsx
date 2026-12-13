@@ -18,7 +18,29 @@ function reserve(id: string, options: XZ[], prev?: string): XZ {
   reserved.set(keyOf(p), id);
   return p;
 }
-export function releaseSpots(id: string) { for (const [k, v] of reserved) if (v === id) reserved.delete(k); }
+export function releaseSpots(id: string) { for (const [k, v] of reserved) if (v === id) reserved.delete(k); positions.delete(id); }
+
+// ── everyone's position, so people step around each other instead of walking through ──
+const positions = new Map<string, { x: number; z: number }>();
+const PERSON_R = 0.42;
+/** Push a point out of the station objects (fire, tables, shelves) and away from other people. */
+function steer(id: string, x: number, z: number, era: number, dt: number, moving: boolean): [number, number] {
+  let px = 0, pz = 0;
+  for (const [oid, o] of positions) {
+    if (oid === id) continue;
+    const dx = x - o.x, dz = z - o.z, d = Math.hypot(dx, dz);
+    if (d < PERSON_R * 2 && d > 1e-4) { const k = (PERSON_R * 2 - d) / (PERSON_R * 2); px += (dx / d) * k; pz += (dz / d) * k; }
+    else if (d <= 1e-4) { px += Math.random() - 0.5; pz += Math.random() - 0.5; }
+  }
+  const L = LAYOUTS[era];
+  for (const k of Object.keys(L.stations) as FocusKind[]) {
+    const c = L.stations[k].pos, r = k === 'hearth' ? 0.95 : 0.7;
+    const dx = x - c[0], dz = z - c[1], d = Math.hypot(dx, dz);
+    if (d < r && d > 1e-4) { const f = (r - d) / r; px += (dx / d) * (f * 6 + 0.5); pz += (dz / d) * (f * 6 + 0.5); }
+  }
+  const gain = (moving ? 2.2 : 1.2) * dt;
+  return [x + px * gain, z + pz * gain];
+}
 
 interface Props {
   c: Character;
@@ -47,12 +69,13 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
 
   const st = useRef({ target: null as XZ | null, spot: '', wait: Math.random() * 2, phase: Math.random() * 10, face: 0, atStation: null as FocusKind | null, layoutEra: -1, focus });
 
+  useEffect(() => () => { positions.delete(c.id); }, [c.id]);
   // load & attach the rigged model
   useEffect(() => {
     let alive = true;
-    loadModel(look.model).then((gltf) => {
+    Promise.all([loadModel(look.model), loadModel(look.head)]).then(([gltf, headGltf]) => {
       if (!alive || !holder.current) return;
-      const inst = instantiate(gltf, look.model, look, era);
+      const inst = instantiate(gltf, look.model, look, era, headGltf);
       holder.current.clear();
       holder.current.add(inst);
       const mixer = new THREE.AnimationMixer(inst);
@@ -63,7 +86,7 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
       anim.current = { mixer, actions, current: idle };
     }).catch(() => {});
     return () => { alive = false; anim.current?.mixer.stopAllAction(); anim.current = null; };
-  }, [look.model, look.scale, look.tintVariant, look.hide.source, era]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [look.model, look.head, look.scale, look.tintVariant, look.hide.source, era]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const play = (name: Anim, speed = 1) => {
     const a = anim.current; if (!a) return;
@@ -105,18 +128,23 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
       const dx = s.target[0] - g.position.x, dz = s.target[1] - g.position.z;
       const d = Math.hypot(dx, dz);
       const speed = (elder ? 0.55 : child ? 1.0 : 0.95) * dt * 1.2;
-      if (d < 0.05) {
+      if (d < 0.12 || (d < 0.6 && s.wait < -4)) {
         s.target = null;
         s.wait = s.atStation ? 6 + Math.random() * 8 : 3 + Math.random() * 5;
         if (s.atStation) { const sp = L.stations[s.atStation].pos; s.face = Math.atan2(sp[0] - g.position.x, sp[1] - g.position.z); }
         else s.face = Math.PI / 4 + (Math.random() - 0.5) * 1.6;
       } else {
         moving = true;
+        s.wait -= dt;
         g.position.x += (dx / d) * Math.min(speed, d);
         g.position.z += (dz / d) * Math.min(speed, d);
         s.face = Math.atan2(dx, dz);
       }
     }
+    // keep a little personal space and stay out of the fire and furniture
+    const [nx, nz] = steer(c.id, g.position.x, g.position.z, era, dt, moving);
+    g.position.x = Math.max(-4.5, Math.min(4.6, nx)); g.position.z = Math.max(-4.5, Math.min(4.6, nz));
+    positions.set(c.id, { x: g.position.x, z: g.position.z });
     const targetRot = selected ? Math.PI / 4 : s.face;
     let diff = targetRot - g.rotation.y;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));

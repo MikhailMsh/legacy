@@ -76,13 +76,15 @@ export const INVENTIONS: InventionDef[] = [
 
 // Knowledge prices tuned by play-testing: a family that splits its time between activities finishes
 // two or three inventions per era; one that studies hard finishes the whole era's list.
-for (const d of INVENTIONS) d.cost = Math.round(d.cost * 0.6);
+for (const d of INVENTIONS) d.cost = Math.round(d.cost * 0.55);
+// The era's key discovery always comes last: it needs every other invention of its era first.
+for (const d of INVENTIONS) if (d.key) d.needs = INVENTIONS.filter((x) => x.era === d.era && !x.key && x.cost > 0).map((x) => x.id);
 
 export const INV = Object.fromEntries(INVENTIONS.map((i) => [i.id, i])) as Record<string, InventionDef>;
 export const KEY_INVENTION = (era: number) => INVENTIONS.find((i) => i.era === era && i.key)!;
 
 /** How many of an era's own inventions the family must finish before it is ready for the next era. */
-export const PREP_INVENTIONS = 2;
+export const PREP_INVENTIONS = 2; // kept for old saves; the key invention now implies the whole era's list
 
 /** Words for the shelf and the inspector. */
 export function effectText(e: InventionEffect, focusName: (f: FocusKind) => string, stat: (k: StatKey) => string, focusStat: Record<FocusKind, StatKey>): string {

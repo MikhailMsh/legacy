@@ -8,9 +8,18 @@ function lossesBetween(g: GameState, next: GameState, skip: string[]): Loss[] {
   for (const c of Object.values(next.characters)) {
     const was = g.characters[c.id];
     if (!was || was.status !== 'alive' || c.status === 'alive' || skip.includes(c.id)) continue;
+    if (c.status === 'left' && !c.blood) continue; // a married-in spouse leaving with their partner is mentioned with the partner
     if (c.status === 'dead' && next.queue.some((q) => q.kind === 'succession' && q.deceasedId === c.id)) continue;
     const why = c.status === 'dead' ? (c.deathCause ?? 'умер' + (c.sex === 'f' ? 'ла' : '')) : (c.notes[c.notes.length - 1]?.text ?? 'Покинул' + (c.sex === 'f' ? 'а' : '') + ' дом.');
-    out.push({ id: c.id, kind: c.status === 'dead' ? 'dead' : 'left', why });
+    let w = why;
+    if (c.status === 'left') {
+      const sp = c.spouseId ? next.characters[c.spouseId] : undefined;
+      const kids = Object.values(next.characters).filter((k) => (k.fatherId === c.id || k.motherId === c.id) && k.status === 'left' && g.characters[k.id]?.status === 'alive');
+      const withWho = [sp && sp.status === 'left' && g.characters[sp.id]?.status === 'alive' ? sp.name : '', ...kids.map((k) => k.name)].filter(Boolean);
+      if (/^(Родил|Вошл|Вошёл|Принят)/.test(w)) w = 'Покинул' + (c.sex === 'f' ? 'а' : '') + ' дом.';
+      if (withWho.length) w += ` Вместе с ${withWho.join(', ')}.`;
+    }
+    out.push({ id: c.id, kind: c.status === 'dead' ? 'dead' : 'left', why: w });
   }
   return out;
 }
@@ -153,7 +162,8 @@ export const useStore = create<Store>((set, get) => ({
     audio.sfx(died ? 'death' : born ? 'birth' : 'turn');
     saveGame(next);
     const ns = newStats(g, next);
-    if (ns.length && next.phase === 'play') set({ story: { title: 'Род учится', text: statStory(ns), ids: [], chips: [] } });
+    // new stats are explained by the one-time tip cards
+    if (false as boolean) void ns;
     else if (!g.eraReady && next.eraReady && next.era < ERAS.length - 1) set({ story: { title: 'Новая эпоха открыта', text: `Мир меняется: наступает эпоха «${ERAS[next.era + 1].name}». ${E.eraStatus(next).keyBy === 'world' ? `«${E.eraStatus(next).keyName}» уже знают другие народы.` : `Род сам открыл «${E.eraStatus(next).keyName}».`} Семья готова сделать шаг, но торопиться не обязательно: кнопка перехода ждёт у цели эпохи, а здесь ещё можно доделать начатое.`, ids: [], chips: [] } });
     addLosses(g, next, []);
     set({ game: next, focusPicker: null, selectedId: get().selectedId && next.characters[get().selectedId!]?.status === 'alive' ? get().selectedId : null });
@@ -184,6 +194,6 @@ export const useStore = create<Store>((set, get) => ({
   },
 }));
 
-addLosses = (g, next, skip) => { const l = lossesBetween(g, next, skip); if (l.length) useStore.setState({ losses: [...useStore.getState().losses, ...l] }); };
+addLosses = (g, next, skip) => { const l = lossesBetween(g, next, skip); if (l.length) { if (l.some((x) => x.kind === 'dead')) audio.sfx('mourn'); useStore.setState({ losses: [...useStore.getState().losses, ...l] }); } };
 
 export function newGameFromScratch() { clearSave(); }

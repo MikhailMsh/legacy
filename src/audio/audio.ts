@@ -1,5 +1,5 @@
 // Procedural audio: ambient bed, generative music and UI sounds. No asset files.
-type Sfx = 'click' | 'chime' | 'turn' | 'birth' | 'death' | 'era' | 'choice';
+type Sfx = 'click' | 'chime' | 'turn' | 'birth' | 'death' | 'era' | 'choice' | 'mourn';
 
 const _SCALES = [
   [0, 3, 5, 7, 10],      // cave: minor pentatonic
@@ -143,6 +143,8 @@ class AudioEngine {
       case 'chime': [523, 659, 784, 1047].forEach((fr, i) => this.note(fr, t + i * 0.09, 1.2, 'sine', 0.12, b, 0.005)); break;
       case 'turn': this.note(196, t, 0.9, 'sine', 0.2, b, 0.01); this.note(294, t + 0.05, 0.9, 'triangle', 0.08, b, 0.01); break;
       case 'birth': [784, 988, 1175, 1568].forEach((fr, i) => this.note(fr, t + i * 0.12, 1.0, 'sine', 0.12, b, 0.005)); break;
+      // a slow funeral bell: low strikes with a minor third under them
+      case 'mourn': [[110, 0], [131, 0], [98, 1.1], [117, 1.1], [82, 2.3], [98, 2.3]].forEach(([fr, d]) => this.note(fr, t + d, 3.2, 'sine', 0.22, b, 0.004)); [196, 233, 175].forEach((fr, i) => this.note(fr, t + 0.6 + i * 0.9, 2.4, 'triangle', 0.07, b, 0.2)); break;
       case 'death': [220, 185, 147].forEach((fr, i) => this.note(fr, t + i * 0.35, 1.8, 'triangle', 0.14, b, 0.05)); break;
       case 'era': [262, 330, 392, 523, 659].forEach((fr, i) => this.note(fr, t + i * 0.18, 2.6, 'triangle', 0.1, b, 0.08)); break;
     }

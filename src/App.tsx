@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from './store';
 import { World } from './scene/World';
 import { Hud, MuteButton } from './ui/Hud';
-import { LossCard, QueueModal, StoryCard, TimeWarp } from './ui/Modals';
+import { LossCard, QueueModal, StoryCard, TimeWarp, TipCard } from './ui/Modals';
 import { About, Chronicle, Ending, FamilyTree, Intro, MainMenu, NewGame, Pause, Settings } from './ui/Screens';
 import { FOCUS_ORDER } from './game/data/core';
 import { audio } from './audio/audio';
@@ -71,6 +71,7 @@ export default function App() {
       {inGame && !ended && !overlay && !useStore.getState().story && <QueueModal />}
       {inGame && !overlay && <StoryCard />}
       {inGame && !overlay && <LossCard />}
+      {inGame && !overlay && <TipCard />}
       {ended && !overlay && <Ending />}
       {overlay === 'tree' && inGame && <FamilyTree />}
       {overlay === 'chronicle' && inGame && <Chronicle />}

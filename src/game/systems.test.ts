@@ -17,8 +17,9 @@ const clear = (s: GameState) => { let g = s; let n = 0; while (g.queue.length &&
 function readyForEra(): GameState {
   let s = begin(11);
   s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 200, wealth: 60 }, world: { known: [KEY_INVENTION(0).id], news: [] } };
-  s = E.invent(s, 'knife'); s = E.invent(s, 'pot');
-  for (let i = 0; i < 6 && s.phase === 'play'; i++) { s = clear(s); s = E.advanceTurn(s, 'craft'); }
+  s = { ...s, stats: { ...s.stats, knowledge: 400, wealth: 100 } };
+  for (const id of ['knife', 'bow', 'pot', 'needle', 'farming']) s = E.invent(s, id);
+  for (let i = 0; i < 6 && s.phase === 'play'; i++) { s = clear(s); s = { ...s, stats: { ...s.stats, wealth: 80, unity: 70 } }; s = E.advanceTurn(s, 'craft'); }
   return clear(s);
 }
 
@@ -90,6 +91,13 @@ describe('эпохи не наступают сами', () => {
     expect(moved.era).toBe(1);
     expect(moved.eraReady).toBe(false);
   });
+  it('ключевое изобретение — последнее в эпохе', () => {
+    let s = begin(11);
+    s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 400, wealth: 100 } };
+    expect(E.inventionStatus(s, INVENTIONS.find((d) => d.id === 'farming')!).ok).toBe(false);
+    for (const id of ['knife', 'bow', 'pot', 'needle']) s = E.invent(s, id);
+    expect(E.inventionStatus(s, INVENTIONS.find((d) => d.id === 'farming')!).ok).toBe(true);
+  });
   it('без ключевого открытия в мире эпоха не открывается', () => {
     let s = begin(11);
     s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 200, wealth: 60 } };
@@ -105,7 +113,9 @@ describe('экономика: один источник правды', () => {
     let s = begin(8);
     for (let i = 0; i < 8 && s.phase === 'play'; i++) {
       s = clear(s);
+      const before = s;
       s = E.advanceTurn(s, i % 2 ? 'craft' : 'hearth');
+      if (s === before) break; // the turn could not be played (the story ended)
       const L = s.lastLedger!;
       const sum = [...L.carried, ...L.items].reduce((a, x) => a + x.v, 0);
       expect(L.start + sum).toBe(L.end);
@@ -268,5 +278,26 @@ describe('случайность исходов', () => {
       const r = g.characters[newbie.id].trialResult; if (r) res.add(r);
     }
     expect(res.size).toBeGreaterThanOrEqual(4);
+  });
+});
+
+describe('последствия и концовки', () => {
+  it('событие-последствие напоминает о решении', () => {
+    let s = begin(41);
+    s = { ...s, queue: [{ kind: 'event', eventId: 'granary' }] } as GameState;
+    s = { ...s, era: 1, stats: { ...s.stats, wealth: 50 } };
+    s = E.resolveEvent(s, 0);
+    expect(s.memo?.granary).toBeTruthy();
+    expect(E.recallFor(s, 'granary_saves')).toMatch(/Помните: в \d+ году/);
+  });
+  it('без единства семья распадается', () => {
+    let s = begin(42);
+    for (let i = 0; i < 4 && s.phase === 'play'; i++) { s = clear(s); s = { ...s, stats: { ...s.stats, unity: 0, wealth: 60 } }; s = E.advanceTurn(s, 'craft'); }
+    expect(s.ending?.kind).toBe('scattered');
+  });
+  it('покупки в каждой эпохе свои', () => {
+    const ids = (era: number) => E.SHOP.filter((it) => !it.eras || it.eras.includes(era)).map((it) => it.id).sort().join();
+    expect(ids(0)).not.toBe(ids(4));
+    expect(ids(4)).not.toBe(ids(6));
   });
 });

@@ -114,7 +114,10 @@ export interface GameState {
   lastResult?: { title: string; text: string };
   lastVictim?: string;
   phase: 'setup' | 'play' | 'ending';
-  ending?: { kind: 'complete' | 'extinct'; choice?: 'ai' | 'stars' | 'earth' | 'memory'; era: number; year: number };
+  ending?: { kind: 'complete' | 'extinct' | 'scattered' | 'ashes'; choice?: 'ai' | 'stars' | 'earth' | 'memory'; tone?: 'bright' | 'bitter' | 'hollow'; era: number; year: number };
+  memo?: Record<string, { year: number; who: string; label: string; title: string }>; // decisions remembered by their consequences
+  lowUnityTurns?: number;
+  tips?: string[];   // explanations already shown
   eraTurns: number[]; // turns spent in each era
   discoveries: { name: string; by: string; year: number; era: number }[];
   difficulty?: Difficulty;
@@ -134,7 +137,7 @@ export interface GameState {
   focusTurns?: Partial<Record<FocusKind, number>>;
   titleLast?: string;   // modern-era business cycle, -2..2 // times the world was thrown back to the stone age // turn when each event last happened
   bought?: string[]; // shop / relic actions used this turn
-  boons?: { healer?: boolean; patron?: boolean; noble?: boolean };
+  boons?: { healer?: boolean; patron?: boolean; noble?: boolean; taxFree?: boolean; winterStore?: boolean };
 }
 export type Difficulty = 'easy' | 'normal' | 'hard';
 export interface InventionOwned { id: string; year: number; era: number; by: string; gen: number }
@@ -174,6 +177,7 @@ export interface GameEventDef {
   needsHeirloom?: boolean;
   crisis?: boolean;
   cooldown?: number; // turns before it may happen again
+  recall?: string;   // flag whose original decision this event is a consequence of
   title: string;
   text: string;
   choices: Choice[];

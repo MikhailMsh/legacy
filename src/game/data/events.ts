@@ -545,7 +545,7 @@ export const EVENTS: GameEventDef[] = [
     ],
   },
   {
-    id: 'debt_return', weight: 3, once: true, cond: (s) => !!s.flags.debt,
+    id: 'debt_return', recall: 'debt', weight: 3, once: true, cond: (s) => !!s.flags.debt,
     title: 'Долг',
     text: 'Пришла весть о соседе, которому род дал в долг.',
     choices: [
@@ -566,7 +566,7 @@ export const EVENTS: GameEventDef[] = [
     ],
   },
   {
-    id: 'oath_call', weight: 3, once: true, cond: (s) => !!s.flags.oath, actor: 'adult',
+    id: 'oath_call', recall: 'oath', weight: 3, once: true, cond: (s) => !!s.flags.oath, actor: 'adult',
     title: 'Долг клятвы',
     text: 'Правитель напоминает о клятве: роду надо послать воина. Выбор пал на {actor}.',
     choices: [
@@ -729,7 +729,7 @@ export const EVENTS: GameEventDef[] = [
     ],
   },
   {
-    id: 'granary_saves', eras: [1, 2, 3], weight: 3, once: true, cond: (s) => !!s.flags.granary && s.stats.wealth < 30,
+    id: 'granary_saves', recall: 'granary', eras: [1, 2, 3], weight: 3, once: true, cond: (s) => !!s.flags.granary && s.stats.wealth < 30,
     title: 'Запас в амбаре',
     text: 'Пришёл тощий год. Соседи голодают, а в амбаре рода ещё лежит зерно.',
     choices: [
@@ -758,7 +758,7 @@ export const EVENTS: GameEventDef[] = [
     ],
   },
   {
-    id: 'petition_answer', eras: [2, 3, 4], weight: 3, once: true, cond: (s) => !!s.flags.petition,
+    id: 'petition_answer', recall: 'petition', eras: [2, 3, 4], weight: 3, once: true, cond: (s) => !!s.flags.petition,
     title: 'Ответ правителя',
     text: 'Пришёл гонец: правитель помнит жалобу рода и предлагает сделку — службу за компенсацию.',
     choices: [
@@ -788,7 +788,7 @@ export const EVENTS: GameEventDef[] = [
     ],
   },
   {
-    id: 'guild_order', eras: [3, 4], weight: 2, cond: (s) => !!s.flags.guild, cooldown: 6,
+    id: 'guild_order', recall: 'guild', eras: [3, 4], weight: 2, cond: (s) => !!s.flags.guild, cooldown: 6,
     title: 'Большой заказ',
     text: 'Гильдия поручает роду заказ для собора. Нужен лучший мастер семьи на несколько лет.',
     choices: [
@@ -840,7 +840,7 @@ export const EVENTS: GameEventDef[] = [
     actor: 'adult',
   },
   {
-    id: 'damp_quarrel', eras: [4, 5, 6], weight: 3, once: true, cond: (s) => !!s.flags.damp,
+    id: 'damp_quarrel', recall: 'damp', eras: [4, 5, 6], weight: 3, once: true, cond: (s) => !!s.flags.damp,
     title: 'Плесень',
     text: 'Отложенный ремонт напомнил о себе: по стенам пошла плесень, дети кашляют, а взрослые спорят, кто виноват.',
     choices: [
@@ -860,7 +860,7 @@ export const EVENTS: GameEventDef[] = [
     actor: 'adult',
   },
   {
-    id: 'tech_interest', eras: [5, 6], weight: 3, once: true, cond: (s) => !!s.flags.tech_stake,
+    id: 'tech_interest', recall: 'tech_stake', eras: [5, 6], weight: 3, once: true, cond: (s) => !!s.flags.tech_stake,
     title: 'Покупатель на долю',
     text: 'Компания, в которую вложился род, выросла. Крупная корпорация хочет купить долю рода.',
     choices: [
@@ -869,7 +869,7 @@ export const EVENTS: GameEventDef[] = [
     ],
   },
   {
-    id: 'tech_board_offer', eras: [5, 6], weight: 3, once: true, cond: (s) => !!s.flags.tech_board, actor: 'adult',
+    id: 'tech_board_offer', recall: 'tech_board', eras: [5, 6], weight: 3, once: true, cond: (s) => !!s.flags.tech_board, actor: 'adult',
     title: 'Предложение от совета',
     text: 'Совет директоров предлагает {actor} возглавить исследовательский отдел. Это годы вдали от дома.',
     choices: [

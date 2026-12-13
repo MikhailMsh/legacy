@@ -36,6 +36,7 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
           <div><b>{actor.name}</b><span>{E.relationToHead(g, actor)}, {E.ageOf(g, actor)} {ageWord(E.ageOf(g, actor))}</span></div>
         </div>
       )}
+      {E.recallFor(g, p.eventId) && <p className="recall">↩ {E.recallFor(g, p.eventId)}</p>}
       <p className="story">{E.fillText(g, def.text, p.actorId, p.heirloom)}</p>
       <div className="choices">
         {def.choices.map((ch, i) => {
@@ -211,19 +212,40 @@ export function StoryCard() {
   );
 }
 
+export function TipCard() {
+  const g = useStore((s) => s.game);
+  const story = useStore((s) => s.story);
+  const losses = useStore((s) => s.losses);
+  const apply = useStore((s) => s.apply);
+  if (!g || story || losses.length || g.queue.length) return null;
+  const tip = E.dueTips(g)[0];
+  if (!tip) return null;
+  return (
+    <div className="modal-wrap dim">
+      <div className="modal story-card tip-card" role="dialog" aria-label={tip.title}>
+        <div className="modal-kicker" style={{ justifyContent: 'center' }}>Как это устроено</div>
+        <h2>{tip.title}</h2>
+        <p className="story">{tip.text}</p>
+        <button className="btn primary big" onClick={() => apply((s) => E.markTip(s, tip.id), 'click')} autoFocus>Понятно</button>
+      </div>
+    </div>
+  );
+}
+
 export function LossCard() {
   const losses = useStore((s) => s.losses);
   const close = useStore((s) => s.closeLosses);
   const g = useStore((s) => s.game);
   const story = useStore((s) => s.story);
-  if (!g || !losses.length || story || g.queue.length) return null;
+  if (!g || !losses.length) return null;
+  void story;
   const people = losses.map((l) => ({ l, c: g.characters[l.id] })).filter((x) => x.c);
   const dead = people.filter((x) => x.l.kind === 'dead').length;
   const left = people.length - dead;
   const title = dead && left ? 'Утраты рода' : dead ? (dead > 1 ? 'Род простился со своими' : `${people[0].c.name} ${people[0].c.sex === 'm' ? 'ушёл' : 'ушла'} из жизни`) : (left > 1 ? 'Они покинули дом' : `${people[0].c.name} ${people[0].c.sex === 'm' ? 'покинул' : 'покинула'} дом`);
   return (
-    <div className="modal-wrap dim">
-      <div className="modal story-card loss-card" role="dialog" aria-label={title}>
+    <div className="modal-wrap dim loss-wrap">
+      <div className="modal story-card loss-card" role="dialog" aria-label={title} style={{ zIndex: 60 }}>
         <div className="modal-kicker" style={{ justifyContent: 'center' }}>Летопись рода · год {g.year}</div>
         <h2>{title}</h2>
         <div className="losses">
