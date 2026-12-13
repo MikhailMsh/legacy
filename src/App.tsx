@@ -36,7 +36,7 @@ export default function App() {
 
   useEffect(() => { audio.setEra(era); }, [era]);
   useEffect(() => {
-    const st = useStore.getState().settings; audio.setVolumes(st.music, st.sfx);
+    const st = useStore.getState().settings; audio.setVolumes(st.music, st.sfx); audio.setMuted(st.muted);
     const unlock = () => audio.init();
     window.addEventListener('pointerdown', unlock, { once: true });
     return () => window.removeEventListener('pointerdown', unlock);
@@ -76,8 +76,22 @@ export default function App() {
       {overlay === 'about' && <About />}
       {overlay === 'intro' && <Intro />}
       <TimeWarp />
+      <MuteButton />
       {toast && <div className="toast">{toast}</div>}
       <Tooltip />
     </div>
+  );
+}
+
+function MuteButton() {
+  const muted = useStore((s) => s.settings.muted);
+  const update = useStore((s) => s.updateSettings);
+  return (
+    <button className="icon-btn mute-btn" onClick={() => { audio.init(); update({ muted: !muted }); }} data-tip={muted ? 'Включить звук' : 'Выключить звук'} aria-label={muted ? 'Включить звук' : 'Выключить звук'}>
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+        <path d="M4 9v6h4l5 4V5L8 9z" />
+        {muted ? <path d="M16 9l5 6M21 9l-5 6" /> : <path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" />}
+      </svg>
+    </button>
   );
 }

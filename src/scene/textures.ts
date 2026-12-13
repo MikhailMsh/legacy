@@ -309,3 +309,36 @@ export function glowMat() {
   if (!spriteCache.has('glow')) spriteCache.set('glow', new THREE.SpriteMaterial({ map: glow(), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.AdditiveBlending, opacity: 0.55 }));
   return spriteCache.get('glow')!;
 }
+
+/** A crop of a painted image used as a texture (x/y fractions from the top-left). */
+const cropCache = new Map<string, THREE.Texture>();
+export function texCrop(name: string, x0: number, y0: number, x1: number, y1: number): THREE.Texture {
+  const key = `${name}|${x0},${y0},${x1},${y1}`;
+  let t = cropCache.get(key);
+  if (!t) {
+    t = loader.load(PAINTED[name]);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
+    t.repeat.set(x1 - x0, y1 - y0);
+    t.offset.set(x0, 1 - y1);
+    t.anisotropy = 4;
+    cropCache.set(key, t);
+  }
+  return t;
+}
+const pmCache = new Map<string, THREE.MeshStandardMaterial>();
+export function paintedMat(name: string, crop: [number, number, number, number], opts: { flat?: boolean; tint?: string } = {}) {
+  const key = name + crop.join(',') + JSON.stringify(opts);
+  let m = pmCache.get(key);
+  if (!m) { m = new THREE.MeshStandardMaterial({ map: texCrop(name, ...crop), color: opts.tint ?? '#ffffff', roughness: 0.85, flatShading: !!opts.flat }); pmCache.set(key, m); }
+  return m;
+}
+
+const tintCache = new Map<string, THREE.MeshStandardMaterial>();
+/** Hand-painted fabric/leather texture tinted to an exact colour (no auto-lightening). */
+export function tinted(map: string, color: string, flat = true) {
+  const key = map + color + flat;
+  let m = tintCache.get(key);
+  if (!m) { m = new THREE.MeshStandardMaterial({ map: tex(map, [1, 1]), color, roughness: 0.85, flatShading: flat }); tintCache.set(key, m); }
+  return m;
+}

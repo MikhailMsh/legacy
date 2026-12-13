@@ -1,6 +1,7 @@
 import type { Character, FocusKind, StatKey } from '../game/types';
 
 import { PAINTED } from '../scene/textures';
+import { portraitFor } from '../scene/Character';
 
 const sw = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const };
 
@@ -45,15 +46,6 @@ export function Icon({ name, size = 20 }: { name: 'tree' | 'scroll' | 'menu' | '
   );
 }
 
-
-/** Painted hero portrait chosen by sex, age and hair colour. */
-export function portraitFor(c: { sex: 'm' | 'f'; look: Character['look'] }, age: number): string {
-  const h = c.look.hair % 6; // 0 dark brown, 1 brown, 2 auburn, 3 light brown, 4 blond, 5 black
-  if (age < 14) return c.sex === 'm' ? (h === 2 ? 'portrait_k2' : 'portrait_k0') : (h === 3 || h === 4 ? 'portrait_k1' : 'portrait_k3');
-  if (age >= 55) return c.sex === 'm' ? (c.look.beard ? 'portrait_e0' : 'portrait_e1') : (c.look.style % 2 ? 'portrait_e3' : 'portrait_e2');
-  if (c.sex === 'm') return h === 2 ? 'portrait_m3' : h === 3 || h === 4 ? 'portrait_m2' : (h === 5 || c.look.beard) ? 'portrait_m0' : 'portrait_m1';
-  return h === 2 ? 'portrait_f3' : h === 4 ? 'portrait_f2' : h === 1 || h === 3 ? 'portrait_f1' : 'portrait_f0';
-}
 
 export function Portrait({ c, age, size = 44, dead = false }: { c: Character; age: number; era: number; size?: number; dead?: boolean }) {
   return (

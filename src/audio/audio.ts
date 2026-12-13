@@ -1,7 +1,7 @@
 // Procedural audio: ambient bed, generative music and UI sounds. No asset files.
 type Sfx = 'click' | 'chime' | 'turn' | 'birth' | 'death' | 'era' | 'choice';
 
-const SCALES = [
+const _SCALES = [
   [0, 3, 5, 7, 10],      // cave: minor pentatonic
   [0, 2, 5, 7, 9],
   [0, 2, 3, 7, 8],       // ancient: phrygian-ish
@@ -10,9 +10,15 @@ const SCALES = [
   [0, 2, 4, 7, 11],
   [0, 4, 7, 11, 14],     // future: maj7 shimmer
 ];
-const ROOTS = [110, 116.5, 123.5, 130.8, 138.6, 146.8, 155.6];
+const _ROOTS = [110, 116.5, 123.5, 130.8, 138.6, 146.8, 155.6];
+
+const MUSIC_URL = (era: number) => `${import.meta.env.BASE_URL}music/era${era}.mp3`;
 
 class AudioEngine {
+  tracks: (HTMLAudioElement | null)[] = [];
+  current = -1;
+  muted = false;
+  fadeTimer: ReturnType<typeof setInterval> | null = null;
   ctx: AudioContext | null = null;
   master!: GainNode; music!: GainNode; sfxBus!: GainNode; amb!: GainNode;
   musicVol = 0.5; sfxVol = 0.7;
@@ -34,7 +40,8 @@ class AudioEngine {
     this.amb = this.ctx.createGain(); this.amb.connect(this.master);
     this.setVolumes(this.musicVol, this.sfxVol);
     this.startAmbient();
-    this.timer = setInterval(() => this.tick(), 1400);
+    if (this.muted) this.master.gain.value = 0;
+    this.playMusic(this.era);
   }
 
   makeReverb() {
@@ -54,14 +61,43 @@ class AudioEngine {
 
   setVolumes(music: number, sfx: number) {
     this.musicVol = music; this.sfxVol = sfx;
+    const cur = this.tracks[this.current];
+    if (cur) cur.volume = this.muted ? 0 : music;
     if (!this.ctx) return;
     this.music.gain.setTargetAtTime(music * 0.22, this.ctx.currentTime, 0.3);
-    this.amb.gain.setTargetAtTime(music * 0.18, this.ctx.currentTime, 0.3);
+    this.amb.gain.setTargetAtTime(music * 0.08, this.ctx.currentTime, 0.3);
     this.sfxBus.gain.setTargetAtTime(sfx * 0.5, this.ctx.currentTime, 0.05);
+  }
+
+  setMuted(m: boolean) {
+    this.muted = m;
+    if (this.master && this.ctx) this.master.gain.setTargetAtTime(m ? 0 : 0.9, this.ctx.currentTime, 0.05);
+    const cur = this.tracks[this.current];
+    if (cur) { if (m) cur.pause(); else { cur.volume = this.musicVol; void cur.play().catch(() => {}); } }
+  }
+
+  playMusic(era: number) {
+    if (era === this.current && this.tracks[era] && !this.tracks[era]!.paused) return;
+    const prev = this.tracks[this.current];
+    let next = this.tracks[era];
+    if (!next) { next = new Audio(MUSIC_URL(era)); next.loop = true; next.preload = 'auto'; this.tracks[era] = next; }
+    this.current = era;
+    if (this.muted || !this.ctx) return;
+    next.volume = 0;
+    void next.play().catch(() => {});
+    if (this.fadeTimer) clearInterval(this.fadeTimer);
+    let k = 0;
+    this.fadeTimer = setInterval(() => {
+      k = Math.min(1, k + 0.05);
+      next!.volume = this.musicVol * k;
+      if (prev && prev !== next) { prev.volume = this.musicVol * (1 - k); if (k >= 1) prev.pause(); }
+      if (k >= 1 && this.fadeTimer) { clearInterval(this.fadeTimer); this.fadeTimer = null; }
+    }, 100);
   }
 
   setEra(era: number) {
     this.era = era;
+    this.playMusic(era);
     if (this.ambFilter && this.ctx) {
       const f = era === 6 ? 300 : era >= 4 ? 700 : 1400;
       this.ambFilter.frequency.setTargetAtTime(f, this.ctx.currentTime, 1);
@@ -95,26 +131,6 @@ class AudioEngine {
     g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
     o.connect(g); g.connect(bus);
     o.start(start); o.stop(start + dur + 0.05);
-  }
-
-  tick() {
-    if (!this.ctx || this.musicVol <= 0.001 || this.ctx.state !== 'running') return;
-    const t = this.ctx.currentTime + 0.05;
-    const sc = SCALES[this.era]; const root = ROOTS[this.era];
-    const f = (deg: number, oct = 0) => root * Math.pow(2, (sc[((deg % sc.length) + sc.length) % sc.length] + 12 * (oct + Math.floor(deg / sc.length))) / 12);
-    const chordRoots = [0, 3, 1, 4];
-    const cr = chordRoots[Math.floor(this.step / 4) % chordRoots.length];
-    if (this.step % 4 === 0) {
-      const type: OscillatorType = this.era === 6 ? 'sine' : 'triangle';
-      [0, 2, 4].forEach((d) => this.note(f(cr + d, 0), t, 5.8, type, 0.06, this.music, 1.2));
-      this.note(f(cr, -1), t, 5.8, 'sine', 0.08, this.music, 1.0);
-    }
-    if (Math.random() < 0.7) {
-      const deg = cr + Math.floor(Math.random() * 6);
-      const type: OscillatorType = this.era <= 1 ? 'sine' : this.era === 3 ? 'triangle' : 'sine';
-      this.note(f(deg, 1), t + Math.random() * 0.5, 1.8, type, 0.05, this.music, 0.01);
-    }
-    this.step++;
   }
 
   sfx(kind: Sfx) {

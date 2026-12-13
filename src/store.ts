@@ -137,6 +137,7 @@ export const useStore = create<Store>((set, get) => ({
     const s = { ...get().settings, ...p };
     saveSettings(s);
     audio.setVolumes(s.music, s.sfx);
+    audio.setMuted(s.muted);
     set({ settings: s });
   },
 }));
