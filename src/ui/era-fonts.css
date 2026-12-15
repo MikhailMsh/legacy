@@ -1,8 +1,21 @@
 /* Each era has its own title typeface. Body text always stays Onest.
-   Files for the remaining eras are added here as @font-face once they are in src/assets/fonts. */
+   Orientir (0), 00361 (1), Forum (2), Ruslan Display (3), Bushbaby (4), ST-Nauchfilm (5), Univermag (6). */
+@font-face { font-family: 'Era0'; src: url('../assets/fonts/era0.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Era1'; src: url('../assets/fonts/era1.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Era4'; src: url('../assets/fonts/era4.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Era5'; src: url('../assets/fonts/era5.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'Era6'; src: url('../assets/fonts/era6.woff2') format('woff2'); font-display: swap; }
 :root { --era-font: var(--serif); }
 .era-font { font-family: var(--era-font); font-weight: 400; letter-spacing: 0.02em; }
-[data-era="2"] { --era-font: 'Forum', var(--serif); }
-[data-era="3"] { --era-font: 'Ruslan Display', var(--serif); }
+[data-era="0"] { --era-font: 'Era0', var(--serif); --era-size: 1; }
+[data-era="1"] { --era-font: 'Era1', var(--serif); --era-size: 0.78; }
+[data-era="2"] { --era-font: 'Forum', var(--serif); --era-size: 1; }
+[data-era="3"] { --era-font: 'Ruslan Display', var(--serif); --era-size: 0.66; }
+[data-era="4"] { --era-font: 'Era4', var(--serif); --era-size: 0.7; }
+[data-era="5"] { --era-font: 'Era5', var(--serif); --era-size: 0.78; }
+[data-era="6"] { --era-font: 'Era6', var(--serif); --era-size: 0.95; }
 .crest-title.era-font, .warp-text h1.era-font, .era-card h1.era-font { font-family: var(--era-font); font-weight: 400; }
 .crest-title.era-font { font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px; }
+.era-card h1.era-font { font-size: calc(64px * var(--era-size, 1)); white-space: nowrap; line-height: 1.15; }
+.warp-text h1.era-font { font-size: calc(clamp(44px, 6vw, 84px) * var(--era-size, 1)); white-space: nowrap; }
+.crest-title.era-font { font-size: calc(24px * var(--era-size, 1) + 3px); }
