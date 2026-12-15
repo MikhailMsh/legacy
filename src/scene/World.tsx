@@ -40,7 +40,7 @@ function CameraRig({ interactive }: { interactive: boolean }) {
     base.current = z;
     cam.zoom = z * (isFinite(ratio) && ratio > 0 ? ratio : 1);
     cam.updateProjectionMatrix();
-    if (controls.current) { controls.current.minZoom = z * 0.35; controls.current.maxZoom = z * 4; }
+    if (controls.current) { controls.current.minZoom = z * 0.75; controls.current.maxZoom = z * 3; }
   }, [size, camera]);
   useEffect(() => {
     camera.position.set(Math.sin(POLAR) * Math.sin(AZ0) * DIST, Math.cos(POLAR) * DIST + 1, Math.sin(POLAR) * Math.cos(AZ0) * DIST);
@@ -53,7 +53,7 @@ function CameraRig({ interactive }: { interactive: boolean }) {
     window.addEventListener('keydown', d); window.addEventListener('keyup', u);
     return () => { window.removeEventListener('keydown', d); window.removeEventListener('keyup', u); };
   }, []);
-  useFrame(({ clock }, dt) => {
+  useFrame((_, dt) => {
     if (interactive) {
       const c = controls.current; if (!c) return;
       const k = keys.current; const sp = dt * 6;
@@ -63,22 +63,17 @@ function CameraRig({ interactive }: { interactive: boolean }) {
       if (k.has('KeyA') || k.has('ArrowLeft')) { dx -= sp; dz += sp; }
       if (k.has('KeyD') || k.has('ArrowRight')) { dx += sp; dz -= sp; }
       if (dx || dz) { c.target.x += dx * 0.7; c.target.z += dz * 0.7; camera.position.x += dx * 0.7; camera.position.z += dz * 0.7; }
-      c.target.x = THREE.MathUtils.clamp(c.target.x, -14, 14);
-      c.target.z = THREE.MathUtils.clamp(c.target.z, -14, 14);
+      c.target.x = THREE.MathUtils.clamp(c.target.x, -5, 5);
+      c.target.z = THREE.MathUtils.clamp(c.target.z, -5, 5);
       c.target.y = THREE.MathUtils.clamp(c.target.y, 0, 2);
-      return;
     }
-    const a = AZ0 + Math.sin(clock.elapsedTime * 0.12) * 0.35;
-    camera.position.set(Math.sin(POLAR) * Math.sin(a) * DIST, Math.cos(POLAR) * DIST + 1, Math.sin(POLAR) * Math.cos(a) * DIST);
-    camera.lookAt(0, 0.8, 0);
   });
-  if (!interactive) return null;
+  // One fixed stage view, like a theatre set: no rotation, a little panning and zooming only
   return (
-    <OrbitControls ref={controls} makeDefault target={[0, 1, 0]} enableDamping dampingFactor={0.12}
-      minPolarAngle={POLAR - 0.25} maxPolarAngle={POLAR + 0.12}
-      minAzimuthAngle={AZ0 - 0.55} maxAzimuthAngle={AZ0 + 0.55}
-      screenSpacePanning zoomSpeed={0.8} rotateSpeed={0.5}
-      mouseButtons={{ LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE }} touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE }} />
+    <OrbitControls ref={controls} makeDefault target={[0, 1, 0]} enableDamping dampingFactor={0.12} enabled={interactive}
+      enableRotate={false} minPolarAngle={POLAR} maxPolarAngle={POLAR} minAzimuthAngle={AZ0} maxAzimuthAngle={AZ0}
+      screenSpacePanning zoomSpeed={0.8}
+      mouseButtons={{ LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.PAN }} touches={{ ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_PAN }} />
   );
 }
 
@@ -149,27 +144,46 @@ function Diorama({ interactive }: { interactive: boolean }) {
   const roomRef = useRef<THREE.Group>(null);
   const t = useRef(0);
   const firstEra = useRef(era);
+  const lt = useRef(0);
+  const ringRef = useRef<THREE.Mesh>(null);
+  const ringT = useRef(9);
 
   useEffect(() => {
     if (era === shown) return;
-    setLeaving(true);
-    const id = setTimeout(() => { setShown(era); setLeaving(false); t.current = 0; }, 1300);
+    setLeaving(true); lt.current = 0; ringT.current = 0;
+    const id = setTimeout(() => { setShown(era); setLeaving(false); t.current = 0; ringT.current = 0; }, 1400);
     return () => clearTimeout(id);
   }, [era, shown]);
 
   useFrame((_, dtRaw) => {
     const dt = Math.min(dtRaw, 0.05);
     const g = roomRef.current; if (!g) return;
-    // the family home folds down into golden dust and the next era's home grows from the same ground
+    // the diorama spins away into a golden ring, and the next era's home spirals up out of it
     if (leaving) {
-      g.position.y = THREE.MathUtils.lerp(g.position.y, -1.6, dt * 2.6);
-      g.scale.y = THREE.MathUtils.lerp(g.scale.y, 0.15, dt * 2.6);
+      lt.current += dt;
+      g.rotation.y += dt * (2 + lt.current * 6);
+      const k = THREE.MathUtils.lerp(g.scale.x, 0.2, dt * 2.4);
+      g.scale.set(k, k, k);
+      g.position.y = THREE.MathUtils.lerp(g.position.y, -5, dt * 1.8);
     } else {
       t.current += dt;
-      if (t.current < dt * 1.5 && shown !== firstEra.current) { g.position.y = -1.2; g.scale.y = 0.2; }
-      g.position.y = THREE.MathUtils.lerp(g.position.y, 0, Math.min(1, dt * 2.2));
-      g.scale.y = THREE.MathUtils.lerp(g.scale.y, 1, Math.min(1, dt * 2.6));
-      if (Math.abs(1 - g.scale.y) < 0.002) g.scale.y = 1;
+      if (t.current < dt * 1.5 && shown !== firstEra.current) { g.rotation.y = -Math.PI * 1.5; g.scale.setScalar(0.25); g.position.y = -4; }
+      const p = Math.min(1, t.current / 1.4);
+      if (shown !== firstEra.current && p < 1) {
+        const back = 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2); // ease-out-back: a little overshoot, then settle
+        const out = 1 - Math.pow(1 - p, 3);
+        g.rotation.y = -Math.PI * 1.5 * (1 - out);
+        g.scale.setScalar(0.25 + 0.75 * back);
+        g.position.y = -4 * (1 - out);
+      } else { g.rotation.y = 0; g.scale.setScalar(1); g.position.y = 0; }
+    }
+    const r = ringRef.current;
+    if (r) {
+      ringT.current += dt;
+      const q = ringT.current / 1.3;
+      r.visible = q < 1;
+      r.scale.setScalar(0.5 + q * 14);
+      (r.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.9 * (1 - q));
     }
   });
 
@@ -200,7 +214,11 @@ function Diorama({ interactive }: { interactive: boolean }) {
         {game && <Heirlooms key={'h' + shown} owned={game.heirlooms} onPick={(h) => interactive && setRelic(h)} />}
         {game && !leaving && <InventionShelf key={'i' + shown} items={relics(game).filter((r) => r.kind === 'invention')} onPick={(id) => interactive && setRelic({ kind: 'invention', id })} />}
       </group>
-      {leaving && <Sparkles count={140} scale={[11, 3.5, 11]} position={[0, 1.2, 0]} size={5} speed={1.6} color="#ffe2a8" />}
+      {leaving && <Sparkles count={260} scale={[12, 8, 12]} position={[0, 3, 0]} size={8} speed={3.5} color="#ffe2a8" />}
+      <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.3, 0]} visible={false}>
+        <torusGeometry args={[1, 0.06, 8, 96]} />
+        <meshBasicMaterial color="#ffd77a" transparent opacity={0} toneMapped={false} depthWrite={false} blending={THREE.AdditiveBlending} />
+      </mesh>
 
       {game && !leaving && chars.slice(0, 18).map((c) => (
         <CharacterModel key={c.id} c={c} age={ageOf(game, c)} era={shown} focus={game.focus} isHead={c.id === game.headId}

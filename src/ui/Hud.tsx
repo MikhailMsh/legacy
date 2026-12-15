@@ -18,15 +18,15 @@ function StatChip({ k, v, prev }: { k: StatKey; v: number; prev?: number }) {
     const id = setTimeout(() => setFlash(null), 1800);
     return () => clearTimeout(id);
   }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
-  const low = k !== 'knowledge' && v <= 15;
+  const low = (k === 'unity' && v <= 25) || (k === 'wealth' && v <= 10);
   return (
     <div className={'stat' + (low ? ' low' : '')} data-tip={`${STAT_NAMES[k]}: ${STAT_DESC[k]}`}>
       <StatIcon k={k} />
       <div className="stat-body">
         <span className="stat-name">{STAT_NAMES[k]}</span>
-        <b>{v}</b>
+        <b>{v}{k === 'unity' ? '%' : ''}</b>
       </div>
-      {k !== 'knowledge' && <div className="stat-bar"><i style={{ width: `${v}%` }} /></div>}
+      {k === 'unity' && <div className="stat-bar"><i style={{ width: `${v}%` }} /></div>}
       {flash !== null && <span className={'flash ' + (flash > 0 ? 'up' : 'down')}>{flash > 0 ? '+' : ''}{flash}</span>}
     </div>
   );
@@ -78,8 +78,8 @@ export function Hud() {
             <div className="era-law" data-tip={E.ERA_MECHANIC[g.era].desc}>Закон эпохи: <b>{E.ERA_MECHANIC[g.era].name}</b>{g.flags.plague && g.era === 3 ? ' · идёт мор' : ''}{g.era === 5 && g.market !== undefined ? ` · рынок: ${['обвал', 'спад', 'ровно', 'рост', 'бум'][g.market + 2]}` : ''}</div>
             <div className="goal" data-tip={prog.label}>
               <span className="goal-label">{g.era < 6 ? 'К новой эпохе' : 'Последняя цель'}</span>
-              <b>{g.era < 6 ? `«${ERAS[g.era + 1].name}»` : 'Искусственный разум'}</b>
-              <div className="era-progress"><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? `${es.keyBy ? '✓' : '○'} ${es.keyName} · изобр. ${Math.min(es.prep, es.prepNeed)}/${es.prepNeed} · ходы ${Math.min(es.turns, es.minTurns)}/${es.minTurns}` : E.hasInv(g, 'ai') ? 'Создан' : 'Создайте в «Изобретениях»'}</span></div>
+              <b>{g.era < 6 ? `«${ERAS[g.era + 1].name}»` : g.flags.noAI ? 'Технология будущего' : 'Искусственный разум'}</b>
+              <div className="era-progress"><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? `${es.keyBy ? '✓' : '○'} ${es.keyName} · изобр. ${Math.min(es.prep, es.prepNeed)}/${es.prepNeed} · ходы ${Math.min(es.turns, es.minTurns)}/${es.minTurns}` : g.flags.noAI ? 'Разум спит — выберите иной путь' : 'Создайте в «Изобретениях»'}</span></div>
               {g.eraReady && <button className="btn primary era-go" disabled={blocked} onClick={() => act(E.proposeEra, 'click')}>Новая эпоха открыта — перейти?</button>}
             </div>
           </div>
@@ -97,7 +97,7 @@ export function Hud() {
         </div>
         <div className="top-buttons">
           <button className={'icon-btn' + (invOpen ? ' on' : '') + (canInvent ? ' ping' : '')} onClick={() => setInv(!invOpen)} data-tip="Изобретения: потратить Знания"><Icon name="bulb" /></button>
-          <button className={'icon-btn' + (shopOpen ? ' on' : '')} onClick={() => setShop(!shopOpen)} data-tip="Влияние: потратить достаток и славу"><Icon name="coin" /></button>
+          <button className={'icon-btn' + (shopOpen ? ' on' : '') + (!g.flags.shopOpened && E.unlockedStats(g).wealth && E.SHOP.some((it) => !E.canBuy(g, it)) ? ' ping' : '')} onClick={() => { if (!g.flags.shopOpened) act((s) => ({ ...s, flags: { ...s.flags, shopOpened: true } }), 'click'); setShop(!shopOpen); }} data-tip="Влияние: потратить достаток и славу"><Icon name="coin" /></button>
           <button className="icon-btn" onClick={() => setOverlay('tree')} data-tip="Древо рода (T)"><Icon name="tree" /></button>
           <button className="icon-btn" onClick={() => setOverlay('chronicle')} data-tip="Летопись и эпохи (L)"><Icon name="scroll" /></button>
           <button className="icon-btn" onClick={() => setOverlay('pause')} data-tip="Меню (Esc)"><Icon name="menu" /></button>
@@ -403,7 +403,7 @@ function InventionPanel() {
   const act = useStore((s) => s.act);
   if (!open) return null;
   const ust = E.unlockedStats(g);
-  const list = INVENTIONS.filter((d) => d.era <= g.era && !E.hasInv(g, d.id) && d.cost > 0);
+  const list = INVENTIONS.filter((d) => d.era <= g.era && !E.hasInv(g, d.id) && d.cost > 0 && (!d.branch || g.flags.noAI));
   const next = INVENTIONS.filter((d) => d.era === g.era + 1).slice(0, 3);
   const lore = ERAS[g.era].focusNames.lore;
   return (

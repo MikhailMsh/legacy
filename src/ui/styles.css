@@ -435,3 +435,20 @@ body { font-size: 14px; }
 .recall { font-size: 13px; color: #cfe3ff; background: rgba(90,130,200,.12); border-left: 3px solid #8fb3e0; padding: 6px 10px; border-radius: 6px; margin: 6px 0; }
 .memo { text-align: left; margin: 10px 0; font-size: 13px; }
 .memo ul { padding-left: 18px; }
+
+.saga { text-align: left; margin: 14px 0; padding: 12px 16px; border-left: 3px solid var(--gold-2); background: rgba(0,0,0,.22); border-radius: 8px; }
+.saga h3 { margin: 0 0 6px; font-family: var(--serif); }
+.saga p { margin: 6px 0; font-size: 14.5px; line-height: 1.5; }
+.end-line { margin: 8px 0; text-align: center; }
+.endings-found h3 { font-size: 14px; margin: 10px 0 6px; }
+.endings-grid { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.end-chip { font-size: 12px; padding: 4px 10px; border-radius: 12px; border: 1px dashed var(--line); opacity: .55; }
+.end-chip.got { opacity: 1; border-style: solid; border-color: var(--gold-2); }
+.end-chip.now { background: rgba(224,180,90,.25); }
+
+.era-card.compact { max-width: 560px; max-height: none; overflow: visible; }
+.era-card.compact h1 { margin: 2px 0 0; }
+.era-epoch { margin: 0 0 8px; opacity: .7; font-size: 13px; }
+.era-new { display: grid; gap: 6px; margin: 12px 0; text-align: left; }
+.era-new div { display: grid; grid-template-columns: 120px 1fr; gap: 8px; font-size: 13.5px; }
+.era-new span { opacity: .65; }

@@ -373,14 +373,17 @@ export function withSrc<T>(src: string, fn: () => T): T { const o = SRC; SRC = s
 function damp(s: GameState, k: StatKey, v: number): number {
   if (v <= 0) return v;
   const cur = s.stats[k];
-  const f = k === 'unity' ? Math.max(0.3, 1 - Math.max(0, cur - 60) / 50) : k === 'honor' ? Math.max(0.35, 1 - Math.max(0, cur - 50) / 60) : 1;
+  const f = k === 'unity' ? Math.max(0.3, 1 - Math.max(0, cur - 60) / 50)
+    : k === 'honor' ? Math.max(0.3, 1 - Math.max(0, cur - 30) / 90)
+    : k === 'wealth' ? Math.max(0.4, 1 - Math.max(0, cur - 60) / 150) : 1;
   return v >= 2 ? Math.max(1, Math.round(v * f)) : v;
 }
 
 export function addStat(s: GameState, k: StatKey, v: number, src?: string) {
   const before = s.stats[k];
   const dv = damp(s, k, v);
-  s.stats[k] = k === 'knowledge' ? Math.max(0, before + dv) : clamp(before + dv, 0, 100);
+  // Unity is a share (0–100%); wealth, fame and knowledge are stocks that accumulate without a ceiling
+  s.stats[k] = k === 'unity' ? clamp(before + dv, 0, 100) : Math.max(0, before + dv);
   if (k === 'wealth' && s.stats[k] !== before) (s.ledger ??= []).push({ src: src ?? SRC, v: s.stats[k] - before });
 }
 
@@ -861,7 +864,8 @@ export function inventionStatus(s: GameState, d: InventionDef): InventionStatus 
   const wealth = d.wealth ?? 0;
   const remaining = Math.max(0, cost - s.stats.knowledge);
   let why: string | undefined;
-  if (hasInv(s, d.id)) why = 'Уже есть в роду';
+  if (d.branch && !s.flags.noAI) why = 'Откроется, только если род откажется от ИИ';
+  else if (hasInv(s, d.id)) why = 'Уже есть в роду';
   else if (d.era > s.era) why = 'Станет доступно в эпоху «' + ERAS[d.era].name + '»';
   else if (!unlockedFocus(s).lore && d.cost > 0) why = 'Род ещё не научился копить знания';
   else if (d.needs?.some((n) => !hasInv(s, n))) why = 'Сначала нужно: ' + d.needs.filter((n) => !hasInv(s, n)).map((n) => INV[n].name).join(', ');
@@ -896,7 +900,10 @@ export function invent(prev: GameState, id: string): GameState {
   const by = inventor(s);
   addInvention(s, id, by);
   s.lastResult = { title: `Изобретение: ${d.name}`, text: `${by.name} ${by.sex === 'm' ? 'завершил' : 'завершила'} работу. ${d.desc} «${d.name}» навсегда встаёт на полку реликвий рода.` };
-  if (d.effects.some((e) => e.t === 'finale')) s.queue.push({ kind: 'finale' });
+  const fin = d.effects.find((e) => e.t === 'finale') as Extract<InventionEffect, { t: 'finale' }> | undefined;
+  if (fin && !fin.ending) s.queue.push({ kind: 'finale' });
+  if (fin?.ending) { s.phase = 'ending'; s.ending = { kind: 'complete', choice: fin.ending, tone: endingTone(s), era: s.era, year: s.year }; log(s, `Последняя глава: «${d.name}».`, 'era'); }
+  if (d.effects.some((e) => e.t === 'timegate')) timeGate(s, by);
   const es = eraStatus(s);
   if (es.ready && !s.eraReady) { s.eraReady = true; log(s, `Мир готов к новой эпохе — «${ERAS[s.era + 1].name}».`, 'era'); }
   return s;
@@ -963,7 +970,7 @@ export function eraStatus(s: GameState): EraStatus {
   const prep = (s.inventions ?? []).filter((i) => INV[i.id]?.era === s.era).length;
   const ready = !final && s.phase === 'play' && keyBy === 'family' && s.turnsInEra >= MIN_TURNS_IN_ERA;
   void PREP_INVENTIONS;
-  const need = INVENTIONS.filter((d) => d.era === s.era && !d.key && d.cost > 0).length;
+  const need = INVENTIONS.filter((d) => d.era === s.era && !d.key && !d.branch && d.cost > 0).length;
   return { ready, final, keyName: key.name, keyBy, prep: Math.min(prep, need), prepNeed: need, turns: s.turnsInEra, minTurns: MIN_TURNS_IN_ERA };
 }
 
@@ -1067,24 +1074,41 @@ export function spouseLineChance(s: GameState, noble = false): number {
   return Math.max(0, base + discord + (noble ? 0.05 : 0) - (s.traditions.includes('ancestors') ? 0.04 : 0));
 }
 
-export type FinaleChoice = 'ai' | 'stars' | 'earth' | 'memory';
+export type FinaleChoice = 'ai' | 'stars' | 'earth' | 'memory' | 'immortal' | 'upload' | 'refuse';
 export const FINALE_CHOICES: { id: FinaleChoice; label: string; desc: string }[] = [
-  { id: 'ai', label: 'Создать ИИ и рассказать историю рода', desc: 'Главный путь. Потомки создадут разум, который превратит всю летопись рода в живую игру.' },
-  { id: 'stars', label: 'Лететь к звёздам', desc: 'Род поднимется на борт ковчега и понесёт свою историю к новым мирам.' },
-  { id: 'earth', label: 'Остаться и хранить Землю', desc: 'Род останется там, где всё началось, и станет хранителем родного мира.' },
-  { id: 'memory', label: 'Открыть память рода миру', desc: 'История рода станет частью общей памяти человечества.' },
+  { id: 'ai', label: 'Запустить разум', desc: 'Разум превратит летопись рода в живую историю. Чем крепче была семья, тем добрее он выйдет.' },
+  { id: 'refuse', label: 'Не запускать. Искать другой путь', desc: 'Разум уснёт на полке рода. Откроются другие технологии будущего — и неизвестно, куда они заведут.' },
 ];
+function endingTone(s: GameState): 'bright' | 'bitter' | 'hollow' {
+  return s.stats.unity < 30 ? 'hollow' : (s.collapses ?? 0) > 0 || s.stats.wealth < 20 ? 'bitter' : 'bright';
+}
+/** The time machine misfires: the family wakes up a century earlier and lives on in modern times. */
+function timeGate(s: GameState, by: Character) {
+  s.era = 5; s.turnsInEra = 0; s.eraReady = false;
+  s.flags.timeLoop = true;
+  s.loops = (s.loops ?? 0) + 1;
+  addStat(s, 'unity', -6);
+  const t = `${by.name} ${by.sex === 'm' ? 'запустил' : 'запустила'} машину времени. Вспышка — и семья проснулась в Новом времени, за сто лет до своего века. Изобретения на полке уцелели. Придётся прожить этот век ещё раз — и, может быть, выбрать иначе.`;
+  log(s, t, 'era');
+  s.lastResult = { title: 'Машина времени', text: t };
+}
 
 export function resolveFinale(prev: GameState, choice: FinaleChoice): GameState {
   const top = prev.queue[0];
   if (!top || top.kind !== 'finale') return prev;
   const s = structuredClone(prev);
-  s.queue = [];
+  s.queue.shift();
+  if (choice === 'refuse') {
+    s.flags.noAI = true;
+    log(s, 'Род не стал запускать разум. Он уснул на полке, а семья стала искать другой путь в будущее.', 'era');
+    s.lastResult = { title: 'Разум спит', text: 'Вы не запустили ИИ. В мастерской изобретений появились другие технологии будущего: звёздный ковчег, ген бессмертия, цифровое бессмертие, сад Земли — и странная машина времени.' };
+    return s;
+  }
   s.phase = 'ending';
-  const tone = s.stats.unity < 30 ? 'hollow' : (s.collapses ?? 0) > 0 || s.stats.wealth < 20 ? 'bitter' : 'bright';
-  s.ending = { kind: 'complete', choice, tone, era: s.era, year: s.year };
-  if (choice === 'ai') s.discoveries.push({ name: ERA_GOALS[6].name, by: head(s).name, year: s.year, era: 6 });
-  log(s, `Последняя глава: ${FINALE_CHOICES.find((c) => c.id === choice)!.label.toLowerCase()}.`, 'era');
+  // a mind raised in a cold, quarrelling home turns against its makers
+  const rogue = choice === 'ai' && s.stats.unity < 25 && rand(s) < 0.6;
+  s.ending = { kind: rogue ? 'rogue' : 'complete', choice, tone: endingTone(s), era: s.era, year: s.year };
+  log(s, rogue ? 'Разум проснулся и решил, что люди рода ему больше не нужны.' : `Последняя глава: ${FINALE_CHOICES.find((c) => c.id === choice)?.label.toLowerCase() ?? choice}.`, 'era');
   return s;
 }
 
@@ -1247,6 +1271,7 @@ export function buy(prev: GameState, id: string): GameState {
   if (!it || canBuy(prev, it)) return prev;
   const s = structuredClone(prev);
   s.bought = [...(s.bought ?? []), id];
+  s.flags['bought_' + id] = true; // the house remembers what was bought
   s.boons = s.boons ?? {};
   addStat(s, it.stat, -it.cost, `Влияние: ${it.name}`);
   const h = s.characters[s.headId];
@@ -1527,7 +1552,7 @@ export const TIPS: Record<string, Tip> = {
   knowledge: { id: 'knowledge', title: 'Знания — путь к изобретениям и новой эпохе', text: 'Знания копит занятие «Наскальные рисунки» (потом — письмо, книги, лаборатории) и немного само время. Знания не тратятся сами: вы выбираете, что изобрести, в панели с лампой вверху. Каждое изобретение делает жизнь легче (больше добычи, меньше смертей, дешевле еда) и навсегда встаёт на полку рода. Изобретя всё в эпохе — последним ключевое открытие, — род сможет шагнуть в новую эпоху.' },
   honor: { id: 'honor', title: 'Слава — имя рода среди людей', text: 'Славу приносит «Тотем племени» и смелые поступки. Знатный род реже грабят, к нему сватаются знатные семьи, а в трудный год за него заступаются. Славу тоже можно тратить в «Влиянии рода» (кнопка с монетой): на союзы, покровителей, мир с врагами. Слава понемногу забывается, если её не поддерживать.' },
   shelf: { id: 'shelf', title: 'Полка рода', text: 'Слева — полка рода. Здесь навсегда стоят все изобретения и реликвии семьи; в доме они видны на настенной полке. Нажмите на предмет, чтобы рассмотреть его. «Почтить память» раз в десять лет собирает семью у реликвии и поднимает Единство. Обычные реликвии можно продать ради Достатка или поднести в дар ради Славы — но родня этого не одобрит. Изобретения продать нельзя: это знание рода.' },
-  shop: { id: 'shop', title: 'Влияние рода', text: 'Накопленные Достаток и Славу можно тратить. В каждой эпохе свои возможности: тайник на зиму и пир у костра в каменном веке, амбар и праздник урожая в деревне, покровитель при дворе в древнем мире, лечебница в индустриальную эпоху, страховка и университет в новое время. Каждое дело можно сделать раз в десять лет.' },
+  shop: { id: 'shop', title: 'Достаток и Славу можно тратить', text: 'Нажмите монету вверху — это «Влияние рода». За Достаток там покупают пир, запасы, лекаря, учителя. За Славу — покровителей, союзы и мир с врагами. В каждой эпохе свои покупки, и каждая сразу меняет жизнь семьи.' },
 };
 /** Which explanations should be shown now and have not been seen yet. */
 export function dueTips(s: GameState): Tip[] {
@@ -1540,7 +1565,53 @@ export function dueTips(s: GameState): Tip[] {
   if (u.knowledge) out.push(TIPS.knowledge);
   if (u.honor) out.push(TIPS.honor);
   if ((s.inventions?.length ?? 0) + s.heirlooms.length >= 2 && s.turn >= 1) out.push(TIPS.shelf);
-  if (u.wealth && s.turn >= 2 && SHOP.some((it) => !canBuy(s, it) || s.stats.wealth >= 25)) out.push(TIPS.shop);
+  if (u.wealth && s.turn >= 1 && SHOP.some((it) => !canBuy(s, it))) out.push(TIPS.shop);
   return out.filter((t) => !seen.has(t.id));
 }
 export function markTip(prev: GameState, id: string): GameState { return { ...prev, tips: [...(prev.tips ?? []), id] }; }
+
+
+// ───────── Endings: what the player has found so far, and the saga of this family ─────────
+export const ENDING_LIST: { id: string; name: string; hint: string }[] = [
+  { id: 'ai_bright', name: 'История, ставшая игрой', hint: 'Запустить разум в крепкой и сытой семье' },
+  { id: 'ai_bitter', name: 'Горькая летопись', hint: 'Запустить разум после войн или нужды' },
+  { id: 'ai_hollow', name: 'Чужая память', hint: 'Запустить разум в холодном доме — и повезти' },
+  { id: 'rogue', name: 'Холодный разум', hint: 'Запустить разум в доме без единства' },
+  { id: 'stars', name: 'Звёздный ковчег', hint: 'Отказаться от ИИ и улететь к звёздам' },
+  { id: 'immortal', name: 'Вечные', hint: 'Отказаться от ИИ и победить старость' },
+  { id: 'upload', name: 'Цифровой дом', hint: 'Отказаться от ИИ и уйти в цифру' },
+  { id: 'earth', name: 'Сад Земли', hint: 'Отказаться от ИИ и вернуть планету природе' },
+  { id: 'loop', name: 'Петля времени', hint: 'Пройти финал после путешествия во времени' },
+  { id: 'extinct', name: 'Последний из рода', hint: 'Род угас' },
+  { id: 'scattered', name: 'Разошедшиеся', hint: 'Единство упало до нуля' },
+  { id: 'ashes', name: 'Пепел', hint: 'Дважды ответить ядерным огнём' },
+];
+export function endingId(s: GameState): string {
+  const e = s.ending; if (!e) return '';
+  if (e.kind !== 'complete') return e.kind;
+  if ((s.loops ?? 0) > 0) return 'loop';
+  if (e.choice === 'ai') return `ai_${e.tone ?? 'bright'}`;
+  return e.choice ?? 'ai_bright';
+}
+
+/** A short saga of this particular family, told from its own chronicle — different every game. */
+export function sagaOf(s: GameState): string[] {
+  const out: string[] = [];
+  const founder = s.characters[s.heads[0]];
+  if (founder) out.push(`${s.year > 0 ? 'Всё началось' : 'Всё могло начаться'} в пещере у реки: ${founder.name} ${founder.sex === 'm' ? 'добыл' : 'добыла'} огонь и ${founder.sex === 'm' ? 'сохранил' : 'сохранила'} его до утра.`);
+  const firstInv = (s.inventions ?? []).filter((i) => i.id !== 'fire')[0];
+  if (firstInv) out.push(`В ${firstInv.year} году ${firstInv.by} ${INV[firstInv.id] ? `создал${s.heads.some((h) => s.characters[h]?.name === firstInv.by && s.characters[h]?.sex === 'f') ? 'а' : ''} «${INV[firstInv.id].name}» — первую вещь на полке рода` : 'создал первое изобретение'}.`);
+  const memo = Object.values(s.memo ?? {}).sort((a, b) => a.year - b.year);
+  if (memo.length) { const m = memo[Math.floor(memo.length / 2)]; out.push(`Самым памятным решением стал ${m.year} год: ${m.who.split('|')[0]} — «${m.label}». Последствия этого выбора род разгребал ещё долго.`); }
+  const headsDead = s.heads.map((id) => s.characters[id]).filter((c) => c && c.status === 'dead' && c.deathCause);
+  const tragic = headsDead.find((c) => /погиб|не вернул|зим|войн|ядерн/.test(c.deathCause ?? ''));
+  if (tragic) out.push(`${tragic.name}, глава рода, ${tragic.deathCause}. Этот год семья поминала ещё много поколений.`);
+  const lost = Object.values(s.characters).filter((c) => c.status === 'left' && c.blood).length;
+  if (lost > 2) out.push(`${lost} родичей за века ушли из дома — кто за реку, кто за океан, кто в обиде. Где-то живут их потомки.`);
+  if (s.rival) out.push(`Вражда с ${s.rival.name} так и не закончилась.`);
+  if ((s.collapses ?? 0) > 0) out.push('Однажды род ответил врагу ядерным огнём, и мир вернулся к кострам. Полка изобретений уцелела.');
+  if ((s.loops ?? 0) > 0) out.push(`Машина времени ${(s.loops ?? 0) > 1 ? `${s.loops} раза` : 'однажды'} вернула семью на век назад. Этот век пришлось прожить снова.`);
+  const last = s.characters[s.headId];
+  if (last) out.push(`Последним главой ${s.ending?.kind === 'extinct' ? 'рода был' : 'стал'}${last.sex === 'f' ? 'а' : ''} ${last.name} — ${s.heads.length}-${s.heads.length % 10 === 3 ? 'й' : 'й'} по счёту. Наследие уложилось в ${s.year} лет и ${(s.inventions ?? []).length + s.heirlooms.length} предметов на полке.`);
+  return out;
+}

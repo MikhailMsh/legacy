@@ -114,7 +114,7 @@ export interface GameState {
   lastResult?: { title: string; text: string };
   lastVictim?: string;
   phase: 'setup' | 'play' | 'ending';
-  ending?: { kind: 'complete' | 'extinct' | 'scattered' | 'ashes'; choice?: 'ai' | 'stars' | 'earth' | 'memory'; tone?: 'bright' | 'bitter' | 'hollow'; era: number; year: number };
+  ending?: { kind: 'complete' | 'extinct' | 'scattered' | 'ashes' | 'rogue'; choice?: 'ai' | 'stars' | 'earth' | 'memory' | 'immortal' | 'upload' | 'refuse'; tone?: 'bright' | 'bitter' | 'hollow'; era: number; year: number };
   memo?: Record<string, { year: number; who: string; label: string; title: string }>; // decisions remembered by their consequences
   lowUnityTurns?: number;
   tips?: string[];   // explanations already shown
@@ -131,6 +131,7 @@ export interface GameState {
   eventLast?: Record<string, number>;
   rival?: { name: string; strength: number; since: number };
   collapses?: number;
+  loops?: number; // trips back in time
   market?: number;
   surname?: string;   // modern family surname, plural (e.g. «Огнёвы», «Кузнецовы»), fixed once
   surnameWhy?: string;

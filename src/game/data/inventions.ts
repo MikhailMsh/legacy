@@ -7,7 +7,8 @@ export type InventionEffect =
   | { t: 'mortality'; mult: number }                 // chance of death from illness and age
   | { t: 'crisis'; mult: number }                    // chance of a disaster in a turn
   | { t: 'birth'; mult: number }                     // chance of children being born
-  | { t: 'finale' };                                 // the family's last work
+  | { t: 'finale'; ending?: 'stars' | 'earth' | 'immortal' | 'upload' } // the family's last work
+  | { t: 'timegate' };                               // throws the family back to the modern age
 
 export interface InventionDef {
   id: string;
@@ -20,6 +21,8 @@ export interface InventionDef {
   effects: InventionEffect[];
   /** The era's key discovery: humanity needs it (found by anyone) before the next era can begin. */
   key?: boolean;
+  /** Only exists on the road the family takes after refusing to launch the AI. */
+  branch?: boolean;
   needs?: string[];    // other inventions required first
 }
 
@@ -72,13 +75,19 @@ export const INVENTIONS: InventionDef[] = [
   { id: 'fusion', era: 6, name: 'Термоядерный реактор', icon: '⚛️', cost: 140, wealth: 30, desc: 'Энергии хватает на всех. Дом почти ничего не стоит содержать.', effects: [{ t: 'upkeep', mult: 0.75 }] },
   { id: 'neuro', era: 6, name: 'Нейроинтерфейс', icon: '🧠', cost: 135, desc: 'Знание передаётся напрямую, от старших к младшим.', effects: [g('lore', 4)] },
   { id: 'ai', era: 6, name: 'Искусственный разум', icon: '🤖', cost: 160, key: true, desc: 'Разум, собранный из памяти всех поколений рода.', effects: [{ t: 'finale' }] },
+  // Futures beyond the AI: open only if the family decides not to launch it
+  { id: 'ark', era: 6, branch: true, name: 'Звёздный ковчег', icon: '🚀', cost: 170, wealth: 60, desc: 'Корабль поколений: семья, семена и полка реликвий летят к другой звезде.', effects: [{ t: 'finale', ending: 'stars' }] },
+  { id: 'immortality', era: 6, branch: true, name: 'Ген бессмертия', icon: '🧬', cost: 160, wealth: 40, desc: 'Старость побеждена. Род больше не сменяет поколений — но что станет с наследием?', effects: [{ t: 'finale', ending: 'immortal' }] },
+  { id: 'upload', era: 6, branch: true, name: 'Цифровое бессмертие', icon: '💾', cost: 150, desc: 'Сознания всех живых родичей переносятся в общий цифровой дом.', effects: [{ t: 'finale', ending: 'upload' }] },
+  { id: 'gaia', era: 6, branch: true, name: 'Сад Земли', icon: '🌍', cost: 140, wealth: 30, desc: 'Машины отпущены, города зарастают садами. Род выбирает тихую жизнь на исцелённой планете.', effects: [{ t: 'finale', ending: 'earth' }] },
+  { id: 'timegate', era: 6, branch: true, name: 'Машина времени', icon: '⏳', cost: 120, wealth: 30, desc: 'Опыт с временем. Говорят, им можно вернуться назад и прожить век иначе.', effects: [{ t: 'timegate' }] },
 ];
 
 // Knowledge prices tuned by play-testing: a family that splits its time between activities finishes
 // two or three inventions per era; one that studies hard finishes the whole era's list.
 for (const d of INVENTIONS) d.cost = Math.round(d.cost * 0.55);
 // The era's key discovery always comes last: it needs every other invention of its era first.
-for (const d of INVENTIONS) if (d.key) d.needs = INVENTIONS.filter((x) => x.era === d.era && !x.key && x.cost > 0).map((x) => x.id);
+for (const d of INVENTIONS) if (d.key) d.needs = INVENTIONS.filter((x) => x.era === d.era && !x.key && !x.branch && x.cost > 0).map((x) => x.id);
 
 export const INV = Object.fromEntries(INVENTIONS.map((i) => [i.id, i])) as Record<string, InventionDef>;
 export const KEY_INVENTION = (era: number) => INVENTIONS.find((i) => i.era === era && i.key)!;
@@ -95,5 +104,6 @@ export function effectText(e: InventionEffect, focusName: (f: FocusKind) => stri
     case 'crisis': return `беды случаются реже на ${Math.round((1 - e.mult) * 100)}%`;
     case 'birth': return `детей рождается больше на ${Math.round((e.mult - 1) * 100)}%`;
     case 'finale': return 'завершает историю рода';
+    case 'timegate': return 'отправит семью назад, в Новое время';
   }
 }

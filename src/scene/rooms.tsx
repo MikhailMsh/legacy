@@ -1,3 +1,5 @@
+import { useStore } from '../store';
+import { EARNED } from './earned';
 import { createContext, useContext, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Sparkles } from '@react-three/drei';
@@ -518,8 +520,6 @@ function Industrial(_: { pr: Progress }) {
       {/* chimney stacks outside */}
       <B p={[-3.5, 4.8, -5.4]} s={[0.8, 1.5, 0.8]} m={mat('#ffffff', { map: 'bricks' })} />
       <Smoke p={[-3.5, 5.6, -5.4]} s={0.9} />
-      <GltfProp name="armchair" p={[3.6, 0, 3.6]} r={[0, -2.4, 0]} h={1.0} />
-      <GltfProp name="pictureframe_medium" p={[1.5, 2.4, -4.95]} h={0.7} />
       <GltfProp name="streetlight" p={[6.2, 0, 2.6]} r={[0, -Math.PI / 2, 0]} h={3.2} />
       <Tree p={[-8.6, 0, -8.6]} s={1.3} />
       <Tree p={[-8.6, 0, 1.0]} s={1.2} />
@@ -591,9 +591,6 @@ function Modern(_: { pr: Progress }) {
       <P d={7}><PottedPlant p={[-3.8, 0, 4.4]} s={1.2} pot="#2f3a4a" /></P>
       <GltfProp name="lamp_standing" p={[4.3, 0, 1.0]} h={1.8} />
       <pointLight position={[4.3, 1.6, 1.0]} color="#ffd59a" intensity={2} distance={5} />
-      <GltfProp name="shelf_B_large_decorated" p={[4.4, 0, -2.4]} r={[0, -Math.PI / 2, 0]} h={2.0} />
-      <GltfProp name="pictureframe_large_A" p={[-4.95, 2.3, 4.0]} r={[0, Math.PI / 2, 0]} h={0.9} />
-      <GltfProp name="cactus_medium_A" p={[3.9, 0, 4.3]} h={0.8} />
       {/* the street outside */}
       <GltfProp name="streetlight" p={[6.2, 0, 3.0]} r={[0, -Math.PI / 2, 0]} h={3.4} />
       <GltfProp name="car_sedan" p={[7.4, 0, -1.0]} r={[0, 0, 0]} h={1.3} />
@@ -711,16 +708,10 @@ function Future(_: { pr: Progress }) {
   );
 }
 
-// Hand tools (KayKit RPG Tools, CC0) placed at the work and study corners of each era, beside the stations
-const TOOLS: Record<number, [string, V3, number, number][]> = {
-  0: [['axe', [3.9, 0, -2.3], 0.7, 0.5], ['rope_bundle_A', [2.3, 0, -3.8], 0.3, 1.2]],
-  1: [['shovel', [4.2, 0, -2.4], 1.1, 0.3], ['axe', [2.5, 0, -4.1], 0.7, 1.9], ['bucket_metal', [4.0, 0, -1.6], 0.45, 0]],
-  2: [['anvil', [4.1, 0, -2.4], 0.55, -0.6], ['hammer', [2.4, 0, -4.2], 0.45, 0.8], ['map_rolled', [-1.0, 0, -3.6], 0.35, 1.3]],
-  3: [['grindstone', [-3.3, 0, 4.3], 0.9, 0.6], ['anvil', [-1.2, 0, 4.4], 0.55, 0.2], ['journal_open', [-2.5, 0, -3.4], 0.3, 0.4], ['lantern', [-4.3, 0, -3.0], 0.55, 0]],
-  4: [['wrench_A', [4.1, 0, -2.2], 0.4, 0.3], ['blueprint_stacked', [2.4, 0, -4.3], 0.3, 0.9], ['drafting_compass', [-2.5, 0, -3.2], 0.4, 0.3]],
-};
-function StationTools({ era }: { era: number }) {
-  return <>{(TOOLS[era] ?? []).map(([n, p, h, r], i) => <GltfProp key={i} name={n} p={p} h={h} r={[0, r, 0]} />)}</>;
+function EarnedDecor({ era }: { era: number }) {
+  const g = useStore((s) => s.game);
+  if (!g) return null;
+  return <>{(EARNED[era] ?? []).filter((e) => e.when(g)).map((e, i) => <GltfProp key={e.n + i} name={e.n} p={e.p} h={e.h} r={[0, e.r ?? 0, 0]} />)}</>;
 }
 
 export function EraRoom({ era, pr }: { era: number; pr: Progress }) {
@@ -730,7 +721,7 @@ export function EraRoom({ era, pr }: { era: number; pr: Progress }) {
       {era === 0 ? <Cave pr={pr} /> : <R pr={pr} />}
       <RelicShelf era={era} />
       <Forest era={era} />
-      <StationTools era={era} />
+      <EarnedDecor era={era} />
       <Sparkles count={40} scale={[9, 3.5, 9]} position={[0, 2, 0]} size={2.2} speed={0.15} opacity={0.5} color={era === 6 ? '#bff6ff' : '#ffd9a0'} />
     </group>
   );

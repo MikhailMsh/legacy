@@ -301,3 +301,35 @@ describe('последствия и концовки', () => {
     expect(ids(4)).not.toBe(ids(6));
   });
 });
+
+describe('развилка будущего', () => {
+  function atAI(seed: number): GameState {
+    let s = begin(seed);
+    s = { ...s, era: 6, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 2000, wealth: 500 } };
+    for (const id of ['fusion', 'neuro', 'ai']) s = E.invent(s, id);
+    return s;
+  }
+  it('изобретение ИИ ставит выбор: запустить или нет', () => {
+    const s = atAI(51);
+    expect(s.queue[0]?.kind).toBe('finale');
+    const launched = E.resolveFinale(s, 'ai');
+    expect(launched.phase).toBe('ending');
+  });
+  it('отказ от ИИ открывает другие технологии будущего, машина времени возвращает в Новое время', () => {
+    let s = E.resolveFinale(atAI(52), 'refuse');
+    expect(s.phase).toBe('play');
+    expect(E.inventionStatus(s, INVENTIONS.find((d) => d.id === 'ark')!).ok).toBe(true);
+    s = E.invent(s, 'timegate');
+    expect(s.era).toBe(5);
+    expect(s.loops).toBe(1);
+    expect(E.relics(s).some((r) => r.id === 'ai')).toBe(true);
+    const ark = E.invent({ ...s, era: 6 }, 'ark');
+    expect(ark.ending?.choice).toBe('stars');
+    expect(E.endingId(ark)).toBe('loop');
+  });
+  it('у каждой семьи своя сага', () => {
+    const a = E.sagaOf(atAI(53)).join(' '), b = E.sagaOf(atAI(54)).join(' ');
+    expect(a.length).toBeGreaterThan(40);
+    expect(a).not.toBe(b);
+  });
+});

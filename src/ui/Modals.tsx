@@ -134,24 +134,19 @@ function SuccessionCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 's
 function EraCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'era' }> }) {
   const apply = useStore((s) => s.apply);
   const e = ERAS[p.to];
-  const st = E.eraStatus(g);
-  const news = (g.world?.news ?? []).filter((n) => n.era === p.from).slice(-2);
-  const mine = (g.inventions ?? []).filter((i) => i.era === p.from).map((i) => INV[i.id]?.name).filter(Boolean);
-  const newInv = INVENTIONS.filter((d) => d.era === p.to);
+  const newInv = INVENTIONS.filter((d) => d.era === p.to && !d.branch).slice(0, 3).map((d) => `${d.icon} ${d.name}`);
   return (
     <div className="era-overlay" role="dialog" aria-label="Новая эпоха открыта">
-      <div className="era-card">
-        <div className="modal-kicker">Новая эпоха открыта · {e.epoch}</div>
+      <div className="era-card compact">
+        <div className="modal-kicker">Новая эпоха открыта</div>
         <h1>{e.name}</h1>
-        <p>Мир меняется. Новые знания и возможности становятся частью жизни людей. Ваша семья готова сделать следующий шаг.</p>
-        <div className="era-why">
-          <p><b>Почему сейчас:</b> «{st.keyName}» {st.keyBy === 'family' ? 'открыто вашим родом' : 'уже известно другим народам'}; род подготовился — {mine.join(', ') || '—'}.</p>
-          {news.map((n, i) => <p key={i} className="muted small">🌍 {n.text}</p>)}
-          <p><b>Что изменится:</b> {e.intro} Новые занятия: {Object.values(e.focusNames).join(', ')}. Новые изобретения: {newInv.map((d) => d.name).join(', ')}.</p>
-          <p><b>Что останется:</b> вся семья, глава и наследники, достаток и показатели, все {E.relics(g).length} реликвий на полке, традиции. Дом перестроится, но это тот же дом.</p>
-          <p className="muted small">Неизобретённое из этой эпохи останется доступным и позже. Если остаться, кнопка перехода будет ждать у цели эпохи — сама эпоха не сменится.</p>
+        <p className="era-epoch">{e.epoch}</p>
+        <p>{e.intro}</p>
+        <div className="era-new">
+          <div><span>Новые занятия</span><b>{Object.values(e.focusNames).join(' · ')}</b></div>
+          <div><span>Впереди</span><b>{newInv.join(' · ')}</b></div>
         </div>
-        <p><b>Перейти в новую эпоху?</b></p>
+        <p className="muted small">Семья, достаток и все реликвии остаются с вами. Можно и задержаться — эпоха подождёт.</p>
         <div className="row-center">
           <button className="btn ghost big" onClick={() => apply((s) => E.declineEra(s), 'click')}>Пока остаться</button>
           <button className="btn primary big" onClick={() => apply((s) => E.resolveEra(s), 'era')}>Да, перейти</button>
@@ -167,7 +162,8 @@ function FinaleCard({ g }: { g: GameState }) {
     <div className="modal wide finale" role="dialog" aria-label="Последняя глава">
       <div className="modal-kicker">Последняя глава</div>
       <h2>Наследие рода {g.familyName}</h2>
-      <p className="story">От костра под скалой до звёзд за окном прошло {g.year} лет. Сменилось {g.heads.length} глав рода. Теперь {E.head(g).name} должен{E.head(g).sex === 'f' ? 'на' : ''} решить, каким будет итог всей истории.</p>
+      <p className="story">От костра под скалой до звёзд за окном прошло {g.year} лет. Сменилось {g.heads.length} глав рода. Разум, собранный из памяти всех поколений, готов проснуться. {E.head(g).name} должен{E.head(g).sex === 'f' ? 'на' : ''} решить: запустить его — или остановиться и искать другой путь.</p>
+      {g.stats.unity < 35 && <p className="recall">В доме мало тепла (Единство {g.stats.unity}%). Разум учится на семье — неизвестно, каким он выйдет.</p>}
       <div className="choices">
         {E.FINALE_CHOICES.map((c) => (
           <button key={c.id} className={'choice' + (c.id === 'ai' ? ' main-choice' : '')} onClick={() => apply((s) => E.resolveFinale(s, c.id), 'era')}>

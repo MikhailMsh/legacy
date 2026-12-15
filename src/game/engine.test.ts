@@ -177,7 +177,7 @@ describe('рождение, смерть, наследование', () => {
 
 describe('полное прохождение', () => {
   it('каждая партия завершается (финал или угасание) без тупиков', () => {
-    const kinds = { complete: 0, extinct: 0, scattered: 0, ashes: 0 };
+    const kinds = { complete: 0, extinct: 0, scattered: 0, ashes: 0, rogue: 0 };
     let maxTurns = 0;
     for (let seed = 1; seed <= 300; seed++) {
       const s = playToEnd(seed);

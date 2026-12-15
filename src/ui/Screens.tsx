@@ -317,6 +317,8 @@ const EPILOGUE: Record<string, string> = {
   stars: 'Ковчег поднялся над Землёй. В его трюме — кристаллы памяти, семена и реликвии, которые род нёс через тысячелетия. Где-то у далёкой звезды начнётся новая глава.',
   earth: 'Род остался там, где когда-то горел первый костёр. Его потомки сажают сады на старых руинах и учат детей беречь мир, который их вырастил.',
   memory: 'Летопись рода стала частью общей памяти человечества. Миллионы людей читают о простой семье, которая пронесла свою историю сквозь века.',
+  immortal: 'Старость побеждена. Глава рода больше никогда не передаст дом наследнику — и полка реликвий застыла: новых вещей на ней не появится. Семья живёт вечно, но история рода, сменявшая поколения десять тысяч лет, закончилась.',
+  upload: 'Однажды утром все родичи легли и закрыли глаза — а проснулись в цифровом доме. Там горит тот самый первый костёр, только из света. Дом можно перестраивать как угодно, и в нём всегда собирается вся семья: и живые, и те, кого оцифровали по летописи.',
 };
 const DOMINANT: Record<string, string> = {
   wealth: 'Потомки будут вспоминать род как трудолюбивый и зажиточный: он всегда знал цену хлебу и труду.',
@@ -324,13 +326,34 @@ const DOMINANT: Record<string, string> = {
   unity: 'Главным богатством рода всегда оставалась семья: те, кто сидел у одного огня, держались друг за друга.',
 };
 
+function EndingsFound({ current }: { current: string }) {
+  const [found, setFound] = useState<string[]>([]);
+  useEffect(() => {
+    let list: string[] = [];
+    try { list = JSON.parse(localStorage.getItem('legacy.endings') ?? '[]'); } catch { list = []; }
+    if (current && !list.includes(current)) { list = [...list, current]; try { localStorage.setItem('legacy.endings', JSON.stringify(list)); } catch { /* private mode */ } }
+    setFound(list);
+  }, [current]);
+  return (
+    <div className="endings-found">
+      <h3>Найдено концовок: {found.length} из {E.ENDING_LIST.length}</h3>
+      <div className="endings-grid">
+        {E.ENDING_LIST.map((e) => {
+          const got = found.includes(e.id);
+          return <div key={e.id} className={'end-chip' + (got ? ' got' : '') + (e.id === current ? ' now' : '')} data-tip={got ? e.hint : 'Ещё не найдена'}>{got ? e.name : '???'}</div>;
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function Ending() {
   const g = useStore((s) => s.game)!;
   const s = useStore();
   const sum = useMemo(() => E.endingSummary(g), [g]);
   const end = g.ending!;
   const extinct = end.kind === 'extinct';
-  const bad = end.kind === 'scattered' || end.kind === 'ashes';
+  const bad = end.kind === 'scattered' || end.kind === 'ashes' || end.kind === 'rogue';
   const memo = Object.values(g.memo ?? {}).sort((a, b) => a.year - b.year).slice(-4);
   const toneText = end.tone === 'hollow'
     ? 'Но в доме давно не было тепла. Разум, который собрал историю рода, вышел холодным: он помнит все даты и ни одной песни у костра. Потомки смотрят на свою летопись как на чужую.'
@@ -340,32 +363,23 @@ export function Ending() {
   return (
     <div className="ending">
       <div className="panel ending-card">
-        <div className="modal-kicker">{extinct ? 'Род угас' : end.kind === 'scattered' ? 'Семья распалась' : end.kind === 'ashes' ? 'Мир сгорел' : 'История завершена'} · {ERAS[end.era].name} · год рода {end.year}</div>
-        <h1>{end.kind === 'scattered' ? `Разошедшиеся: ${E.familyTitle(g)}` : end.kind === 'ashes' ? 'Пепел' : extinct ? `Последний из рода ${g.familyName}` : end.choice === 'ai' ? 'История, ставшая игрой' : `Наследие рода ${g.familyName}`}</h1>
+        <div className="modal-kicker">{extinct ? 'Род угас' : end.kind === 'scattered' ? 'Семья распалась' : end.kind === 'ashes' ? 'Мир сгорел' : end.kind === 'rogue' ? 'Разум восстал' : 'История завершена'} · {ERAS[end.era].name} · год рода {end.year}</div>
+        <h1>{end.kind === 'scattered' ? `Разошедшиеся: ${E.familyTitle(g)}` : end.kind === 'ashes' ? 'Пепел' : end.kind === 'rogue' ? 'Холодный разум' : extinct ? `Последний из рода ${g.familyName}` : end.choice === 'ai' ? 'История, ставшая игрой' : `Наследие рода ${g.familyName}`}</h1>
         <p className="story">{extinct && end.year === 0
           ? `История рода ${g.familyName} закончилась, не успев начаться. Без огня в каменном веке не выжить: тот, кто ждёт, пока судьба решит за него, не доживает до утра. Попробуйте снова — и на этот раз возьмите огонь.`
           : extinct
           ? `В эпоху «${ERAS[end.era].name}» не осталось ни одного кровного потомка, кто мог бы продолжить род. ${sum.branches > 0 ? `Но ${sum.branches} ${sum.branches === 1 ? 'ветвь' : 'ветви'}, когда-то ушедшие из дома, живут где-то в мире, и, быть может, однажды кто-то из них найдёт эту летопись.` : 'Дом опустел, а реликвии разошлись по чужим рукам.'}`
           : end.kind === 'scattered' ? `Единство иссякло. Тридцать лет в доме никто не говорил друг с другом по-доброму — и однажды родные просто разъехались. Люди живы, но рода больше нет: только фамилия в разных городах и полка реликвий, которую некому почтить.`
+          : end.kind === 'rogue' ? `Разум проснулся в доме, где давно никто не говорил друг с другом по-доброму. Он выучил летопись рода — и вывел из неё, что люди рода ему больше не нужны. Двери мастерской закрылись изнутри. Последняя запись летописи сделана уже не человеком.`
           : end.kind === 'ashes' ? `Во второй раз род ответил врагу ядерным огнём. На этот раз подниматься было некому и не из чего. Последняя запись летописи — о том, как погасли все костры.`
           : EPILOGUE[end.choice ?? 'ai']}</p>
         {end.kind === 'complete' && toneText && <p className="story">{toneText}</p>}
-        {memo.length > 0 && <div className="memo"><h3>Решения, которые изменили историю</h3><ul>{memo.map((m, i) => <li key={i}><b>{m.year}</b> — {m.who.split('|')[0]}: «{m.label}» <span className="muted">({m.title})</span></li>)}</ul></div>}
-        {!extinct && !bad && <p className="story">{DOMINANT[sum.dominant]}</p>}
-        {(g.collapses ?? 0) > 0 && <p className="story">Однажды род ответил врагу ядерным огнём, и мир вернулся к кострам{(g.collapses ?? 0) > 1 ? ` — ${g.collapses} раза` : ''}. Но полка изобретений уцелела, и род поднялся снова.</p>}
-        <div className="discoveries">{(g.discoveries ?? []).map((d, i) => <span key={i}>{i > 0 && <span className="disc-arrow">→ </span>}<span className="disc" data-tip={`${d.by}, год рода ${d.year}`}>{d.name}</span></span>)}</div>
-        <div className="end-stats">
-          <div><b>{sum.generations}</b><span>поколений</span></div>
-          <div><b>{sum.heads.length}</b><span>глав рода</span></div>
-          <div><b>{sum.members}</b><span>человек в древе</span></div>
-          <div><b>{g.heirlooms.length}</b><span>реликвий</span></div>
-          <div><b>{sum.score}</b><span>очков наследия</span></div>
+        <div className="saga">
+          <h3>Сага {E.familyTitle(g).replace(/^(Род|Семья|Династия|Дом|Знатный род|Княжеский дом) /, (m) => m.toLowerCase())}</h3>
+          {E.sagaOf(g).map((line, i) => <p key={i}>{line}</p>)}
         </div>
-        <div className="end-cols">
-          <div><h3>Путь главенства</h3><ol className="heads">{sum.heads.map((c) => <li key={c.id}>{c.name}</li>)}</ol></div>
-          <div><h3>Полка рода · {E.relics(g).length}</h3>{E.relics(g).length ? <ul className="end-relics">{E.relics(g).map((r) => <li key={r.key}>{r.icon} {r.name}</li>)}</ul> : <p className="muted small">Не сохранилось</p>}
-            <h3>Традиции</h3>{g.traditions.length ? <ul>{g.traditions.map((t) => <li key={t}>{TRADITIONS[t].name}</li>)}</ul> : <p className="muted small">Нет</p>}</div>
-        </div>
+        <div className="end-line muted small">{sum.generations} поколений · {sum.heads.length} глав рода · {sum.members} человек в древе · {E.relics(g).length} предметов на полке</div>
+        <EndingsFound current={E.endingId(g)} />
         <div className="row-end">
           <button className="btn" onClick={() => s.setOverlay('tree')}>Древо рода</button>
           <button className="btn" onClick={() => s.setOverlay('chronicle')}>Летопись</button>

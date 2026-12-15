@@ -1,4 +1,5 @@
 import { ERAS } from './game/data/core';
+import { newlyEarned } from './scene/earned';
 import { create } from 'zustand';
 import type { FocusKind, GameState } from './game/types';
 export interface Loss { id: string; kind: 'dead' | 'left'; why: string }
@@ -151,6 +152,8 @@ export const useStore = create<Store>((set, get) => ({
     }
     const shown = get().story?.ids ?? [];
     addLosses(g, next, shown);
+    const decor = newlyEarned(g, next);
+    if (decor.length) setTimeout(() => get().showToast(`В доме появилось: ${decor.map((d) => `${d.name} (${d.why})`).join(', ')}`), 900);
     const sel = get().selectedId;
     set({ game: next, selectedId: sel && next.characters[sel]?.status === 'alive' ? sel : null, hasSave: true });
   },
@@ -166,6 +169,8 @@ export const useStore = create<Store>((set, get) => ({
     if (false as boolean) void ns;
     else if (!g.eraReady && next.eraReady && next.era < ERAS.length - 1) set({ story: { title: 'Новая эпоха открыта', text: `Мир меняется: наступает эпоха «${ERAS[next.era + 1].name}». ${E.eraStatus(next).keyBy === 'world' ? `«${E.eraStatus(next).keyName}» уже знают другие народы.` : `Род сам открыл «${E.eraStatus(next).keyName}».`} Семья готова сделать шаг, но торопиться не обязательно: кнопка перехода ждёт у цели эпохи, а здесь ещё можно доделать начатое.`, ids: [], chips: [] } });
     addLosses(g, next, []);
+    const decor = newlyEarned(g, next);
+    if (decor.length) setTimeout(() => get().showToast(`В доме появилось: ${decor.map((d) => `${d.name} (${d.why})`).join(', ')}`), 1500);
     set({ game: next, focusPicker: null, selectedId: get().selectedId && next.characters[get().selectedId!]?.status === 'alive' ? get().selectedId : null });
   },
   setFocus: (f) => { audio.sfx('click'); get().apply((g) => E.setFocus(g, f)); },
