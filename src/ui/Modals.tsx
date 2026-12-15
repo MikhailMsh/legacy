@@ -137,9 +137,9 @@ function EraCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'era' }> 
   const newInv = INVENTIONS.filter((d) => d.era === p.to && !d.branch).slice(0, 3).map((d) => `${d.icon} ${d.name}`);
   return (
     <div className="era-overlay" role="dialog" aria-label="Новая эпоха открыта">
-      <div className="era-card compact">
+      <div className="era-card compact" data-era={p.to}>
         <div className="modal-kicker">Новая эпоха открыта</div>
-        <h1>{e.name}</h1>
+        <h1 className="era-font">{e.name}</h1>
         <p className="era-epoch">{e.epoch}</p>
         <p>{e.intro}</p>
         <div className="era-new">
@@ -271,11 +271,11 @@ export function TimeWarp() {
   if (!w) return null;
   return (
     <div className="warp" key={w.key} aria-hidden onAnimationEnd={(e) => { if (e.target === e.currentTarget) useStore.setState({ warp: null }); }}>
-      <div className="warp-text">
+      <div className="warp-text" data-era={w.to}>
         <span className="warp-small">минули века</span>
         <span className="warp-years"><s>{ERAS[w.from].epoch}</s> <b>{ERAS[w.to].epoch}</b></span>
         <span className="warp-line" />
-        <h1>{ERAS[w.to].name}</h1>
+        <h1 className="era-font">{ERAS[w.to].name}</h1>
       </div>
     </div>
   );

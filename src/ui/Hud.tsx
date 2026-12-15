@@ -69,10 +69,10 @@ export function Hud() {
     <div className="hud">
       <div className="hud-top">
         <div className="left-col">
-        <div className="panel crest">
+        <div className="panel crest" data-era={g.era}>
           <div className="crest-emblem"><Icon name="crown" size={26} /></div>
           <div>
-            <div className="crest-title" data-tip={g.surnameWhy ?? "Титул рода растёт с Достатком и Славой: «Знатный род», «Дом», «Княжеский дом», в новое время — фамилия и «Династия»."}>{E.familyTitle(g)}</div>
+            <div className="crest-title era-font" data-tip={g.surnameWhy ?? "Титул рода растёт с Достатком и Славой: «Знатный род», «Дом», «Княжеский дом», в новое время — фамилия и «Династия»."}>{E.familyTitle(g)}</div>
             <div className="crest-sub">{era.name} · {era.epoch}</div>
             <div className="crest-sub">Год рода {g.year} · поколений: {gen} · глава: <b>{h.name}</b></div>
             <div className="era-law" data-tip={E.ERA_MECHANIC[g.era].desc}>Закон эпохи: <b>{E.ERA_MECHANIC[g.era].name}</b>{g.flags.plague && g.era === 3 ? ' · идёт мор' : ''}{g.era === 5 && g.market !== undefined ? ` · рынок: ${['обвал', 'спад', 'ровно', 'рост', 'бум'][g.market + 2]}` : ''}</div>

@@ -1,0 +1,8 @@
+/* Each era has its own title typeface. Body text always stays Onest.
+   Files for the remaining eras are added here as @font-face once they are in src/assets/fonts. */
+:root { --era-font: var(--serif); }
+.era-font { font-family: var(--era-font); font-weight: 400; letter-spacing: 0.02em; }
+[data-era="2"] { --era-font: 'Forum', var(--serif); }
+[data-era="3"] { --era-font: 'Ruslan Display', var(--serif); }
+.crest-title.era-font, .warp-text h1.era-font, .era-card h1.era-font { font-family: var(--era-font); font-weight: 400; }
+.crest-title.era-font { font-size: 24px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 250px; }
