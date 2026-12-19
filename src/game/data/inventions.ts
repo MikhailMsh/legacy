@@ -30,19 +30,19 @@ const g = (focus: FocusKind, v: number): InventionEffect => ({ t: 'gain', focus,
 
 export const INVENTIONS: InventionDef[] = [
   // 0 — Stone age
-  { id: 'fire', era: 0, name: 'Огонь', icon: '🔥', cost: 0, desc: 'Основатель принёс в пещеру огонь и научился его беречь. С этого начинается история рода.', effects: [g('hearth', 1)] },
-  { id: 'knife', era: 0, name: 'Кремнёвый нож', icon: '🔪', cost: 14, desc: 'Острый скол кремня в костяной рукояти: им режут мясо, шкуры и жилы.', effects: [g('craft', 2)] },
-  { id: 'bow', era: 0, name: 'Лук и стрелы', icon: '🏹', cost: 22, wealth: 4, desc: 'Бить зверя издалека, не подходя к клыкам и рогам.', effects: [g('craft', 2), { t: 'mortality', mult: 0.94 }], needs: ['knife'] },
-  { id: 'pot', era: 0, name: 'Глиняный горшок', icon: '🏺', cost: 20, desc: 'Обожжённая глина хранит зерно и воду. Еды хватает надольше.', effects: [{ t: 'upkeep', mult: 0.88 }] },
-  { id: 'needle', era: 0, name: 'Костяная игла', icon: '🧵', cost: 18, desc: 'Сшитые шкуры греют лучше накинутых. Дети меньше болеют зимой.', effects: [{ t: 'mortality', mult: 0.9 }] },
-  { id: 'farming', era: 0, name: 'Земледелие', icon: '🌾', cost: 40, key: true, desc: 'Зерно, брошенное в землю, возвращается колосом. Больше не нужно идти за стадом.', effects: [g('craft', 3)] },
+  { id: 'fire', era: 0, name: 'Огонь', icon: '🔥', cost: 0, desc: 'Основатель нести огонь в пещеру. Беречь. Так начаться род.', effects: [g('hearth', 1)] },
+  { id: 'knife', era: 0, name: 'Кремнёвый нож', icon: '🔪', cost: 14, desc: 'Камень острый. Резать мясо, шкуры.', effects: [g('craft', 2)] },
+  { id: 'bow', era: 0, name: 'Лук и стрелы', icon: '🏹', cost: 22, wealth: 4, desc: 'Бить зверя издалека. Клыки не достать.', effects: [g('craft', 2), { t: 'mortality', mult: 0.94 }], needs: ['knife'] },
+  { id: 'pot', era: 0, name: 'Глиняный горшок', icon: '🏺', cost: 20, desc: 'Глина в огне — горшок. Еда жить дольше.', effects: [{ t: 'upkeep', mult: 0.88 }] },
+  { id: 'needle', era: 0, name: 'Костяная игла', icon: '🧵', cost: 18, desc: 'Шить шкуры. Тепло. Дети меньше болеть зимой.', effects: [{ t: 'mortality', mult: 0.9 }] },
+  { id: 'farming', era: 0, name: 'Земледелие', icon: '🌾', cost: 40, key: true, desc: 'Зерно в землю — колос из земли. Не надо ходить за стадом.', effects: [g('craft', 3)] },
 
   // 1 — First settlements
-  { id: 'loom', era: 1, name: 'Ткацкий станок', icon: '🧶', cost: 30, wealth: 6, desc: 'Ткань вместо шкур. На ней можно торговать с соседями.', effects: [g('community', 2)] },
-  { id: 'wheel', era: 1, name: 'Гончарный круг', icon: '⚱️', cost: 32, desc: 'Ровные сосуды за час вместо дня. Запасы хранятся дольше.', effects: [{ t: 'upkeep', mult: 0.9 }] },
-  { id: 'irrigation', era: 1, name: 'Орошение', icon: '💧', cost: 42, wealth: 10, desc: 'Канавы от реки к полю. Засуха больше не губит урожай целиком.', effects: [g('craft', 3), { t: 'crisis', mult: 0.88 }], needs: ['wheel'] },
-  { id: 'brick', era: 1, name: 'Кирпич-сырец', icon: '🧱', cost: 36, desc: 'Стены из обожжённых кирпичей держат и холод, и огонь.', effects: [{ t: 'mortality', mult: 0.9 }] },
-  { id: 'writing', era: 1, name: 'Письменность', icon: '📜', cost: 55, key: true, desc: 'Знаки на глине помнят то, что забывают люди.', effects: [g('lore', 3)] },
+  { id: 'loom', era: 1, name: 'Ткацкий станок', icon: '🧶', cost: 30, wealth: 6, desc: 'Ткань, не шкуры. Менять с соседями.', effects: [g('community', 2)] },
+  { id: 'wheel', era: 1, name: 'Гончарный круг', icon: '⚱️', cost: 32, desc: 'Круг крутить — горшок быстро. Запасы жить дольше.', effects: [{ t: 'upkeep', mult: 0.9 }] },
+  { id: 'irrigation', era: 1, name: 'Орошение', icon: '💧', cost: 42, wealth: 10, desc: 'Вода из реки идти к полю. Засуха не страшная.', effects: [g('craft', 3), { t: 'crisis', mult: 0.88 }], needs: ['wheel'] },
+  { id: 'brick', era: 1, name: 'Кирпич-сырец', icon: '🧱', cost: 36, desc: 'Стены из кирпича. Холод не войти, огонь не взять.', effects: [{ t: 'mortality', mult: 0.9 }] },
+  { id: 'writing', era: 1, name: 'Письменность', icon: '📜', cost: 55, key: true, desc: 'Знаки на глине помнить то, что люди забыть.', effects: [g('lore', 3)] },
 
   // 2 — Ancient world
   { id: 'bronze', era: 2, name: 'Бронзовый плуг', icon: '⚒️', cost: 48, wealth: 12, desc: 'Металл режет землю глубже дерева. Поле кормит больше людей.', effects: [g('craft', 3)] },

@@ -21,6 +21,7 @@ export function MainMenu() {
         <div className="menu-buttons">
           {s.hasSave && <button className="btn primary big" disabled={s.loading < 1} onClick={() => { audio.init(); s.continueGame(); }}>Продолжить</button>}
           <button className={'btn big' + (s.hasSave ? '' : ' primary')} disabled={s.loading < 1} onClick={() => { audio.init(); audio.sfx('click'); s.startDraft(); }}>Новая игра</button>
+          {loadRuns().length > 0 && <button className="btn" onClick={() => { audio.init(); s.setOverlay('runs'); }}>Летопись родов</button>}
           <button className="btn" onClick={() => { audio.init(); s.setOverlay('settings'); }}>Настройки</button>
           <button className="btn" onClick={() => { audio.init(); s.setOverlay('about'); }}>Об игре</button>
         </div>
@@ -87,11 +88,7 @@ export function NewGame() {
 
 // ───────── Intro / onboarding ─────────
 const INTRO = [
-  { t: 'История начинается с огня', p: 'Один человек, гроза и тёмная пещера. Из этой искры вырастет целый род, и каждое поколение будет делать новое открытие: земледелие, письмо, книгу, машину, электричество, компьютер. Последнее открытие — искусственный разум — расскажет историю рода всему миру.' },
-  { t: 'Добро пожаловать в LEGACY', p: 'Вы ведёте один род через тысячелетия: от костра под скалой до звёздных колоний. Время здесь течёт как в легенде: за жизнь рода проходят века, а дом меняется вместе с миром.' },
-  { t: 'Каждый ход — десять лет', p: 'Слева вверху — цель эпохи, внизу — подсказка, что делать сейчас. Выберите, чем занят род: нажмите на костёр, мастерскую, место знаний или место общины прямо в доме (или на кнопки внизу). Затем нажмите «Прожить 10 лет». Дети растут, старики уходят, рождаются новые поколения.' },
-  { t: 'Решения и их цена', p: 'События требуют выбора. Под каждым вариантом показаны последствия. Реликвии и традиции остаются с родом навсегда, а обиды и вражда возвращаются спустя поколения.' },
-  { t: 'Род должен жить', p: 'Когда глава умирает, вы выбираете наследника и завет. Знания приближают новую эпоху. Если не останется ни одного кровного потомка, род угаснет. Доведите историю до последней главы!' },
+  { t: 'Один род. Десять тысяч лет.', p: 'Ведите семью от костра в пещере до звёзд. Ход — 10 лет. Решения возвращаются через поколения.' },
 ];
 export function Intro() {
   const [i, setI] = useState(0);
@@ -100,11 +97,9 @@ export function Intro() {
   return (
     <div className="modal-wrap dim">
       <div className="modal intro">
-        <div className="modal-kicker">Обучение · {i + 1} из {INTRO.length}</div>
-        <h2>{s.t}</h2>
+                <h2>{s.t}</h2>
         <p className="story">{s.p}</p>
-        <div className="dots">{INTRO.map((_, k) => <i key={k} className={k === i ? 'on' : ''} />)}</div>
-        <div className="row-end">
+                <div className="row-end">
           <button className="btn ghost" onClick={close}>Пропустить</button>
           {i < INTRO.length - 1 ? <button className="btn primary" onClick={() => { audio.sfx('click'); setI(i + 1); }}>Далее</button> : <button className="btn primary" onClick={close}>Начать</button>}
         </div>
@@ -254,6 +249,7 @@ export function Pause() {
           <button className="btn" onClick={() => { s.continueGame(); s.showToast('Загружено последнее сохранение'); }}>Загрузить сохранение</button>
           <button className="btn" onClick={() => s.setOverlay('settings')}>Настройки</button>
           {s.game && <button className="btn" onClick={() => { s.apply(E.restartTour, 'click'); s.setOverlay(null); }}>Пройти обучение заново</button>}
+          <button className="btn" onClick={() => s.setOverlay('runs')}>Летопись родов</button>
           {!confirm ? <button className="btn ghost" onClick={() => setConfirm(true)}>Выйти в главное меню</button>
             : <button className="btn danger" onClick={() => { s.manualSave(); s.toMenu(); }}>Сохранить и выйти</button>}
         </div>
@@ -348,9 +344,58 @@ function EndingsFound({ current }: { current: string }) {
   );
 }
 
+const RUNS_KEY = 'legacy.runs';
+export function loadRuns(): E.RunRecord[] { try { return JSON.parse(localStorage.getItem(RUNS_KEY) ?? '[]'); } catch { return []; } }
+function saveRun(r: E.RunRecord) {
+  const list = loadRuns().filter((x) => x.key !== r.key);
+  try { localStorage.setItem(RUNS_KEY, JSON.stringify([r, ...list].slice(0, 50))); } catch { /* private mode */ }
+}
+const DIFF_NAME: Record<string, string> = { easy: 'лёгкая', normal: 'обычная', hard: 'сложная' };
+
+/** Chronicle of families: every finished run on this computer, newest first, with the decisions that weighed most. */
+export function Runs() {
+  const s = useStore();
+  const [runs, setRuns] = useState(loadRuns);
+  const [open, setOpen] = useState<string | null>(runs[0]?.key ?? null);
+  const [sure, setSure] = useState(false);
+  const back = () => s.setOverlay(s.screen === 'game' ? 'pause' : null);
+  return (
+    <div className="modal-wrap dim">
+      <div className="modal runs-modal">
+        <h2>Летопись родов</h2>
+        {!runs.length && <p className="muted">Здесь появятся ваши прошлые роды: до какой эпохи дошли и почему всё закончилось так.</p>}
+        <div className="runs-list">
+          {runs.map((r) => (
+            <div key={r.key} className={'run' + (open === r.key ? ' on' : '')}>
+              <button className="run-head" onClick={() => setOpen(open === r.key ? null : r.key)}>
+                <b>{r.family}</b>
+                <span>{ERAS[r.era].name} · {r.generations} покол. · {DIFF_NAME[r.difficulty] ?? r.difficulty}</span>
+                <em className={['extinct', 'scattered', 'ashes', 'rogue'].includes(r.ending) ? 'bad' : 'good'}>{r.endingName}</em>
+              </button>
+              {open === r.key && (
+                <div className="run-body">
+                  <p>{r.cause}</p>
+                  {r.why.length > 0 && <><span className="run-why">Почему так вышло</span><ul>{r.why.map((w, i) => <li key={i}>{w}</li>)}</ul></>}
+                  <span className="muted small">{new Date(r.when).toLocaleDateString('ru-RU')}</span>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+        <div className="row-end">
+          {runs.length > 0 && (!sure ? <button className="btn ghost" onClick={() => setSure(true)}>Очистить</button>
+            : <button className="btn danger" onClick={() => { try { localStorage.removeItem(RUNS_KEY); } catch { /* */ } setRuns([]); setSure(false); }}>Точно стереть всё</button>)}
+          <button className="btn primary" onClick={back}>Закрыть</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Ending() {
   const g = useStore((s) => s.game)!;
   const s = useStore();
+  useEffect(() => { if (g.ending) saveRun(E.runRecord(g)); }, [g.ending]); // eslint-disable-line react-hooks/exhaustive-deps
   const sum = useMemo(() => E.endingSummary(g), [g]);
   const end = g.ending!;
   const extinct = end.kind === 'extinct';

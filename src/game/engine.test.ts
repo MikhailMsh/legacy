@@ -272,3 +272,16 @@ describe('данные и сохранения', () => {
     expect(deserialize('not json')).toBeNull();
   });
 });
+
+describe('летопись родов', () => {
+  it('у каждой законченной партии есть итог и решения, которые на него повлияли', () => {
+    for (const seed of [3, 7, 11, 19]) {
+      const s = playToEnd(seed, 'random');
+      expect(s.phase).toBe('ending');
+      const r = E.runRecord(s);
+      expect(r.cause.length).toBeGreaterThan(5);
+      expect(r.why.length).toBeGreaterThan(0);
+      expect(r.why.join(' ')).not.toMatch(/[{}]/);
+    }
+  });
+});

@@ -736,6 +736,11 @@ export function resolveEvent(prev: GameState, choiceIndex: number): GameState {
   // remember the decision that sets a story in motion, so later events can point back to it
   for (const e of ch.effects) if (e.t === 'flag' && e.on && !(s.memo ??= {})[e.id] && !e.id.startsWith('did_') && !['fire', 'lore', 'community'].includes(e.id))
     s.memo[e.id] = { year: s.year, who: head(s).name + (head(s).sex === 'f' ? '|f' : ''), label: fillText(s, ch.label, top.actorId, top.heirloom), title: def.title };
+  // every decision is kept briefly, with what it did to the family, for the chronicle of runs
+  const d: Partial<Record<StatKey, number>> = {};
+  for (const k of ['wealth', 'knowledge', 'honor', 'unity'] as StatKey[]) { const v = Math.round(s.stats[k] - prev.stats[k]); if (v) d[k] = v; }
+  const lost = living(prev).length - living(s).length;
+  s.decisions = [...(s.decisions ?? []), { year: s.year, era: s.era, title: def.title, label: fillText(s, ch.label, top.actorId, top.heirloom), d, lost: lost > 0 ? lost : undefined }].slice(-60);
   log(s, `${def.title}. ${resultText}`, 'event');
   if (s.flags.fire && !hasInv(s, 'fire') && s.phase === 'play') addInvention(s, 'fire', head(s));
   s.lastResult = { title: def.title, text: resultText };
@@ -1602,6 +1607,31 @@ export const ENDING_LIST: { id: string; name: string; hint: string }[] = [
   { id: 'scattered', name: 'Разошедшиеся', hint: 'Единство упало до нуля' },
   { id: 'ashes', name: 'Пепел', hint: 'Дважды ответить ядерным огнём' },
 ];
+export interface RunRecord { key: string; when: number; family: string; difficulty: string; ending: string; endingName: string; era: number; year: number; generations: number; cause: string; why: string[] }
+/** One line per finished run for the chronicle in the menu: how far the family got, how it ended and the decisions that weighed most. */
+export function runRecord(s: GameState): RunRecord {
+  const id = endingId(s);
+  const e = s.ending!;
+  const gens = Math.max(0, ...Object.values(s.characters).filter((c) => c.blood).map((c) => c.generation)) + 1;
+  const cause = e.kind === 'extinct' ? (e.year === 0 ? 'Не добыли огонь в первую ночь.' : 'Не осталось кровных наследников.')
+    : e.kind === 'scattered' ? 'Единство тридцать лет держалось на дне — семья разъехалась.'
+    : e.kind === 'ashes' ? 'Второй ядерный удар.'
+    : e.kind === 'rogue' ? `Разум запущен в расколотой семье (единство ${Math.round(s.stats.unity)}%).`
+    : `Финал: «${ENDING_LIST.find((x) => x.id === id)?.name ?? id}».`;
+  // which stat decided the outcome
+  const key: StatKey = e.kind === 'scattered' || e.kind === 'rogue' ? 'unity' : e.kind === 'extinct' ? 'unity' : e.kind === 'ashes' ? 'honor' : 'knowledge';
+  const score = (x: NonNullable<GameState['decisions']>[number]) => (x.lost ?? 0) * 30 + Math.abs(x.d[key] ?? 0) * 2 + Object.values(x.d).reduce((a, v) => a + Math.abs(v ?? 0), 0) * 0.3;
+  const sign = (v: number) => (v > 0 ? '+' : '') + v;
+  const top = [...(s.decisions ?? [])].sort((a, b) => score(b) - score(a)).slice(0, 4).sort((a, b) => a.year - b.year);
+  const why = top.map((x) => {
+    const fx = (Object.entries(x.d) as [StatKey, number][]).filter(([, v]) => Math.abs(v) >= 2).map(([k, v]) => `${STAT_NAMES[k]} ${sign(v)}`);
+    if (x.lost) fx.push(x.lost === 1 ? 'в роду на одного меньше' : `в роду на ${x.lost} меньше`);
+    return `${x.year} г., ${ERAS[x.era].name}: «${x.title}» — ${x.label}${fx.length ? ` (${fx.join(', ')})` : ''}`;
+  });
+  if ((s.collapses ?? 0) > 0) why.push(`Ядерный удар отбросил род в каменный век (${s.collapses} раз).`);
+  if ((s.loops ?? 0) > 0) why.push(`Машина времени вернула род в Новое время (${s.loops} раз).`);
+  return { key: `${s.seed}-${s.familyName}-${e.year}-${id}`, when: Date.now(), family: familyTitle(s), difficulty: s.difficulty ?? 'normal', ending: id, endingName: ENDING_LIST.find((x) => x.id === id)?.name ?? id, era: e.era, year: e.year, generations: gens, cause, why };
+}
 export function endingId(s: GameState): string {
   const e = s.ending; if (!e) return '';
   if (e.kind !== 'complete') return e.kind;

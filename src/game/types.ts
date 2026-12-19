@@ -117,6 +117,7 @@ export interface GameState {
   ending?: { kind: 'complete' | 'extinct' | 'scattered' | 'ashes' | 'rogue'; choice?: 'ai' | 'stars' | 'earth' | 'memory' | 'immortal' | 'upload' | 'refuse'; tone?: 'bright' | 'bitter' | 'hollow'; era: number; year: number };
   memo?: Record<string, { year: number; who: string; label: string; title: string }>; // decisions remembered by their consequences
   lowUnityTurns?: number;
+  decisions?: { year: number; era: number; title: string; label: string; d: Partial<Record<StatKey, number>>; lost?: number }[];
   tips?: string[];   // explanations already shown
   eraTurns: number[]; // turns spent in each era
   discoveries: { name: string; by: string; year: number; era: number }[];
