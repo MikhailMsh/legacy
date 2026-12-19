@@ -6,7 +6,7 @@ import {
   ALL_TRAITS, ERAS, ERA_GOALS, FAMILY_NAMES, FIRST_DISCOVERY, familyTitleFor, surnameOf, SURNAMES, DEED_SURNAMES, genPlural, surnameFromPlural, FINALE_AFTER, FINAL_ERA, FOCUS_STAT, GOOD_TRAITS, HEIRLOOMS,
   MAX_TRADITIONS, MAX_TURNS_IN_ERA, MIN_TURNS_IN_ERA, NAMES, STAT_NAMES, TRADITIONS, TRAITS, YEARS_PER_TURN,
 } from './data/core';
-import { EVENTS, EVENT_MAP } from './data/events';
+import { EVENTS, EVENT_MAP, eventDef } from './data/events';
 import { needsMet } from './needs';
 import { INV, INVENTIONS, KEY_INVENTION, PREP_INVENTIONS, effectText, type InventionDef, type InventionEffect } from './data/inventions';
 
@@ -712,7 +712,7 @@ function addTradition(s: GameState, id: TraditionId) {
 export function resolveEvent(prev: GameState, choiceIndex: number): GameState {
   const top = prev.queue[0];
   if (!top || top.kind !== 'event') return prev;
-  const def = EVENT_MAP[top.eventId];
+  const def = eventDef(top.eventId, prev.era);
   const ch = def.choices[choiceIndex];
   if (!ch || !choiceAvailable(prev, ch, relaxed(prev, def)).ok) return prev;
   const s = structuredClone(prev);

@@ -1097,3 +1097,29 @@ for (const e of EVENTS) {
 }
 
 export const EVENT_MAP: Record<string, GameEventDef> = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
+
+// ── Short texts in the voice of each era (data/voice*.ts) ──
+import { BASE, VOICE, type VText } from './voice';
+import { BASE2, VOICE2 } from './voice2';
+import { BASE3, VOICE3 } from './voice3';
+const ALL_BASE: Record<string, VText> = { ...BASE, ...BASE2, ...BASE3 };
+const ALL_VOICE: Record<string, Record<string, VText>> = { ...VOICE, ...VOICE2, ...VOICE3 };
+function withText(e: GameEventDef, v: VText): GameEventDef {
+  return {
+    ...e, title: v.t ?? e.title, text: v.x,
+    choices: e.choices.map((ch, i) => {
+      const c = v.c[i]; if (!c) return ch;
+      return { ...ch, label: c[0], result: c[1], risk: ch.risk && c[2] ? { ...ch.risk, result: c[2] } : ch.risk };
+    }),
+  };
+}
+for (const e of EVENTS) { const v = ALL_BASE[e.id]; if (v) Object.assign(e, withText(e, v)); }
+/** The event as told in a given era: an era variant if there is one, else the base text. */
+export function eventDef(id: string, era: number): GameEventDef {
+  const e = EVENT_MAP[id];
+  const vs = ALL_VOICE[id];
+  if (!e || !vs) return e;
+  const key = Object.keys(vs).find((k) => k.includes(String(era)));
+  return key ? withText(e, vs[key]) : e;
+}
+export const VOICE_DATA = { base: ALL_BASE, voice: ALL_VOICE };

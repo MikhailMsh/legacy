@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as E from './engine';
 import { INVENTIONS, KEY_INVENTION } from './data/inventions';
-import { EVENTS } from './data/events';
+import { EVENTS, VOICE_DATA, eventDef } from './data/events';
 import { serialize, deserialize } from './save';
 import type { GameState } from './types';
 
@@ -331,5 +331,28 @@ describe('развилка будущего', () => {
     const a = E.sagaOf(atAI(53)).join(' '), b = E.sagaOf(atAI(54)).join(' ');
     expect(a.length).toBeGreaterThan(40);
     expect(a).not.toBe(b);
+  });
+});
+
+describe('тексты эпох', () => {
+  it('каждый короткий текст совпадает с событием по числу вариантов и рискам', () => {
+    const { base, voice } = VOICE_DATA;
+    const check = (id: string, v: { c: [string, string, string?][] }) => {
+      const e = EVENTS.find((x) => x.id === id);
+      expect(e, id).toBeTruthy();
+      expect(v.c.length, id).toBe(e!.choices.length);
+      e!.choices.forEach((ch, i) => expect(!!v.c[i][2], `${id} #${i} риск`).toBe(!!ch.risk));
+    };
+    for (const [id, v] of Object.entries(base)) check(id, v);
+    for (const [id, vs] of Object.entries(voice)) for (const v of Object.values(vs)) check(id, v);
+  });
+  it('все события получили короткий текст и укладываются в лимит', () => {
+    const missing = EVENTS.filter((e) => !VOICE_DATA.base[e.id]).map((e) => e.id);
+    expect(missing).toEqual([]);
+    for (const e of EVENTS) expect(e.text.length, e.id).toBeLessThanOrEqual(140);
+  });
+  it('в каменном веке говорят языком племени', () => {
+    expect(eventDef('raid', 0).text).toContain('грабить');
+    expect(eventDef('raid', 4).text).toContain('грабят');
   });
 });

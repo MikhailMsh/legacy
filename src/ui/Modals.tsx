@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import * as E from '../game/engine';
 import { INV, INVENTIONS } from '../game/data/inventions';
-import { EVENT_MAP } from '../game/data/events';
+import { eventDef } from '../game/data/events';
 import { ERAS, ERA_GOALS, FOCUS_STAT, HEIRLOOMS, STAT_NAMES, TRAITS } from '../game/data/core';
 import type { GameState, Pending } from '../game/types';
 import { Portrait } from './icons';
@@ -24,7 +24,7 @@ export function TraitList({ ids }: { ids: string[] }) {
 
 function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event' }> }) {
   const apply = useStore((s) => s.apply);
-  const def = EVENT_MAP[p.eventId];
+  const def = eventDef(p.eventId, g.era);
   const actor = p.actorId ? g.characters[p.actorId] : undefined;
   return (
     <div className={'modal event-modal' + (def.crisis ? ' crisis' : '')} role="dialog" aria-label={def.title}>
