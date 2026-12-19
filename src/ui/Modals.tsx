@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 import * as E from '../game/engine';
 import { INV, INVENTIONS } from '../game/data/inventions';
@@ -208,21 +208,66 @@ export function StoryCard() {
   );
 }
 
+/** Guided tour: darkens the screen, cuts a lit window around the real element and explains it in one or two lines. */
 export function TipCard() {
   const g = useStore((s) => s.game);
   const story = useStore((s) => s.story);
   const losses = useStore((s) => s.losses);
   const apply = useStore((s) => s.apply);
-  if (!g || story || losses.length || g.queue.length) return null;
-  const tip = E.dueTips(g)[0];
-  if (!tip) return null;
+  const tip = g && !story && !losses.length && !g.queue.length ? E.dueTips(g)[0] : undefined;
+  const [rect, setRect] = useState<DOMRect | null>(null);
+  useEffect(() => {
+    if (!tip?.target) { setRect(null); return; }
+    let raf = 0, last = '';
+    const tick = () => {
+      const el = document.querySelector(`[data-tour="${tip.target}"]`) as HTMLElement | null;
+      const r = el?.getBoundingClientRect();
+      const key = r ? `${r.x | 0},${r.y | 0},${r.width | 0},${r.height | 0}` : '';
+      if (key !== last) { last = key; setRect(r && r.width > 0 ? r : null); }
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+    return () => cancelAnimationFrame(raf);
+  }, [tip?.id, tip?.target]);
+  if (!g || !tip) return null;
+  const all = E.dueTips(g).length;
+  const next = () => apply((s) => E.markTip(s, tip.id), 'click');
+  if (tip.ask) {
+    return (
+      <div className="modal-wrap dim">
+        <div className="modal story-card tip-card" role="dialog" aria-label={tip.title}>
+          <h2>{tip.title}</h2>
+          <p className="story">{tip.text}</p>
+          <div className="modal-actions">
+            <button className="btn" onClick={() => apply(E.skipTour, 'click')}>Нет, сам разберусь</button>
+            <button className="btn primary" onClick={next} autoFocus>Да, покажите</button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  const pad = 8, W = 300;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  let box: React.CSSProperties = { left: vw / 2 - W / 2, top: vh / 2 - 80 };
+  let arrow: 'up' | 'down' | null = null;
+  if (rect) {
+    const below = rect.bottom + 14 + 150 < vh;
+    const left = Math.max(12, Math.min(vw - W - 12, rect.left + rect.width / 2 - W / 2));
+    box = below ? { left, top: rect.bottom + pad + 12 } : { left, bottom: vh - rect.top + pad + 12 };
+    arrow = below ? 'up' : 'down';
+  }
+  const ax = rect ? Math.max(16, Math.min(W - 16, rect.left + rect.width / 2 - (box.left as number))) : 0;
   return (
-    <div className="modal-wrap dim">
-      <div className="modal story-card tip-card" role="dialog" aria-label={tip.title}>
-        <div className="modal-kicker" style={{ justifyContent: 'center' }}>Как это устроено</div>
-        <h2>{tip.title}</h2>
-        <p className="story">{tip.text.replace('«Наскальные рисунки» (потом — письмо, книги, лаборатории)', `«${ERAS[g.era].focusNames.lore}»`).replace('(занятие вроде «Охоты»)', `(занятие «${ERAS[g.era].focusNames.craft}»)`).replace('«Костёр»', `«${ERAS[g.era].focusNames.hearth}»`).replace('«Тотем племени»', `«${ERAS[g.era].focusNames.community}»`)}</p>
-        <button className="btn primary big" onClick={() => apply((s) => E.markTip(s, tip.id), 'click')} autoFocus>Понятно</button>
+    <div className="tour" role="dialog" aria-label={tip.title}>
+      {rect ? <div className="tour-hole" style={{ left: rect.left - pad, top: rect.top - pad, width: rect.width + pad * 2, height: rect.height + pad * 2 }} />
+        : <div className="tour-dim" />}
+      <div className={'tour-box' + (arrow ? ' ' + arrow : '')} style={{ ...box, width: W, ['--ax' as string]: `${ax}px` }}>
+        <b>{tip.title}</b>
+        <p>{tip.text}</p>
+        <div className="tour-actions">
+          <button className="link" onClick={() => apply(E.skipTour, 'click')}>Пропустить обучение</button>
+          <button className="btn primary small" onClick={next} autoFocus>{all > 1 ? 'Дальше' : 'Понятно'}</button>
+        </div>
       </div>
     </div>
   );

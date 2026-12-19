@@ -1544,30 +1544,46 @@ export function recallFor(s: GameState, eventId: string): string | null {
 }
 
 
-// ───────── Explanations shown once, when a mechanic first matters ─────────
-export interface Tip { id: string; title: string; text: string }
+// ───────── Guided tour: each step points at a real element (data-tour) when it first matters ─────────
+export interface Tip { id: string; target?: string; title: string; text: string; ask?: boolean }
 export const TIPS: Record<string, Tip> = {
-  unity: { id: 'unity', title: 'Единство — то, что держит семью вместе', text: 'Каждые десять лет Единство само понемногу тает, а обиды, ссоры и утраты бьют по нему сильнее. Когда оно низкое, родные чаще уходят из дома, уезжают, обижаются на главу, а дети от свадеб чаще остаются в роду супруга. Если Единство тридцать лет держится у самого дна, семья распадается — это конец истории. Поднимают его «Костёр» и семейные дела, праздники, почитание реликвий.' },
-  wealth: { id: 'wealth', title: 'Достаток — еда, запасы и всё, что можно купить', text: 'Достаток приносит работа (занятие вроде «Охоты»): чем больше взрослых, тем больше добычи. Каждые десять лет семья съедает часть запасов — по 1,2 на человека. Если Достаток упадёт почти до нуля, начнётся голод: люди болеют и ссорятся. Лишнее можно тратить: кнопка с монетой вверху — «Влияние рода», там покупки этой эпохи. Ещё Достаток нужен на материалы для изобретений.' },
-  knowledge: { id: 'knowledge', title: 'Знания — путь к изобретениям и новой эпохе', text: 'Знания копит занятие «Наскальные рисунки» (потом — письмо, книги, лаборатории) и немного само время. Знания не тратятся сами: вы выбираете, что изобрести, в панели с лампой вверху. Каждое изобретение делает жизнь легче (больше добычи, меньше смертей, дешевле еда) и навсегда встаёт на полку рода. Изобретя всё в эпохе — последним ключевое открытие, — род сможет шагнуть в новую эпоху.' },
-  honor: { id: 'honor', title: 'Слава — имя рода среди людей', text: 'Славу приносит «Тотем племени» и смелые поступки. Знатный род реже грабят, к нему сватаются знатные семьи, а в трудный год за него заступаются. Славу тоже можно тратить в «Влиянии рода» (кнопка с монетой): на союзы, покровителей, мир с врагами. Слава понемногу забывается, если её не поддерживать.' },
-  shelf: { id: 'shelf', title: 'Полка рода', text: 'Слева — полка рода. Здесь навсегда стоят все изобретения и реликвии семьи; в доме они видны на настенной полке. Нажмите на предмет, чтобы рассмотреть его. «Почтить память» раз в десять лет собирает семью у реликвии и поднимает Единство. Обычные реликвии можно продать ради Достатка или поднести в дар ради Славы — но родня этого не одобрит. Изобретения продать нельзя: это знание рода.' },
-  shop: { id: 'shop', title: 'Достаток и Славу можно тратить', text: 'Нажмите монету вверху — это «Влияние рода». За Достаток там покупают пир, запасы, лекаря, учителя. За Славу — покровителей, союзы и мир с врагами. В каждой эпохе свои покупки, и каждая сразу меняет жизнь семьи.' },
+  ask: { id: 'ask', title: 'Показать, как играть?', text: 'Короткое обучение: подсветим главное на экране. Его можно пропустить в любой момент.', ask: true },
+  crest: { id: 'crest', target: 'crest', title: 'Ваш род', text: 'Имя рода, эпоха и глава семьи.' },
+  goal: { id: 'goal', target: 'goal', title: 'Цель эпохи', text: 'Изобретите ключевое открытие и проживите 6 ходов — откроется новая эпоха.' },
+  focus: { id: 'focus', target: 'focus', title: 'Чем занят род', text: 'Выберите занятие на 10 лет. Каждое растит свой запас.' },
+  advance: { id: 'advance', target: 'advance', title: 'Прожить 10 лет', text: 'Нажмите — пройдёт десятилетие. Над кнопкой прогноз.' },
+  unity: { id: 'unity', target: 'stat-unity', title: 'Единство', text: 'Держит семью вместе. Само тает каждые 10 лет. На дне — ссоры, уходы, распад рода.' },
+  wealth: { id: 'wealth', target: 'stat-wealth', title: 'Достаток', text: 'Еда и запасы. Семья съедает 1,2 на человека за ход. У нуля — голод.' },
+  knowledge: { id: 'knowledge', target: 'stat-knowledge', title: 'Знания', text: 'Копятся занятием мудрецов. Тратятся на изобретения.' },
+  honor: { id: 'honor', target: 'stat-honor', title: 'Слава', text: 'Имя рода. Защищает, зовёт знатных женихов. Без дел забывается.' },
+  inv: { id: 'inv', target: 'inv', title: 'Изобретения', text: 'Тратьте здесь Знания. Каждое изобретение облегчает жизнь и встаёт на полку.' },
+  shop: { id: 'shop', target: 'shop', title: 'Покупки', text: 'Тратьте Достаток и Славу: пир, лекарь, союзы, мир с врагами.' },
+  shelf: { id: 'shelf', target: 'shelf', title: 'Полка рода', text: 'Изобретения и реликвии. Нажмите на предмет: почтить, продать, подарить.' },
+  family: { id: 'family', target: 'family', title: 'Семья', text: 'Все живые родичи. Нажмите на лицо — узнаете характер и судьбу.' },
+  era: { id: 'era', target: 'era', title: 'Эпоха готова', text: 'Можно шагнуть дальше. Или задержаться и окрепнуть.' },
+  quarrel: { id: 'quarrel', target: 'stat-unity', title: 'Семья на грани', text: 'Единство низкое: пойдут ссоры и уходы. Поднимите его домашними делами и праздниками.' },
 };
-/** Which explanations should be shown now and have not been seen yet. */
+/** Tour steps due now and not seen yet; the first one is shown. */
 export function dueTips(s: GameState): Tip[] {
   if (s.phase !== 'play') return [];
   const seen = new Set(s.tips ?? []);
+  if (!seen.has('ask')) return [TIPS.ask];
+  if (s.flags.noTutorial) return [];
   const u = unlockedStats(s);
-  const out: Tip[] = [];
+  const out: Tip[] = [TIPS.crest, TIPS.goal, TIPS.focus, TIPS.advance];
   if (u.unity && s.turn >= 1) out.push(TIPS.unity);
   if (u.wealth && s.turn >= 1) out.push(TIPS.wealth);
-  if (u.knowledge) out.push(TIPS.knowledge);
+  if (u.knowledge) out.push(TIPS.knowledge, TIPS.inv);
   if (u.honor) out.push(TIPS.honor);
-  if ((s.inventions?.length ?? 0) + s.heirlooms.length >= 2 && s.turn >= 1) out.push(TIPS.shelf);
+  if (s.turn >= 1 && living(s).length >= 2) out.push(TIPS.family);
+  if ((s.inventions?.length ?? 0) + s.heirlooms.length >= 1 && s.turn >= 1) out.push(TIPS.shelf);
   if (u.wealth && s.turn >= 1 && SHOP.some((it) => !canBuy(s, it))) out.push(TIPS.shop);
+  if (s.eraReady) out.push(TIPS.era);
+  if (u.unity && s.stats.unity < 40 && s.turn >= 2) out.push(TIPS.quarrel);
   return out.filter((t) => !seen.has(t.id));
 }
+export function skipTour(prev: GameState): GameState { return { ...prev, tips: [...new Set([...(prev.tips ?? []), 'ask'])], flags: { ...prev.flags, noTutorial: true } }; }
+export function restartTour(prev: GameState): GameState { return { ...prev, tips: ['ask'], flags: { ...prev.flags, noTutorial: false } }; }
 export function markTip(prev: GameState, id: string): GameState { return { ...prev, tips: [...(prev.tips ?? []), id] }; }
 
 

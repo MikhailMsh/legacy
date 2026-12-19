@@ -253,6 +253,7 @@ export function Pause() {
           <button className="btn" onClick={() => s.manualSave()}><Icon name="save" size={16} /> Сохранить</button>
           <button className="btn" onClick={() => { s.continueGame(); s.showToast('Загружено последнее сохранение'); }}>Загрузить сохранение</button>
           <button className="btn" onClick={() => s.setOverlay('settings')}>Настройки</button>
+          {s.game && <button className="btn" onClick={() => { s.apply(E.restartTour, 'click'); s.setOverlay(null); }}>Пройти обучение заново</button>}
           {!confirm ? <button className="btn ghost" onClick={() => setConfirm(true)}>Выйти в главное меню</button>
             : <button className="btn danger" onClick={() => { s.manualSave(); s.toMenu(); }}>Сохранить и выйти</button>}
         </div>

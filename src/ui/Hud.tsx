@@ -20,7 +20,7 @@ function StatChip({ k, v, prev }: { k: StatKey; v: number; prev?: number }) {
   }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
   const low = (k === 'unity' && v <= 25) || (k === 'wealth' && v <= 10);
   return (
-    <div className={'stat' + (low ? ' low' : '')} data-tip={`${STAT_NAMES[k]}: ${STAT_DESC[k]}`}>
+    <div className={'stat' + (low ? ' low' : '')} data-tour={'stat-' + k} data-tip={`${STAT_NAMES[k]}: ${STAT_DESC[k]}`}>
       <StatIcon k={k} />
       <div className="stat-body">
         <span className="stat-name">{STAT_NAMES[k]}</span>
@@ -69,18 +69,18 @@ export function Hud() {
     <div className="hud">
       <div className="hud-top">
         <div className="left-col">
-        <div className="panel crest" data-era={g.era}>
+        <div className="panel crest" data-era={g.era} data-tour="crest">
           <div className="crest-emblem"><Icon name="crown" size={26} /></div>
           <div>
             <div className="crest-title era-font" data-tip={g.surnameWhy ?? "Титул рода растёт с Достатком и Славой: «Знатный род», «Дом», «Княжеский дом», в новое время — фамилия и «Династия»."}>{E.familyTitle(g)}</div>
             <div className="crest-sub">{era.name} · {era.epoch}</div>
             <div className="crest-sub">Год рода {g.year} · поколений: {gen} · глава: <b>{h.name}</b></div>
             <div className="era-law" data-tip={E.ERA_MECHANIC[g.era].desc}>Закон эпохи: <b>{E.ERA_MECHANIC[g.era].name}</b>{g.flags.plague && g.era === 3 ? ' · идёт мор' : ''}{g.era === 5 && g.market !== undefined ? ` · рынок: ${['обвал', 'спад', 'ровно', 'рост', 'бум'][g.market + 2]}` : ''}</div>
-            <div className="goal" data-tip={prog.label}>
+            <div className="goal" data-tour="goal" data-tip={prog.label}>
               <span className="goal-label">{g.era < 6 ? 'К новой эпохе' : 'Последняя цель'}</span>
               <b>{g.era < 6 ? `«${ERAS[g.era + 1].name}»` : g.flags.noAI ? 'Технология будущего' : 'Искусственный разум'}</b>
               <div className="era-progress"><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? `${es.keyBy ? '✓' : '○'} ${es.keyName} · изобр. ${Math.min(es.prep, es.prepNeed)}/${es.prepNeed} · ходы ${Math.min(es.turns, es.minTurns)}/${es.minTurns}` : g.flags.noAI ? 'Разум спит — выберите иной путь' : 'Создайте в «Изобретениях»'}</span></div>
-              {g.eraReady && <button className="btn primary era-go" disabled={blocked} onClick={() => act(E.proposeEra, 'click')}>Новая эпоха открыта — перейти?</button>}
+              {g.eraReady && <button data-tour="era" className="btn primary era-go" disabled={blocked} onClick={() => act(E.proposeEra, 'click')}>Новая эпоха открыта — перейти?</button>}
             </div>
           </div>
         </div>
@@ -96,9 +96,9 @@ export function Hud() {
           {!ust.wealth && <div className="stat muted small" style={{ minWidth: 200 }}>Показатели появятся, когда род чему-то научится</div>}
         </div>
         <div className="top-buttons">
-          <button className={'icon-btn' + (invOpen ? ' on' : '') + (canInvent ? ' ping' : '')} onClick={() => setInv(!invOpen)} data-tip="Изобретения: потратить Знания"><Icon name="bulb" /></button>
-          <button className={'icon-btn' + (shopOpen ? ' on' : '') + (!g.flags.shopOpened && E.unlockedStats(g).wealth && E.SHOP.some((it) => !E.canBuy(g, it)) ? ' ping' : '')} onClick={() => { if (!g.flags.shopOpened) act((s) => ({ ...s, flags: { ...s.flags, shopOpened: true } }), 'click'); setShop(!shopOpen); }} data-tip="Влияние: потратить достаток и славу"><Icon name="coin" /></button>
-          <button className="icon-btn" onClick={() => setOverlay('tree')} data-tip="Древо рода (T)"><Icon name="tree" /></button>
+          <button className={'icon-btn' + (invOpen ? ' on' : '') + (canInvent ? ' ping' : '')} onClick={() => setInv(!invOpen)} data-tour="inv" data-tip="Изобретения: потратить Знания"><Icon name="bulb" /></button>
+          <button className={'icon-btn' + (shopOpen ? ' on' : '') + (!g.flags.shopOpened && E.unlockedStats(g).wealth && E.SHOP.some((it) => !E.canBuy(g, it)) ? ' ping' : '')} onClick={() => { if (!g.flags.shopOpened) act((s) => ({ ...s, flags: { ...s.flags, shopOpened: true } }), 'click'); setShop(!shopOpen); }} data-tour="shop" data-tip="Влияние: потратить достаток и славу"><Icon name="coin" /></button>
+          <button className="icon-btn" onClick={() => setOverlay('tree')} data-tour="tree" data-tip="Древо рода (T)"><Icon name="tree" /></button>
           <button className="icon-btn" onClick={() => setOverlay('chronicle')} data-tip="Летопись и эпохи (L)"><Icon name="scroll" /></button>
           <button className="icon-btn" onClick={() => setOverlay('pause')} data-tip="Меню (Esc)"><Icon name="menu" /></button>
           <MuteButton />
@@ -111,7 +111,7 @@ export function Hud() {
       <InventionPanel />
 
       <div className="hud-bottom">
-        <div className="panel family-strip">
+        <div className="panel family-strip" data-tour="family">
           {alive.map((c) => {
             const a = E.ageOf(g, c);
             return (
@@ -125,7 +125,7 @@ export function Hud() {
         <div className="actions-col">
         <TurnReport />
         <div className="panel actions">
-          <div className="focus-row">
+          <div className="focus-row" data-tour="focus">
             {FOCUS_ORDER.map((k) => {
               const open = unl[k];
               return (
@@ -146,7 +146,7 @@ export function Hud() {
                 ? <><span>Прогноз достатка: <b className={gain.amount - E.upkeep(g) >= 0 ? 'inc' : 'exp'}>{gain.amount - E.upkeep(g) >= 0 ? '+' : ''}{gain.amount - E.upkeep(g)}</b></span><span className="muted">+{gain.amount} занятие · −{E.upkeep(g)} пропитание</span></>
                 : <><span>Прогноз: +{gain.amount} {STAT_NAMES[gain.stat].toLowerCase()}</span><span className="muted">достаток −{E.upkeep(g)} на пропитание</span></>}
             </div>
-            <button className="btn primary advance" disabled={blocked} onClick={() => advance()}>
+            <button className="btn primary advance" data-tour="advance" disabled={blocked} onClick={() => advance()}>
               Прожить 10 лет <Icon name="next" size={18} />
             </button>
           </div>
@@ -350,7 +350,7 @@ function RelicShelf() {
   if (!all.length) return null;
   const eras = [...new Set(all.map((r) => r.era))];
   return (
-    <div className={'panel relic-shelf' + (collapsed ? ' collapsed' : '')}>
+    <div className={'panel relic-shelf' + (collapsed ? ' collapsed' : '')} data-tour="shelf">
       <button className="shelf-title" onClick={() => setCollapsed(!collapsed)} data-tip="Все реликвии и изобретения рода">Полка рода · {all.length} {collapsed ? '▸' : '▾'}</button>
       {!collapsed && <div className="shelf-scroll">
         {eras.map((e) => (
