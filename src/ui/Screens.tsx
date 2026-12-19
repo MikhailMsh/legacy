@@ -100,7 +100,7 @@ export function Intro() {
                 <h2>{s.t}</h2>
         <p className="story">{s.p}</p>
                 <div className="row-end">
-          <button className="btn ghost" onClick={close}>Пропустить</button>
+          {INTRO.length > 1 && <button className="btn ghost" onClick={close}>Пропустить</button>}
           {i < INTRO.length - 1 ? <button className="btn primary" onClick={() => { audio.sfx('click'); setI(i + 1); }}>Далее</button> : <button className="btn primary" onClick={close}>Начать</button>}
         </div>
       </div>
