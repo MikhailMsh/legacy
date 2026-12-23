@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Sparkles } from '@react-three/drei';
+import { useStore } from '../store';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Character, FocusKind } from '../game/types';
@@ -55,6 +57,8 @@ interface Props {
 type Anim = 'Idle' | 'Walking_A' | 'Walking_C' | 'Interact' | 'Use_Item' | 'Cheer' | 'Sit_Floor_Idle' | 'PickUp' | 'Spellcasting';
 const WORK_ANIM: Record<FocusKind, Anim> = { hearth: 'Sit_Floor_Idle', craft: 'Use_Item', lore: 'Spellcasting', community: 'Interact' };
 
+const DOOR: XZ = [6.4, 1.4]; // past the open front edge of the house
+
 export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }: Props) {
   const root = useRef<THREE.Group>(null);
   const holder = useRef<THREE.Group>(null);
@@ -67,7 +71,8 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
   const anim = useRef<{ mixer: THREE.AnimationMixer; actions: Map<string, THREE.AnimationAction>; current?: THREE.AnimationAction } | null>(null);
   const height = 1.75 * look.scale;
 
-  const st = useRef({ target: null as XZ | null, spot: '', wait: Math.random() * 2, phase: Math.random() * 10, face: 0, atStation: null as FocusKind | null, layoutEra: -1, focus });
+  const glowing = useStore((x) => !!x.fx && x.fx.ids.includes(c.id));
+  const st = useRef({ trip: 'none' as 'none' | 'leaving' | 'gone' | 'returning', target: null as XZ | null, spot: '', wait: Math.random() * 2, phase: Math.random() * 10, face: 0, atStation: null as FocusKind | null, layoutEra: -1, focus });
 
   useEffect(() => () => { positions.delete(c.id); }, [c.id]);
   // load & attach the rigged model
@@ -109,7 +114,19 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
     const s = st.current;
     const L = LAYOUTS[era];
     const t = clock.elapsedTime + s.phase;
-    if (s.layoutEra !== era || s.focus !== focus) { s.layoutEra = era; s.focus = focus; s.wait = Math.random() * 0.8; s.target = null; }
+    // a journey: walk out past the edge of the house, vanish, come back later
+    const tr = useStore.getState().trip;
+    const onTrip = !!tr && tr.ids.includes(c.id);
+    if (onTrip && tr!.phase === 'out' && s.trip === 'none') { s.trip = 'leaving'; s.target = DOOR; s.atStation = null; s.wait = 0; }
+    if (onTrip && tr!.phase === 'away' && s.trip !== 'gone') { s.trip = 'gone'; g.visible = false; g.position.set(DOOR[0], 0, DOOR[1]); }
+    if (onTrip && tr!.phase === 'back' && s.trip !== 'returning' && s.trip !== 'none') {
+      s.trip = 'returning'; g.visible = true; g.position.set(DOOR[0], 0, DOOR[1]);
+      s.target = L.wander[Math.floor(Math.random() * L.wander.length)]; s.atStation = null; s.wait = 0;
+    }
+    if (s.trip === 'gone') { anim.current?.mixer.update(dt); return; }
+    if (s.trip === 'leaving' && Math.hypot(DOOR[0] - g.position.x, DOOR[1] - g.position.z) < 0.35) { s.trip = 'gone'; g.visible = false; }
+    if (!onTrip && s.trip !== 'none' && s.trip !== 'returning') { s.trip = 'none'; g.visible = true; }
+    if ((s.layoutEra !== era || s.focus !== focus) && s.trip === 'none') { s.layoutEra = era; s.focus = focus; s.wait = Math.random() * 0.8; s.target = null; }
     if (selected) { s.target = null; s.wait = 1.5; }
     if (!s.target) {
       s.wait -= dt;
@@ -127,8 +144,10 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
     if (s.target) {
       const dx = s.target[0] - g.position.x, dz = s.target[1] - g.position.z;
       const d = Math.hypot(dx, dz);
-      const speed = (elder ? 0.55 : child ? 1.0 : 0.95) * dt * 1.2;
-      if (d < 0.12 || (d < 0.6 && s.wait < -4)) {
+      const speed = (elder ? 0.55 : child ? 1.0 : 0.95) * dt * (s.trip === 'leaving' ? 2.6 : s.trip === 'returning' ? 1.6 : 1.2);
+      if (s.trip === 'leaving') { /* keep walking to the edge */ }
+      if (s.trip !== 'leaving' && (d < 0.12 || (d < 0.6 && s.wait < -4))) {
+        if (s.trip === 'returning') s.trip = 'none';
         s.target = null;
         s.wait = s.atStation ? 6 + Math.random() * 8 : 3 + Math.random() * 5;
         if (s.atStation) { const sp = L.stations[s.atStation].pos; s.face = Math.atan2(sp[0] - g.position.x, sp[1] - g.position.z); }
@@ -142,8 +161,10 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
       }
     }
     // keep a little personal space and stay out of the fire and furniture
-    const [nx, nz] = steer(c.id, g.position.x, g.position.z, era, dt, moving);
-    g.position.x = Math.max(-4.5, Math.min(4.6, nx)); g.position.z = Math.max(-4.5, Math.min(4.6, nz));
+    if (s.trip === 'none') {
+      const [nx, nz] = steer(c.id, g.position.x, g.position.z, era, dt, moving);
+      g.position.x = Math.max(-4.5, Math.min(4.6, nx)); g.position.z = Math.max(-4.5, Math.min(4.6, nz));
+    }
     positions.set(c.id, { x: g.position.x, z: g.position.z });
     const targetRot = selected ? Math.PI / 4 : s.face;
     let diff = targetRot - g.rotation.y;
@@ -151,7 +172,8 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
     g.rotation.y += diff * Math.min(1, dt * 6);
 
     // animation state machine
-    if (selected) play('Cheer');
+    const fx = useStore.getState().fx;
+    if (selected || (fx && fx.ids.includes(c.id) && performance.now() < fx.until && !moving)) play('Cheer');
     else if (moving) play(elder ? 'Walking_C' : 'Walking_A', elder ? 0.8 : child ? 1.2 : 1);
     else if (s.atStation) play((elder || child) && s.atStation === 'hearth' ? 'Sit_Floor_Idle' : WORK_ANIM[s.atStation]);
     else play('Idle');
@@ -174,6 +196,7 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
       )}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.075, 0]} material={mat('#000000', { basic: true, opacity: 0.28 })}><circleGeometry args={[0.36 * look.scale, 18]} /></mesh>
       <group ref={holder} position={[0, 0.06, 0]} />
+      {glowing && <Sparkles count={40} scale={[1.2, height + 0.6, 1.2]} position={[0, height / 2, 0]} size={4} speed={0.8} color="#ffd77a" />}
       {isHead && (
         <group ref={crown} position={[0, height + 0.25, 0]}>
           <mesh material={mat('#ffd76a', { metal: 0.8, rough: 0.25, emissive: '#b8860b', ei: 0.8 })}><octahedronGeometry args={[0.09, 0]} /></mesh>

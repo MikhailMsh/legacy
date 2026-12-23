@@ -356,3 +356,29 @@ describe('тексты эпох', () => {
     expect(eventDef('raid', 4).text).toContain('грабят');
   });
 });
+
+describe('дела десятилетия', () => {
+  it('стройка удешевляет пропитание и ограничена тремя уровнями', () => {
+    let s = clear(begin(61));
+    s = { ...s, turn: 2, flags: { ...s.flags, hunt: true, did_craft: true }, stats: { ...s.stats, wealth: 400 } };
+    for (let i = 0; i < 3; i++) { s = clear(E.advanceTurn(E.chooseDeed(s, 'build'))); }
+    expect(s.house?.[s.era]).toBe(3);
+    expect(E.deedStatus(s, 'build').ok).toBe(false);
+    expect(E.upkeep(s)).toBeLessThan(E.upkeep({ ...s, house: {} }));
+  });
+  it('поход приносит итог и не повторяется два раза подряд', () => {
+    let seen = 0;
+    for (const seed of [71, 72, 73, 74, 75]) {
+      let s = clear(begin(seed));
+      s = { ...s, turn: 3 };
+      for (let i = 0; i < 6 && !E.deedStatus(s, 'explore').ok; i++) s = clear(E.advanceTurn(s));
+      if (!E.deedStatus(s, 'explore').ok) continue;
+      s = E.advanceTurn(E.chooseDeed(s, 'explore'));
+      expect(s.lastDeed?.kind).toBe('explore');
+      expect(s.lastDeed?.text.length).toBeGreaterThan(10);
+      expect(E.deedStatus(clear(s), 'explore').ok).toBe(false);
+      seen++;
+    }
+    expect(seen).toBeGreaterThan(0);
+  });
+});

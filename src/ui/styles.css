@@ -482,3 +482,39 @@ body { font-size: 14px; }
 .run-body p { margin: 0 0 8px; }
 .run-why { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--gold-dim); }
 .run-body ul { margin: 4px 0 8px; padding-left: 18px; } .run-body li { margin: 3px 0; line-height: 1.35; }
+
+/* Deeds of the decade */
+.deed-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; margin-bottom: 6px; }
+.deed-title { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-dim); padding: 0 6px; white-space: nowrap; }
+.deed { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 6px; align-items: center; text-align: left; flex: 1; min-width: 0; background: rgba(0,0,0,.25); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; color: var(--ink); cursor: pointer; transition: all .2s; }
+.deed i { grid-row: 1 / span 2; font-style: normal; font-size: 18px; }
+.deed b { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deed span { font-size: 11px; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.deed:hover:not(:disabled) { border-color: var(--gold-dim); transform: translateY(-1px); }
+.deed.on { border-color: var(--gold); background: rgba(240,190,90,.16); box-shadow: 0 0 14px rgba(240,190,90,.35); }
+.deed.off { opacity: .45; cursor: default; }
+
+/* The road */
+.travel { position: fixed; inset: 0; z-index: 55; pointer-events: none; }
+.travel.leaving { background: linear-gradient(90deg, transparent 60%, rgba(0,0,0,.35)); animation: tvfade 2.6s ease-in forwards; }
+@keyframes tvfade { from { opacity: 0; } }
+.travel-card { pointer-events: auto; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(620px, 92vw); border-radius: 14px; overflow: hidden; border: 1px solid var(--gold-dim); background: #1b140c; box-shadow: 0 20px 60px rgba(0,0,0,.7); animation: tvin .6s cubic-bezier(.2,.9,.25,1.2); }
+@keyframes tvin { from { opacity: 0; transform: translate(-50%, -44%) scale(.94); } }
+.travel-band { position: relative; height: 170px; background: linear-gradient(var(--sky), color-mix(in srgb, var(--sky) 60%, #f0c070)); overflow: hidden; }
+.tb-sun { position: absolute; width: 60px; height: 60px; border-radius: 50%; right: 18%; top: 22px; background: radial-gradient(#fff3c4, #f0b85a 60%, transparent 70%); animation: tbsun 9s linear infinite; }
+@keyframes tbsun { to { transform: translateY(30px); opacity: .6; } }
+.tb-layer { position: absolute; left: 0; right: 0; bottom: 0; background-repeat: repeat-x; animation: tbscroll linear infinite; }
+.tb-layer.far { height: 110px; opacity: .45; animation-duration: 26s; background-size: 420px 110px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 420 110'%3E%3Cpath d='M0 110 L0 70 L60 30 L120 64 L190 20 L260 60 L330 34 L420 70 L420 110Z' fill='%23000' fill-opacity='.55'/%3E%3C/svg%3E"); }
+.tb-layer.mid { height: 80px; animation-duration: 14s; background-size: 300px 80px; background-color: transparent; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 300 80'%3E%3Cpath d='M0 80 L0 50 Q40 20 80 46 T160 40 T240 48 T300 50 L300 80Z' fill='%23000' fill-opacity='.4'/%3E%3Ccircle cx='70' cy='30' r='12' fill='%23000' fill-opacity='.35'/%3E%3Crect x='68' y='36' width='4' height='14' fill='%23000' fill-opacity='.35'/%3E%3Ccircle cx='210' cy='26' r='15' fill='%23000' fill-opacity='.35'/%3E%3Crect x='207' y='34' width='5' height='16' fill='%23000' fill-opacity='.35'/%3E%3C/svg%3E"); }
+.tb-layer.near { height: 34px; animation-duration: 6s; background-size: 160px 34px; background-color: var(--land); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 160 34'%3E%3Cpath d='M10 10 l3 -6 l3 6z M90 8 l4 -7 l4 7z' fill='%23000' fill-opacity='.25'/%3E%3C/svg%3E"); }
+@keyframes tbscroll { from { background-position-x: 0; } to { background-position-x: -840px; } }
+.tb-layer.mid { animation-name: tbscroll2; } @keyframes tbscroll2 { to { background-position-x: -600px; } }
+.tb-layer.near { animation-name: tbscroll3; } @keyframes tbscroll3 { to { background-position-x: -640px; } }
+.tb-walkers { position: absolute; left: 38%; bottom: 26px; display: flex; gap: 10px; }
+.tb-walkers i { display: block; width: 14px; height: 34px; position: relative; animation: tbwalk .5s ease-in-out infinite alternate; }
+.tb-walkers i::before { content: ''; position: absolute; left: 3px; top: 0; width: 9px; height: 9px; border-radius: 50%; background: #120c06; }
+.tb-walkers i::after { content: ''; position: absolute; left: 2px; top: 10px; width: 10px; height: 22px; border-radius: 5px 5px 2px 2px; background: #120c06; }
+@keyframes tbwalk { to { transform: translateY(-3px) rotate(3deg); } }
+.travel-text { padding: 14px 20px 18px; text-align: center; }
+.travel-text p { min-height: 46px; font-size: 16px; line-height: 1.45; margin: 6px 0 14px; opacity: .6; transition: opacity .5s; }
+.travel-text p.show { opacity: 1; }

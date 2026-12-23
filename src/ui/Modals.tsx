@@ -177,7 +177,8 @@ function FinaleCard({ g }: { g: GameState }) {
 
 export function QueueModal() {
   const g = useStore((s) => s.game);
-  if (!g || g.phase !== 'play' || !g.queue.length) return null;
+  const trip = useStore((s) => s.trip);
+  if (!g || g.phase !== 'play' || !g.queue.length || (trip && trip.phase !== 'back')) return null;
   const p = g.queue[0];
   const body = p.kind === 'event' ? <EventCard g={g} p={p} />
     : p.kind === 'marriage' ? <MarriageCard g={g} p={p} />
@@ -192,7 +193,8 @@ export function StoryCard() {
   const story = useStore((s) => s.story);
   const close = useStore((s) => s.closeStory);
   const g = useStore((s) => s.game);
-  if (!story || !g) return null;
+  const trip = useStore((s) => s.trip);
+  if (!story || !g || (trip && trip.phase !== 'back')) return null;
   const people = story.ids.map((id) => g.characters[id]).filter(Boolean);
   return (
     <div className="modal-wrap dim">
@@ -214,7 +216,8 @@ export function TipCard() {
   const story = useStore((s) => s.story);
   const losses = useStore((s) => s.losses);
   const apply = useStore((s) => s.apply);
-  const tip = g && !story && !losses.length && !g.queue.length ? E.dueTips(g)[0] : undefined;
+  const trip = useStore((s) => s.trip);
+  const tip = g && !story && !losses.length && !g.queue.length && !trip ? E.dueTips(g)[0] : undefined;
   const [rect, setRect] = useState<DOMRect | null>(null);
   useEffect(() => {
     if (!tip?.target) { setRect(null); return; }
@@ -273,8 +276,11 @@ export function TipCard() {
   );
 }
 
+const NO_LOSSES: never[] = [];
 export function LossCard() {
-  const losses = useStore((s) => s.losses);
+  const trip = useStore((s) => s.trip);
+  const allLosses = useStore((s) => s.losses);
+  const losses = trip && trip.phase !== 'back' ? NO_LOSSES : allLosses;
   const close = useStore((s) => s.closeLosses);
   const g = useStore((s) => s.game);
   const story = useStore((s) => s.story);
@@ -322,6 +328,36 @@ export function TimeWarp() {
         <span className="warp-line" />
         <h1 className="era-font">{ERAS[w.to].name}</h1>
       </div>
+    </div>
+  );
+}
+
+const TRIP_SKY = ['#3a2a3f', '#6b5a3a', '#4a6a8a', '#3d4a5e', '#5a5048', '#2f4a6a', '#0d1630'];
+const TRIP_LAND = ['#4a3a2a', '#6a7a3a', '#8a7a4a', '#3a5a32', '#4a4a44', '#3a5a4a', '#2a2a48'];
+/** The road: while the party is away, a strip of landscape scrolls by, then the outcome of the journey. */
+export function TravelCard() {
+  const trip = useStore((s) => s.trip);
+  const endTrip = useStore((s) => s.endTrip);
+  const [ready, setReady] = useState(false);
+  useEffect(() => { setReady(false); if (trip?.phase === 'away') { const t = setTimeout(() => setReady(true), 1800); return () => clearTimeout(t); } }, [trip?.phase]);
+  if (!trip || trip.phase === 'back') return null;
+  const e = trip.era;
+  return (
+    <div className={'travel' + (trip.phase === 'out' ? ' leaving' : '')}>
+      {trip.phase === 'away' && (
+        <div className="travel-card">
+          <div className="travel-band" style={{ ['--sky' as string]: TRIP_SKY[e], ['--land' as string]: TRIP_LAND[e] }}>
+            <div className="tb-sun" />
+            <div className="tb-layer far" /><div className="tb-layer mid" /><div className="tb-layer near" />
+            <div className="tb-walkers">{trip.ids.map((id, i) => <i key={id} style={{ animationDelay: `${i * 0.18}s` }} />)}{!trip.ids.length && <i />}</div>
+          </div>
+          <div className="travel-text">
+            <div className="modal-kicker">{trip.name} · 10 лет в пути</div>
+            <p className={ready ? 'show' : ''}>{ready ? trip.text : 'Дорога, дорога, дорога…'}</p>
+            <button className="btn primary" disabled={!ready} onClick={endTrip}>Вернуться домой</button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

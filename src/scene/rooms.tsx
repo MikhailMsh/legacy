@@ -1,5 +1,5 @@
 import { useStore } from '../store';
-import { EARNED } from './earned';
+import { BUILD, EARNED } from './earned';
 import { createContext, useContext, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Sparkles } from '@react-three/drei';
@@ -708,10 +708,37 @@ function Future(_: { pr: Progress }) {
   );
 }
 
+/** Grows a newly earned thing into the room with a springy ease and a burst of sparks. */
+function PopIn({ children, p }: { children: ReactNode; p: [number, number, number] }) {
+  const ref = useRef<THREE.Group>(null);
+  const t = useRef(0);
+  const sp = useRef<THREE.Group>(null);
+  useFrame((_, dt) => {
+    if (!ref.current) return;
+    t.current += dt;
+    const k = Math.min(1, t.current / 0.7);
+    const c1 = 1.70158, c3 = c1 + 1; // ease-out-back
+    const e = 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2);
+    ref.current.scale.setScalar(Math.max(0.001, e));
+    if (sp.current) sp.current.visible = t.current < 1.8;
+  });
+  return (
+    <>
+      <group ref={ref} position={p}><group position={[-p[0], -p[1], -p[2]]}>{children}</group></group>
+      <group ref={sp}><Sparkles count={30} scale={[1.4, 1.6, 1.4]} position={[p[0], p[1] + 0.8, p[2]]} size={5} speed={1.2} color="#ffe2a0" /></group>
+    </>
+  );
+}
 function EarnedDecor({ era }: { era: number }) {
   const g = useStore((s) => s.game);
   if (!g) return null;
-  return <>{(EARNED[era] ?? []).filter((e) => e.when(g)).map((e, i) => <GltfProp key={e.n + i} name={e.n} p={e.p} h={e.h} r={[0, e.r ?? 0, 0]} />)}</>;
+  const built = (BUILD[era] ?? []).slice(0, g.house?.[era] ?? 0);
+  return (
+    <>
+      {(EARNED[era] ?? []).filter((e) => e.when(g)).map((e, i) => <PopIn key={e.n + i} p={e.p}><GltfProp name={e.n} p={e.p} h={e.h} r={[0, e.r ?? 0, 0]} /></PopIn>)}
+      {built.map((e, i) => <PopIn key={'b' + e.n + i} p={e.p}><GltfProp name={e.n} p={e.p} h={e.h} r={[0, e.r ?? 0, 0]} /></PopIn>)}
+    </>
+  );
 }
 
 export function EraRoom({ era, pr }: { era: number; pr: Progress }) {

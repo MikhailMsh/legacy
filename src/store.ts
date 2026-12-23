@@ -64,6 +64,9 @@ interface Store {
   toast: string | null;
   story: { title: string; text: string; ids: string[]; chips: { text: string; good: boolean }[] } | null;
   warp: { from: number; to: number; key: number } | null;
+  trip: { phase: 'out' | 'away' | 'back'; ids: string[]; name: string; text?: string; ok?: boolean; era: number } | null;
+  fx: { ids: string[]; kind: 'teach' | 'build'; until: number } | null;
+  endTrip: () => void;
   loading: number;
   closeStory: () => void;
   hasSave: boolean;
@@ -76,6 +79,7 @@ interface Store {
   continueGame: () => void;
   apply: (fn: (g: GameState) => GameState, sound?: Parameters<typeof audio.sfx>[0]) => void;
   advance: (focus?: FocusKind) => void;
+  advanceNow: (focus?: FocusKind) => void;
   setFocus: (f: FocusKind) => void;
   select: (id: string | null) => void;
   setRelic: (h: RelicRef | null) => void;
@@ -109,6 +113,8 @@ export const useStore = create<Store>((set, get) => ({
   toast: null,
   story: null,
   warp: null,
+  trip: null,
+  fx: null,
   loading: 0,
   closeStory: () => { audio.sfx('click'); set({ story: null }); },
   hasSave: !!loadGame(),
@@ -158,8 +164,25 @@ export const useStore = create<Store>((set, get) => ({
     set({ game: next, selectedId: sel && next.characters[sel]?.status === 'alive' ? sel : null, hasSave: true });
   },
   advance: (focus) => {
+    const g = get().game; if (!g || !E.canAdvance(g) || get().trip) return;
+    // a journey: the party walks out of the house first, then the decade passes while they are on the road
+    if (g.deed === 'explore' && E.deedStatus(g, 'explore').ok) {
+      set({ trip: { phase: 'out', ids: E.explorersFor(g).map((c) => c.id), name: E.deedStatus(g, 'explore').name, era: g.era } });
+      audio.sfx('click');
+      setTimeout(() => {
+        get().advanceNow(focus);
+        const n = get().game; const d = n?.lastDeed;
+        const t = get().trip;
+        if (t) set({ trip: { ...t, phase: 'away', text: d?.text, ok: d?.ok } });
+      }, 2600);
+      return;
+    }
+    get().advanceNow(focus);
+  },
+  advanceNow: (focus) => {
     const g = get().game; if (!g || !E.canAdvance(g)) return;
     const next = E.advanceTurn(g, focus);
+    if (next.lastDeed && next.lastDeed.kind !== 'explore') { set({ fx: { ids: next.lastDeed.ids, kind: next.lastDeed.kind, until: performance.now() + 4500 } }); setTimeout(() => set({ fx: null }), 4600); }
     const died = Object.values(next.characters).some((c) => c.status === 'dead' && g.characters[c.id]?.status === 'alive');
     const born = Object.keys(next.characters).length > Object.keys(g.characters).length;
     audio.sfx(died ? 'death' : born ? 'birth' : 'turn');
@@ -172,6 +195,13 @@ export const useStore = create<Store>((set, get) => ({
     const decor = newlyEarned(g, next);
     if (decor.length) setTimeout(() => get().showToast(`В доме появилось: ${decor.map((d) => `${d.name} (${d.why})`).join(', ')}`), 1500);
     set({ game: next, focusPicker: null, selectedId: get().selectedId && next.characters[get().selectedId!]?.status === 'alive' ? get().selectedId : null });
+  },
+  endTrip: () => {
+    const t = get().trip; if (!t) return;
+    const g = get().game;
+    const back = t.ids.filter((id) => g?.characters[id]?.status === 'alive');
+    set({ trip: { ...t, phase: 'back', ids: back } });
+    setTimeout(() => { if (get().trip?.phase === 'back') set({ trip: null }); }, 4000);
   },
   setFocus: (f) => { audio.sfx('click'); get().apply((g) => E.setFocus(g, f)); },
   select: (id) => { if (id) audio.sfx('click'); set({ selectedId: id, relic: null, shop: false, inv: false }); },

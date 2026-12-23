@@ -242,7 +242,7 @@ export const diff = (s: GameState) => DIFF[s.difficulty ?? 'normal'];
 
 export function upkeep(s: GameState) {
   const n = living(s).length;
-  return Math.round(n * 1.2 * diff(s).upkeep * invMult(s, 'upkeep'));
+  return Math.round(n * 1.2 * diff(s).upkeep * invMult(s, 'upkeep') * (1 - 0.08 * houseLevel(s)));
 }
 
 export function canAdvance(s: GameState) { return s.phase === 'play' && s.queue.length === 0; }
@@ -413,7 +413,11 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   s.flags['did_' + s.focus] = true;
   (s.focusTurns ??= {})[s.focus] = (s.focusTurns[s.focus] ?? 0) + 1;
   const g = focusGain(s, s.focus);
+  const deed = s.deed && deedStatus(prev, s.deed).ok ? s.deed : undefined;
+  s.deed = undefined; s.lastDeed = undefined;
+  if (deed === 'explore') g.amount = Math.max(1, Math.round(g.amount * 0.75)); // two pairs of hands are on the road
   addStat(s, g.stat, g.amount, `Занятие: ${ERAS[s.era].focusNames[s.focus]}`);
+  if (deed) doDeed(s, deed, lines);
   if (unlockedFocus(s).lore) addStat(s, 'knowledge', 1); // once the family records things, time itself teaches a little
   addStat(s, 'wealth', -upkeep(s), `Пропитание (${living(s).length} чел.)`);
   withSrc('Традиции', () => applyTraditions(s));
@@ -1566,6 +1570,7 @@ export const TIPS: Record<string, Tip> = {
   shelf: { id: 'shelf', target: 'shelf', title: 'Полка рода', text: 'Изобретения и реликвии. Нажмите на предмет: почтить, продать, подарить.' },
   family: { id: 'family', target: 'family', title: 'Семья', text: 'Все живые родичи. Нажмите на лицо — узнаете характер и судьбу.' },
   era: { id: 'era', target: 'era', title: 'Эпоха готова', text: 'Можно шагнуть дальше. Или задержаться и окрепнуть.' },
+  deeds: { id: 'deeds', target: 'deeds', title: 'Дело десятилетия', text: 'Кроме работы, род может взяться за одно дело: поход, стройку или учёбу. Нажмите, чтобы выбрать.' },
   quarrel: { id: 'quarrel', target: 'stat-unity', title: 'Семья на грани', text: 'Единство низкое: пойдут ссоры и уходы. Поднимите его домашними делами и праздниками.' },
 };
 /** Tour steps due now and not seen yet; the first one is shown. */
@@ -1583,6 +1588,7 @@ export function dueTips(s: GameState): Tip[] {
   if (s.turn >= 1 && living(s).length >= 2) out.push(TIPS.family);
   if ((s.inventions?.length ?? 0) + s.heirlooms.length >= 1 && s.turn >= 1) out.push(TIPS.shelf);
   if (u.wealth && s.turn >= 1 && SHOP.some((it) => !canBuy(s, it))) out.push(TIPS.shop);
+  if (s.turn >= 1) out.push(TIPS.deeds);
   if (s.eraReady) out.push(TIPS.era);
   if (u.unity && s.stats.unity < 40 && s.turn >= 2) out.push(TIPS.quarrel);
   return out.filter((t) => !seen.has(t.id));
@@ -1660,4 +1666,92 @@ export function sagaOf(s: GameState): string[] {
   const last = s.characters[s.headId];
   if (last) out.push(`Последним главой ${s.ending?.kind === 'extinct' ? 'рода был' : 'стал'}${last.sex === 'f' ? 'а' : ''} ${last.name} — ${s.heads.length}-${s.heads.length % 10 === 3 ? 'й' : 'й'} по счёту. Наследие уложилось в ${s.year} лет и ${(s.inventions ?? []).length + s.heirlooms.length} предметов на полке.`);
   return out;
+}
+
+
+// ───────── Deeds of the decade: one optional undertaking beside the family's work ─────────
+export type DeedKind = 'explore' | 'build' | 'teach';
+export const DEED_NAMES: Record<DeedKind, string[]> = {
+  explore: ['Поход за перевал', 'Разведать земли', 'Плавание за море', 'Паломничество', 'Экспедиция', 'Путешествие', 'Полёт на орбиту'],
+  build: ['Утеплить пещеру', 'Новые стены', 'Перестроить дом', 'Расширить дом', 'Провести водопровод', 'Ремонт', 'Умный дом'],
+  teach: ['Учить охоте', 'Учить знакам', 'Отдать в учение', 'Учить грамоте', 'Учитель на дому', 'Репетиторы', 'Нейрообучение'],
+};
+export const DEED_ICON: Record<DeedKind, string> = { explore: '🧭', build: '🔨', teach: '📜' };
+export const DEED_DESC: Record<DeedKind, string> = {
+  explore: 'Двое уходят на 10 лет. Работа −25%. Вернутся с находкой — или не вернутся.',
+  build: 'Дом крепче: пропитание −8% навсегда, +Единство. До 3 раз за эпоху.',
+  teach: 'Подросток получает черту и любовь к роду.',
+};
+export function houseLevel(s: GameState) { return s.house?.[s.era] ?? 0; }
+const deedCost = (s: GameState, k: DeedKind): { stat?: StatKey; n: number } =>
+  k === 'build' ? { stat: 'wealth', n: Math.round((14 + 10 * houseLevel(s)) * (1 + s.era * 0.25)) }
+  : k === 'teach' ? { stat: 'knowledge', n: 6 + s.era * 3 } : { n: 0 };
+export function explorersFor(s: GameState) { return explorers(s); }
+function explorers(s: GameState) {
+  const adults = living(s).filter((c) => ageOf(s, c) >= 16 && ageOf(s, c) < 55 && !c.trial);
+  const pool = adults.filter((c) => c.id !== s.headId);
+  return (pool.length ? pool : []).sort((a, b) => (b.traits.includes('restless') || b.traits.includes('brave') ? 1 : 0) - (a.traits.includes('restless') || a.traits.includes('brave') ? 1 : 0) || ageOf(s, a) - ageOf(s, b)).slice(0, 2);
+}
+const pupil = (s: GameState) => living(s).filter((c) => c.blood && ageOf(s, c) >= 6 && ageOf(s, c) < 16).sort((a, b) => ageOf(s, b) - ageOf(s, a))[0];
+export function deedStatus(s: GameState, k: DeedKind): { ok: boolean; why?: string; cost: string; name: string } {
+  const c = deedCost(s, k);
+  const cost = c.stat ? `−${c.n} ${STAT_NAMES[c.stat].toLowerCase()}` : 'бесплатно';
+  const name = DEED_NAMES[k][s.era];
+  const u = unlockedStats(s);
+  let why: string | undefined;
+  if (k === 'explore') { if (s.turn < 1) why = 'Сначала обжиться'; else if (!explorers(s).length) why = 'Некому идти'; else if (s.flags.explored_last) why = 'Ходоки ещё отдыхают'; }
+  if (k === 'build') { if (!u.wealth) why = 'Откроется с Достатком'; else if (houseLevel(s) >= 3) why = 'Дом уже лучший в эпохе'; else if (s.stats.wealth < c.n) why = `Нужно ${c.n} достатка`; }
+  if (k === 'teach') { if (!u.knowledge) why = 'Откроется со Знаниями'; else if (!pupil(s)) why = 'Нет подростка 6–15 лет'; else if (s.stats.knowledge < c.n) why = `Нужно ${c.n} знаний`; }
+  return { ok: !why, why, cost, name };
+}
+export function chooseDeed(prev: GameState, k: DeedKind | undefined): GameState {
+  if (k && !deedStatus(prev, k).ok) return prev;
+  return { ...prev, deed: prev.deed === k ? undefined : k };
+}
+function doDeed(s: GameState, k: DeedKind, lines: string[]) {
+  const name = DEED_NAMES[k][s.era];
+  const c = deedCost(s, k);
+  if (c.stat) addStat(s, c.stat, -c.n, `Дело: ${name}`);
+  s.flags.explored_last = k === 'explore';
+  const mul = 1 + s.era * 0.35;
+  if (k === 'build') {
+    s.house = { ...(s.house ?? {}), [s.era]: houseLevel(s) + 1 };
+    addStat(s, 'unity', 3);
+    const text = `Дом стал крепче (уровень ${houseLevel(s)} из 3): пропитание дешевле на ${8 * houseLevel(s)}%.`;
+    lines.push(`${name}: ${text}`);
+    s.lastDeed = { kind: k, name, text, ok: true, ids: [], year: s.year };
+    return;
+  }
+  if (k === 'teach') {
+    const p = pupil(s)!;
+    const options = (['curious', 'skilled', 'wise', 'kind', 'brave', 'strong'] as TraitId[]).filter((t) => !p.traits.includes(t));
+    let text: string;
+    if (options.length && p.traits.length < 3) {
+      const t = pick(s, options); p.traits.push(t);
+      text = `${p.name}: новая черта — «${TRAITS[t].name}».`;
+    } else { addStat(s, 'knowledge', 4); text = `${p.name} учится легко: +4 знания.`; }
+    p.loyalty = clamp(p.loyalty + 15, -100, 100);
+    addStat(s, 'unity', 2);
+    lines.push(`${name}: ${text}`);
+    s.lastDeed = { kind: k, name, text, ok: true, ids: [p.id], year: s.year };
+    return;
+  }
+  // explore: a journey with an uncertain end
+  const party = explorers(s);
+  const names = party.map((x) => x.name).join(' и ');
+  const r = rand(s);
+  const danger = 0.12 * diff(s).risk;
+  let text: string; let ok = true;
+  if (r < danger) {
+    const v = pick(s, party);
+    if (rand(s) < 0.5 || s.era >= 5) { text = `${v.name} не вернул${v.sex === 'm' ? 'ся' : 'ась'} из пути.`; killCharacter(s, v, 'погиб' + (v.sex === 'm' ? '' : 'ла') + ' в пути'); }
+    else { if (!v.traits.includes('frail')) v.traits.push('frail'); text = `${v.name} вернул${v.sex === 'm' ? 'ся' : 'ась'} больн${v.sex === 'm' ? 'ым' : 'ой'}: дорога забрала здоровье.`; }
+    ok = false;
+  } else if (r < danger + 0.28) { const n = Math.round((12 + rand(s) * 12) * mul); addStat(s, 'wealth', n, `Дело: ${name}`); text = `Нашли богатые места: +${n} достатка.`; }
+  else if (r < danger + 0.5) { const n = Math.round((7 + rand(s) * 7) * mul); addStat(s, 'knowledge', n); text = `Видели, как живут другие: +${n} знаний.`; }
+  else if (r < danger + 0.66 && unlockedStats(s).honor) { const n = Math.round(6 * (1 + s.era * 0.2)); addStat(s, 'honor', n); text = `Подружились с чужими людьми: +${n} славы.`; }
+  else if (r < danger + 0.74 && unownedRelics(s).length) { const rid = pick(s, unownedRelics(s)); s.heirlooms.push({ id: rid, year: s.year, era: s.era, by: party[0].name }); text = `Принесли диковину: «${HEIRLOOMS[rid].name}». Она встала на полку.`; }
+  else { addStat(s, 'unity', 3); text = 'Вернулись ни с чем, но с рассказами на всю зиму: +3 единства.'; }
+  lines.push(`${name}: ${names} — ${text}`);
+  s.lastDeed = { kind: k, name, text: `${names}. ${text}`, ok, ids: party.map((x) => x.id), year: s.year };
 }

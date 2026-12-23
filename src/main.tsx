@@ -34,3 +34,4 @@ createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictM
 
 // test hook for automated browser checks
 (window as unknown as { __legacy: typeof useStore }).__legacy = useStore;
+if (import.meta.env.DEV) import('./game/engine').then((E) => { (window as unknown as { __E: typeof E }).__E = E; });

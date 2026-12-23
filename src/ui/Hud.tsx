@@ -124,6 +124,7 @@ export function Hud() {
         </div>
         <div className="actions-col">
         <TurnReport />
+        <DeedBar />
         <div className="panel actions">
           <div className="focus-row" data-tour="focus">
             {FOCUS_ORDER.map((k) => {
@@ -159,10 +160,11 @@ export function Hud() {
 
 function TurnReport() {
   const g = useStore((s) => s.game)!;
+  const trip = useStore((s) => s.trip);
   const [hiddenKey, setHiddenKey] = useState('');
   const [open, setOpen] = useState(false);
   const key = `${g.turn}:${g.lastResult?.text ?? ''}`;
-  if (hiddenKey === key || !g.lastSummary || g.queue.length || g.turn === 0) return null;
+  if (hiddenKey === key || !g.lastSummary || g.queue.length || g.turn === 0 || trip) return null;
   const L = g.lastLedger;
   const sum = (xs: { v: number }[]) => xs.reduce((a, x) => a + x.v, 0);
   const row = (x: { src: string; v: number }, i: number) => <li key={i} className={x.v >= 0 ? 'inc' : 'exp'}><span>{x.src}</span><b>{x.v > 0 ? '+' : ''}{x.v}</b></li>;
@@ -479,5 +481,29 @@ export function MuteButton({ floating = false }: { floating?: boolean }) {
         {muted ? <path d="M16 9l5 6M21 9l-5 6" /> : <path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11" />}
       </svg>
     </button>
+  );
+}
+
+
+/** One optional undertaking for the decade, beside the family's work. */
+function DeedBar() {
+  const g = useStore((s) => s.game);
+  const apply = useStore((s) => s.apply);
+  if (!g || g.turn < 1) return null;
+  const kinds: E.DeedKind[] = ['explore', 'build', 'teach'];
+  return (
+    <div className="panel deed-bar" data-tour="deeds">
+      <span className="deed-title">Дело десятилетия</span>
+      {kinds.map((k) => {
+        const st = E.deedStatus(g, k);
+        const on = g.deed === k;
+        return (
+          <button key={k} className={'deed' + (on ? ' on' : '') + (!st.ok ? ' off' : '')} disabled={!st.ok && !on}
+            onClick={() => apply((s) => E.chooseDeed(s, k), 'click')} data-tip={`${E.DEED_DESC[k]}${st.why ? ` — ${st.why}` : ''}`}>
+            <i>{E.DEED_ICON[k]}</i><b>{st.name}</b><span>{st.ok ? st.cost : st.why}</span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
