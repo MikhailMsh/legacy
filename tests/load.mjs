@@ -8,7 +8,7 @@ await page.waitForTimeout(700); await page.screenshot({ path: 'tests/shots/load-
 await page.waitForFunction(() => window.__legacy?.getState().loading >= 1, null, { timeout: 30000 });
 console.log('ready in', Date.now() - t0, 'ms');
 await page.waitForTimeout(1200); await page.screenshot({ path: 'tests/shots/load-1.jpg', quality: 70 });
-await page.getByText('Новая игра').click(); await page.getByText('Начать историю').click();
+await page.locator('.cta').last().click(); await page.getByText('Начать историю').click();
 const skip = page.getByText('Пропустить'); if (await skip.count()) await skip.click();
 await page.waitForTimeout(1500);
 await page.locator('.event-modal .choice').nth(0).click(); await page.waitForTimeout(500);

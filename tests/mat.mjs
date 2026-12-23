@@ -4,7 +4,7 @@ for (const [tag, list] of [['painted', []], ['proc', ['planks', 'dirt', 'rock', 
   const page = await browser.newPage({ viewport: { width: 1200, height: 760 } });
   await page.addInitScript((l) => { globalThis.__procTex = l; }, list);
   await page.goto('http://127.0.0.1:5173/'); await page.waitForTimeout(3000);
-  await page.getByText('Новая игра').click(); await page.getByText('Начать историю').click();
+  await page.locator('.cta').last().click(); await page.getByText('Начать историю').click();
   const skip = page.getByText('Пропустить'); if (await skip.count()) await skip.click();
   for (const era of [1, 3, 4]) {
     await page.evaluate((era) => window.__legacy.getState().apply((g) => ({ ...g, era, queue: [] })), era);

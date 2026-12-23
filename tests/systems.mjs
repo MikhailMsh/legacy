@@ -5,7 +5,7 @@ const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on(
 const S = (fn, arg) => page.evaluate(fn, arg);
 const shot = (n) => page.screenshot({ path: `tests/shots/sys-${n}.jpg`, quality: 78 });
 await page.goto('http://127.0.0.1:5173/'); await page.waitForFunction(() => window.__legacy?.getState().loading >= 1, null, { timeout: 30000 });
-await page.getByText('Новая игра').click(); await page.getByText('Начать историю').click();
+await page.locator('.cta').last().click(); await page.getByText('Начать историю').click();
 const skip = page.getByText('Пропустить'); if (await skip.count()) await skip.click();
 await page.waitForTimeout(1200);
 await page.locator('.event-modal .choice').first().click(); await page.waitForTimeout(400);

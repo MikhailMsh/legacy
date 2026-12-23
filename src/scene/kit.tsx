@@ -1,7 +1,6 @@
-import { useFrame } from '@react-three/fiber';
 import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { flameMat, glowMat, mat } from './textures';
+import { mat } from './textures';
 import { loadProp } from './models';
 import { Copies, mulberry, reach, SIZE, type Copy } from './instanced';
 
@@ -11,54 +10,7 @@ export function B({ p, s, c, m, r, cast = true }: { p: V3; s: V3; c?: string; m?
   return <mesh position={p} rotation={r} castShadow={cast} receiveShadow material={m ?? mat(c ?? '#888')}><boxGeometry args={s} /></mesh>;
 }
 
-export function Fire({ p, s = 1, light = true, intensity = 3.2, color = '#ff9a3c', dist = 9 }: { p: V3; s?: number; light?: boolean; intensity?: number; color?: string; dist?: number }) {
-  const g = useRef<THREE.Group>(null);
-  const l = useRef<THREE.PointLight>(null);
-  const embers = useRef<THREE.Points>(null);
-  const seed = useMemo(() => Math.random() * 100, []);
-  const emberGeo = useMemo(() => {
-    const geo = new THREE.BufferGeometry();
-    const arr = new Float32Array(24 * 3);
-    for (let i = 0; i < 24; i++) { arr[i * 3] = (Math.random() - 0.5) * 0.4; arr[i * 3 + 1] = Math.random() * 1.6; arr[i * 3 + 2] = (Math.random() - 0.5) * 0.4; }
-    geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-    return geo;
-  }, []);
-  // flame sprites: [x, z, width, height, base opacity, flip]
-  const parts = useMemo(() => [[0, 0, 0.75, 1.25, 1, 1], [0.12, 0.05, 0.55, 0.95, 0.9, -1], [-0.12, -0.04, 0.5, 0.85, 0.9, 1], [0, 0.02, 0.38, 0.6, 0.85, -1]], []);
-  useFrame(({ clock }, dt) => {
-    const t = clock.elapsedTime + seed;
-    if (g.current) g.current.children.forEach((c, i) => {
-      const pr = parts[i]; if (!pr) return;
-      const f = 1 + Math.sin(t * (9 + i * 1.7) + i) * 0.09 + Math.sin(t * 15.3 + i * 3) * 0.05;
-      c.scale.set(pr[2] * pr[5] * (1 + Math.sin(t * 7 + i) * 0.06), pr[3] * f, 1);
-      c.position.y = (pr[3] * f) / 2 - 0.05;
-      c.position.x = pr[0] + Math.sin(t * 3 + i) * 0.02;
-    });
-    if (l.current) l.current.intensity = intensity * (0.94 + Math.sin(t * 2.3) * 0.04 + Math.sin(t * 3.7) * 0.02);
-    if (embers.current) {
-      const a = embers.current.geometry.attributes.position as THREE.BufferAttribute;
-      for (let i = 0; i < a.count; i++) {
-        let y = a.getY(i) + dt * (0.5 + (i % 5) * 0.12);
-        let x = a.getX(i) + Math.sin(t * 2 + i) * dt * 0.2;
-        if (y > 1.8) { y = 0.1; x = (Math.random() - 0.5) * 0.3; }
-        a.setXY(i, x, y);
-      }
-      a.needsUpdate = true;
-    }
-  });
-  return (
-    <group position={p} scale={s}>
-      <sprite material={glowMat()} position={[0, 0.45, 0]} scale={[2.2, 2.2, 1]} />
-      <group ref={g}>
-        {parts.map((pr, i) => <sprite key={i} material={flameMat(pr[4], i === 3)} position={[pr[0], pr[3] / 2, pr[1]]} />)}
-      </group>
-      <points ref={embers} geometry={emberGeo}>
-        <pointsMaterial color="#ffb347" size={0.06} sizeAttenuation transparent opacity={0.9} toneMapped={false} />
-      </points>
-      {light && <pointLight ref={l} position={[0, 0.7, 0]} color={color} intensity={intensity} distance={dist} decay={1.6} />}
-    </group>
-  );
-}
+export { Flame as Fire } from './Flame';
 
 export function Rug({ p, w = 3, d = 2, r = 0, map = 'rug', c = '#ffffff' }: { p: V3; w?: number; d?: number; r?: number; map?: string; c?: string }) {
   return <mesh position={p} rotation={[-Math.PI / 2, 0, r]} receiveShadow material={mat(c, { map })}><planeGeometry args={[w, d]} /></mesh>;

@@ -14,7 +14,7 @@ const vis = async (sel) => (await page.locator(sel).count()) > 0 && (await page.
 const state = () => page.evaluate(() => { const g = window.__legacy.getState().game; return g && { phase: g.phase, era: g.era, turn: g.turn, q: g.queue.map((x) => x.kind), heads: g.heads.length, ending: g.ending }; });
 
 await page.goto(url); await page.waitForTimeout(2500);
-await page.getByText('Новая игра').click();
+await page.locator('.cta').last().click();
 await page.locator('.name-row input').fill('Сокола');
 await page.locator('.founder').nth(1).click();
 await page.getByText('Начать историю').click();

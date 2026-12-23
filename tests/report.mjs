@@ -3,7 +3,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 for (const w of [1100, 1500]) {
   const page = await browser.newPage({ viewport: { width: w, height: 760 } });
   await page.goto('http://127.0.0.1:5173/'); await page.waitForTimeout(2000);
-  await page.getByText('Новая игра').click(); await page.getByText('Начать историю').click();
+  await page.locator('.cta').last().click(); await page.getByText('Начать историю').click();
   const skip = page.getByText('Пропустить'); if (await skip.count()) await skip.click();
   await page.locator('.event-modal .choice').first().click(); await page.locator('.story-card button').click();
   await page.locator('button.advance').click(); await page.waitForTimeout(800);

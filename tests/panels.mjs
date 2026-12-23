@@ -7,7 +7,7 @@ await page.goto(process.argv[2] ?? 'http://127.0.0.1:5173/'); await page.waitFor
 const shot = async (n) => { await page.waitForTimeout(900); await page.screenshot({ path: `tests/shots/q-${n}.jpg`, quality: 84 }); };
 await page.evaluate(() => window.__legacy.getState().updateSettings({ quality: 'low' }));
 await shot('menu');
-await page.getByText('Новая игра').click(); await page.getByText('Начать историю').click(); await page.waitForTimeout(600);
+await page.locator('.cta').last().click(); await page.getByText('Начать историю').click(); await page.waitForTimeout(600);
 const st = page.getByText('Начать', { exact: true }); if (await st.count()) await st.click();
 await shot('event');
 await page.locator('.choice').first().click(); await shot('story'); await page.locator('.story-card .btn.primary').first().click(); await shot('tour');

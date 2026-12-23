@@ -10,7 +10,7 @@ page.on('pageerror', (e) => errors.push('PAGEERROR: ' + e.message));
 await page.goto(url);
 await page.waitForTimeout(4000);
 await page.screenshot({ path: `${out}/menu.jpg`, quality: 80 });
-await page.getByText('Новая игра').click();
+await page.locator('.cta').last().click();
 await page.waitForTimeout(800);
 await page.screenshot({ path: `${out}/newgame.jpg`, quality: 80 });
 await page.getByText('Начать историю').click();

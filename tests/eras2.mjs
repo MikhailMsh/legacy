@@ -3,7 +3,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => (m.type() === 'error' || m.text().startsWith('SHELF')) && errs.push(m.text()));
 await page.goto('http://127.0.0.1:5173/'); await page.waitForFunction(() => window.__legacy?.getState().loading >= 1, null, { timeout: 30000 });
-await page.getByText('Новая игра').click(); await page.getByText('Начать историю').click();
+await page.locator('.cta').last().click(); await page.getByText('Начать историю').click();
 const skip = page.getByText('Пропустить'); if (await skip.count()) await skip.click();
 await page.waitForTimeout(1000);
 const all = ['fire','knife','bow','pot','needle','farming','loom','wheel','irrigation','brick','writing','bronze','aqueduct','coin','lever','chronicle','mill','glasses','compass','herbal','clock','steam','vaccine','telegraph','insurance','electricity'];

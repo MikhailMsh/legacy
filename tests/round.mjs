@@ -4,7 +4,7 @@ const page = await browser.newPage({ viewport: { width: 1366, height: 800 } });
 const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
 const shot = (n) => page.screenshot({ path: `tests/shots/r-${n}.jpg`, quality: 78 });
 await page.goto('http://127.0.0.1:5173/'); await page.waitForFunction(() => window.__legacy?.getState().loading >= 1, null, { timeout: 30000 });
-await page.getByText('Новая игра').click(); await page.getByText('Начать историю').click();
+await page.locator('.cta').last().click(); await page.getByText('Начать историю').click();
 const skip = page.getByText('Пропустить'); if (await skip.count()) await skip.click();
 await page.waitForTimeout(1200);
 await shot('1-firstfire');

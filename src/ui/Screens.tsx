@@ -16,17 +16,19 @@ export function MainMenu() {
     <div className="menu-screen">
       <div className="menu-card">
         <div className="logo">LEGACY</div>
-        <div className="tagline">Один род. Множество поколений. Целая история.</div>
+        <div className="tagline">Один род. От первого костра до звёзд.</div>
         {s.loading < 1 && <div className="loadbar"><i style={{ width: `${Math.round(s.loading * 100)}%` }} /><span>Загрузка героев… {Math.round(s.loading * 100)}%</span></div>}
-        <div className="menu-buttons">
-          {s.hasSave && <button className="btn primary big" disabled={s.loading < 1} onClick={() => { audio.init(); s.continueGame(); }}>Продолжить</button>}
-          <button className={'btn big' + (s.hasSave ? '' : ' primary')} disabled={s.loading < 1} onClick={() => { audio.init(); audio.sfx('click'); s.startDraft(); }}>Новая игра</button>
-          {loadRuns().length > 0 && <button className="btn" onClick={() => { audio.init(); s.setOverlay('runs'); }}>Летопись родов</button>}
-          <button className="btn" onClick={() => { audio.init(); s.setOverlay('settings'); }}>Настройки</button>
-          <button className="btn" onClick={() => { audio.init(); s.setOverlay('about'); }}>Об игре</button>
-          <button className="btn" onClick={() => { audio.init(); s.setOverlay('credits'); }}>Авторы</button>
+        <div className="menu-spacer" />
+        <div className="menu-main">
+          {s.hasSave && <button className="cta" disabled={s.loading < 1} onClick={() => { audio.init(); s.continueGame(); }}>Продолжить</button>}
+          <button className={'cta' + (s.hasSave ? ' second' : '')} disabled={s.loading < 1} onClick={() => { audio.init(); audio.sfx('click'); s.startDraft(); }}>{s.hasSave ? 'Новая игра' : 'Разжечь огонь'}</button>
         </div>
-        <div className="menu-foot">Проведите семью от каменного века до звёзд</div>
+        <nav className="menu-links">
+          {loadRuns().length > 0 && <button onClick={() => { audio.init(); s.setOverlay('runs'); }}>Летопись родов</button>}
+          <button onClick={() => { audio.init(); s.setOverlay('settings'); }}>Настройки</button>
+          <button onClick={() => { audio.init(); s.setOverlay('about'); }}>Об игре</button>
+          <button onClick={() => { audio.init(); s.setOverlay('credits'); }}>Авторы</button>
+        </nav>
       </div>
     </div>
   );

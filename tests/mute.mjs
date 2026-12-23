@@ -5,7 +5,7 @@ const shot = (n) => page.screenshot({ path: `tests/shots/mute-${n}.png`, clip: {
 await page.goto('http://127.0.0.1:5173/'); await page.waitForTimeout(3000);
 await shot('menu');
 console.log(await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => /звук/.test(b.getAttribute('aria-label')||'')).map(b => b.className + ' ' + JSON.stringify(b.getBoundingClientRect()))));
-await page.getByText('Новая игра').click(); await page.waitForTimeout(800); await shot('newgame');
+await page.locator('.cta').last().click(); await page.waitForTimeout(800); await shot('newgame');
 console.log(await page.evaluate(() => [...document.querySelectorAll('button')].filter(b => /звук/.test(b.getAttribute('aria-label')||'')).length));
 await page.getByText('Начать историю').click(); const skip = page.getByText('Пропустить'); if (await skip.count()) await skip.click();
 await page.waitForTimeout(2500); await shot('game');

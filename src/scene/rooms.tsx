@@ -77,7 +77,7 @@ function Cave({ pr }: { pr: Progress }) {
           : <Set3 of={[['rock_3_a', 0.7, 3.2, -3.2, 0.5], ['bone_A', 0.36, 2.5, -2.6, 0.7]]} />}
       </St>
       <St k="lore">
-        <mesh position={[-1.6, 1.4, -4.62]} rotation={[-0.1, 0, 0.02]} castShadow receiveShadow material={pr.did.lore ? mat('#ffffff', { map: 'caveart' }) : mat('#9a8676', { map: 'rock' })}><boxGeometry args={[2.6, 2.6, 0.25]} /></mesh>
+        <mesh position={[-1.6, 1.16, -4.85]} castShadow receiveShadow material={pr.did.lore ? mat('#ffffff', { map: 'caveart' }) : mat('#9a8676', { map: 'rock' })}><boxGeometry args={[2.5, 2.2, 0.3]} /></mesh>
         <Set3 of={pr.did.lore ? [['v_calabash', 0.28, -2.5, -4.0], ['v_calabash', 0.22, -2.05, -3.9, 1], ['rock_1_e', 0.4, -0.5, -4.1]] : [['rock_1_e', 0.5, -0.6, -4.1], ['rock_1_j', 0.4, -2.7, -4.1]]} />
       </St>
       <St k="community">
@@ -86,7 +86,7 @@ function Cave({ pr }: { pr: Progress }) {
       {pr.married && <Set3 of={[['bed_floor', 0.36, 0.9, -3.9, L]]} />}
       {pr.kids && <Set3 of={[['v_mat', 0.18, -3.5, 2.4, 0.3], ['v_nest', 0.24, -3.6, 1.2]]} />}
       <Set3 of={[['skull', 0.3, 4.4, -4.2, 0.4], ['bone_B', 0.34, -4.2, -3.9, 2.2], ['v_mushrooms', 0.4, -4.3, 5.0]]} />
-      {pr.fire && pr.turn >= 1 && <><Set3 of={[['torch', 0.95, -4.2, -2.6, 0]]} /><Fire p={[-4.2, 0.95, -2.6]} s={0.32} intensity={1.6} dist={5} /></>}
+      {pr.fire && pr.turn >= 1 && <><Set3 of={[['torch', 0.95, -4.2, -2.6, 0]]} /><Fire p={[-4.2, 0.74, -2.6]} s={0.34} intensity={1.6} dist={5} /></>}
     </group>
   );
 }

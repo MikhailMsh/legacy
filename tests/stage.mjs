@@ -3,7 +3,7 @@ const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome'
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
 const errs = []; page.on('pageerror', (e) => errs.push(e.message));
 await page.goto('http://127.0.0.1:5173/'); await page.waitForFunction(() => window.__legacy?.getState().loading >= 1, null, { timeout: 30000 });
-await page.getByText('Новая игра').click(); await page.getByText('Начать историю').click();
+await page.locator('.cta').last().click(); await page.getByText('Начать историю').click();
 const skip = page.getByText('Пропустить'); if (await skip.count()) await skip.click();
 await page.evaluate(() => { window.__legacy.getState().apply((g) => ({ ...g, era: 5, queue: [], tips: ['unity','wealth','knowledge','honor','shelf','shop'], flags: { ...g.flags, bought_vacation: true }, stats: { ...g.stats, unity: 70 }, inventions: ['fire','internet'].map((id) => ({ id, year: 0, era: 5, by: 'т', gen: 1 })) })); window.__legacy.setState({ story: null }); });
 await page.waitForTimeout(7000); await page.screenshot({ path: 'tests/shots/st-modern.jpg', quality: 78 });

@@ -3,7 +3,7 @@ const era = +(process.env.ERA || 3);
 const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
 const page = await browser.newPage({ viewport: { width: 1400, height: 860 } });
 await page.goto('http://127.0.0.1:5173/'); await page.waitForTimeout(2500);
-await page.getByText('Новая игра').click(); await page.getByText('Начать историю').click();
+await page.locator('.cta').last().click(); await page.getByText('Начать историю').click();
 const skip = page.getByText('Пропустить'); if (await skip.count()) await skip.click();
 // inject a varied family standing still, facing the camera
 await page.evaluate((e) => window.__legacy.getState().apply((g) => {

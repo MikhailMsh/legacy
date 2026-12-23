@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStore } from './store';
 import { World } from './scene/World';
+import { TitleScene } from './scene/Title';
 import { Hud, MuteButton } from './ui/Hud';
 import { LossCard, QueueModal, StoryCard, TimeWarp, TipCard, TravelCard, PlaceHud, Veil, Outfit } from './ui/Modals';
 import { About, Chronicle, Ending, FamilyTree, Intro, MainMenu, NewGame, Pause, Settings, Runs, Credits } from './ui/Screens';
@@ -63,7 +64,7 @@ export default function App() {
   const ended = inGame && game!.phase === 'ending';
   return (
     <div className={'app era-' + era}>
-      <World interactive={inGame && !ended && !overlay} />
+      {screen === 'game' ? <World interactive={inGame && !ended && !overlay} /> : <TitleScene dim={screen === 'newgame' || !!overlay} />}
       <div className={'load-veil' + (loading >= 1 ? ' gone' : '')} />
       {screen === 'menu' && <MainMenu />}
       {screen === 'newgame' && <NewGame />}
