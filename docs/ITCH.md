@@ -38,7 +38,7 @@
 
 **Титры**
 
-- 3D-модели героев, мебели, леса и камней: Kay Lousberg (KayKit), CC0.
+- 3D-модели и анимации: Kay Lousberg (KayKit), CC0; vinish.dev, CC BY 4.0 (упрощены и перекрашены).
 - Шрифты: Onest, Forum, Ruslan Display; Orientir, 00361, Bushbaby, ST-Nauchfilm, Univermag.
 - Музыка: автор игры.
 
@@ -69,6 +69,6 @@ Twelve thousand years ago a lone hunter runs from a storm and wolves into a cave
 
 **Credits**
 
-- 3D models of characters, furniture, forest and rocks: Kay Lousberg (KayKit), CC0.
+- 3D models and animations: Kay Lousberg (KayKit), CC0; vinish.dev, CC BY 4.0 (simplified and recoloured).
 - Fonts: Onest, Forum, Ruslan Display; Orientir, 00361, Bushbaby, ST-Nauchfilm, Univermag.
 - Music: by the game's author.

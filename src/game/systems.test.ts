@@ -380,35 +380,98 @@ describe('дела десятилетия', () => {
   });
 });
 
-describe('места за пределами дома', () => {
-  it('поход приводит в место эпохи: два осмотра, потом домой', () => {
-    let done = 0;
-    for (const seed of [81, 82, 83, 84, 85, 86]) {
-      let s = clear(begin(seed));
-      s = { ...s, turn: 3, stats: { ...s.stats, wealth: 200 } };
-      for (let i = 0; i < 6 && !E.deedStatus(s, 'explore').ok; i++) s = clear(E.advanceTurn(s));
-      if (!E.deedStatus(s, 'explore').ok) continue;
-      s = E.advanceTurn(E.chooseDeed(s, 'explore'));
-      expect(s.visit).toBeTruthy();
-      expect(E.canAdvance(s)).toBe(false);
-      const spots = E.PLACES[s.era].spots;
-      s = E.visitSpot(s, spots[0].id, 1);
-      if (s.visit!.picks === 0) { expect(s.visit!.log[0].text).toMatch(/некому/i); continue; } // the whole party fell at the first spot
-      s = E.visitSpot(s, spots[1].id, 0);
-      expect(s.visit!.picks).toBe(0);
-      expect(E.visitSpot(s, spots[2].id, 0)).toBe(s);
-      expect(s.visit!.log.length).toBe(2);
-      s = E.endVisit(s);
-      expect(s.visit).toBeUndefined();
-      expect(s.lastDeed!.text.length).toBeGreaterThan(10);
-      // the third spot is left for the next journey; after it the road gives ordinary finds
-      done++;
+describe('походы', () => {
+  const trip = (seed: number, ages = [25, 28, 30], wealth = 300) => {
+    let s = clear(begin(seed));
+    const head = s.characters[s.headId];
+    s = { ...s, turn: 3, stats: { ...s.stats, wealth } };
+    ages.forEach((a, i) => { s.characters['p' + i] = { ...structuredClone(head), id: 'p' + i, name: 'Ход' + i, birthYear: s.year - a, traits: [], spouseId: undefined, trial: undefined, wasHead: false }; });
+    return s;
+  };
+  it('в каждой эпохе по 12 находок и 3 земли; пять находок на поход, и они меняются', () => {
+    for (let e = 0; e < 7; e++) {
+      expect(E.LANDS[e].length).toBe(3); expect(E.FINDS[e].length).toBe(12);
+      for (const f of E.FINDS[e]) { expect(f.choices.length).toBe(2); expect(f.text.length, f.id).toBeLessThanOrEqual(110); }
+      expect(new Set(E.FINDS[e].map((f) => f.parts[0][0])).size, `эпоха ${e}: разные модели`).toBeGreaterThanOrEqual(10);
     }
-    expect(done).toBeGreaterThan(0);
+    const a = E.advanceTurn(E.chooseDeed(trip(1), 'explore'));
+    expect(a.visit!.finds.length).toBe(5); expect(E.canAdvance(a)).toBe(false);
+    let b = clear(E.endVisit(a)); b = { ...b, flags: { ...b.flags, explored_last: false } };
+    b = E.advanceTurn(E.chooseDeed(b, 'explore'));
+    expect(b.visit!.finds.filter((x) => a.visit!.finds.includes(x)).length).toBe(0); // a fresh five the second time
+    expect(b.visit!.land).not.toBe(a.visit!.land);
   });
-  it('у каждой эпохи есть место с тремя точками по два выбора', () => {
-    expect(E.PLACES.length).toBe(7);
-    for (const p of E.PLACES) { expect(p.spots.length).toBe(3); for (const sp of p.spots) expect(sp.choices.length).toBe(2); }
+  it('силы кончаются, остаётся один рывок с двойным риском, потом только домой', () => {
+    let s = E.advanceTurn(E.chooseDeed(trip(2), 'explore'));
+    s = { ...s, difficulty: 'easy', visit: { ...s.visit!, picks: 1, supplies: { food: true, arms: true, gifts: true } } };
+    const f = s.visit!.finds;
+    const risky = E.findOf(s.visit!, f[1])!.choices.find((c) => c.risk) ?? E.FINDS[0][0].choices[0];
+    const p0 = E.findOdds(s, risky).p;
+    s = E.visitSpot(s, f[0], 1);
+    if (!s.visit!.party.length) return;
+    expect(E.lastDash(s)).toBe(true);
+    expect(E.findOdds(s, risky).p).toBeGreaterThan(p0 * 1.5);
+    s = E.visitSpot(s, f[1], 1);
+    expect(E.lastDash(s)).toBe(false);
+    expect(E.visitSpot(s, f[2], 0)).toBe(s);
+    expect(E.endVisit(s).visit).toBeUndefined();
+  });
+  it('силы зависят от людей: любознательный даёт ещё одну, одиночка теряет', () => {
+    const s = trip(3); const [a, b] = [s.characters.p0, s.characters.p1];
+    expect(E.strengthOf([a, b], 'clear').n).toBe(3);
+    expect(E.strengthOf([{ ...a, traits: ['curious'] }, b], 'clear').n).toBe(4);
+    expect(E.strengthOf([a], 'clear').n).toBe(2);
+    expect(E.strengthOf([{ ...a, traits: ['curious'] }, b], 'clear').why).toContain('любознател');
+  });
+  it('чем раньше эпоха и чем меньше людей, тем опаснее', () => {
+    const s = E.advanceTurn(E.chooseDeed(trip(4), 'explore'));
+    const ch = E.FINDS[0].find((f) => f.id === 'mammoth')!.choices[0];
+    const v = { ...s.visit!, weather: 'clear' as const, done: [] };
+    const p = (era: number, party: string[]) => E.findOdds({ ...s, visit: { ...v, era, party } }, ch).p;
+    expect(p(0, ['p0', 'p1'])).toBeGreaterThan(p(5, ['p0', 'p1']));
+    expect(p(0, ['p0'])).toBeGreaterThan(p(0, ['p0', 'p1', 'p2']));
+  });
+  it('«поставить всё»: либо сгорает весь достаток, либо он умножается', () => {
+    let won = 0, burnt = 0;
+    for (let seed = 1; seed < 60; seed++) {
+      let s = E.advanceTurn(E.chooseDeed({ ...trip(5), seed } as GameState, 'explore'));
+      s = { ...s, rng: seed * 7919, stats: { ...s.stats, wealth: 100 }, visit: { ...s.visit!, era: 3, finds: ['tavern'], done: [], picks: 1 } } as GameState;
+      const r = E.visitSpot(s, 'tavern', 0);
+      if (r.stats.wealth === 0) burnt++; else { expect(r.stats.wealth).toBe(200); won++; }
+    }
+    expect(won + burnt).toBe(59);
+  });
+  it('решение возвращается через годы: «Помнишь…»', () => {
+    let s = trip(6);
+    s.echoes = [{ due: s.turn + 1, year: 10, who: 'Ар', title: 'Хромой волк', label: 'Дать мясо', text: 'Волк отплатил.', eff: { unity: 3 } }];
+    s = E.advanceTurn(s);
+    expect(s.lastSummary!.lines.some((l) => l.startsWith('Помнишь 10 год?'))).toBe(true);
+    expect(s.echoes!.length).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe('знания и цены', () => {
+  it('знания можно откладывать на изобретение по частям, цена не меняется', () => {
+    let s = clear(begin(301)); s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 5 } };
+    const d = INVENTIONS.find((x) => x.id === 'knife')!;
+    const full = E.inventionStatus(s, d).full;
+    s = E.putKnowledge(s, 'knife');
+    expect(s.stats.knowledge).toBe(0);
+    expect(E.inventionStatus(s, d).cost).toBe(full - 5);
+    s = E.invent({ ...s, stats: { ...s.stats, knowledge: full - 5 } }, 'knife');
+    expect(E.hasInv(s, 'knife')).toBe(true); expect(s.stats.knowledge).toBe(0);
+  });
+  it('чем позже эпоха, тем дороже изобретения и покупки', () => {
+    const avg = (e: number) => { const l = INVENTIONS.filter((d) => d.era === e && d.cost && !d.branch); return l.reduce((a, d) => a + d.cost * E.KNOWLEDGE_PRICE[e], 0) / l.length; };
+    for (let e = 1; e < 7; e++) expect(avg(e)).toBeGreaterThan(avg(e - 1) * 1.15);
+    const s = clear(begin(302)); const it0 = E.SHOP[0];
+    expect(E.priceOf({ ...s, era: 6 }, it0)).toBeGreaterThan(E.priceOf(s, it0));
+  });
+  it('учить можно всегда, как только открыты Знания', () => {
+    let s = clear(begin(303)); s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 0 } };
+    expect(E.deedStatus(s, 'teach').ok).toBe(true);
+    s = E.advanceTurn(E.chooseDeed(s, 'teach'));
+    expect(s.lastDeed?.kind).toBe('teach');
   });
 });
 

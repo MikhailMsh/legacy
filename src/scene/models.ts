@@ -17,19 +17,22 @@ export function loadModel(name: ModelName): Promise<GLTF> {
   if (!cache.has(name)) cache.set(name, loader.loadAsync(urlFor(name)));
   return cache.get(name)!;
 }
-/** Animation clips for a model: its own, or the 1.0 clips trimmed to the bones it has. */
+/** KayKit Character Animations 1.1 (CC0): one file of clips for every hero, matched by bone name. */
+const ANIM_URL = Object.entries(MODEL_URLS).find(([k]) => k.endsWith('/anims.glb'))![1];
+let animFile: Promise<GLTF> | null = null;
+const loadAnims = () => (animFile ??= loader.loadAsync(ANIM_URL));
 const clipCache = new Map<ModelName, Promise<THREE.AnimationClip[]>>();
 export function clipsFor(name: ModelName): Promise<THREE.AnimationClip[]> {
-  if (!clipCache.has(name)) clipCache.set(name, Promise.all([loadModel(name), loadModel('barbarian')]).then(([g, base]) => {
-    if (g.animations.length) return g.animations;
+  if (!clipCache.has(name)) clipCache.set(name, Promise.all([loadModel(name), loadAnims()]).then(([g, anims]) => {
     const bones = new Set<string>(); g.scene.traverse((o) => { if ((o as THREE.Bone).isBone) bones.add(o.name); });
-    return base.animations.map((c) => new THREE.AnimationClip(c.name, c.duration, c.tracks.filter((t) => bones.has(t.name.split('.')[0]))));
+    return anims.animations.map((c) => new THREE.AnimationClip(c.name, c.duration, c.tracks.filter((t) => bones.has(t.name.split('.')[0]))));
   }));
   return clipCache.get(name)!;
 }
 export function preloadModels(onProgress?: (done: number, total: number) => void) {
   const names = ALL_MODELS;
   let done = 0;
+  loadAnims().catch(() => null);
   return Promise.all(names.map((n) => loadModel(n).catch(() => null).then(() => { done++; onProgress?.(done, names.length); })));
 }
 
@@ -186,7 +189,7 @@ export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'>, age: n
     }
     const inst = instantiate(gltf, look.model, { ...look, scale: 1 }, era, headGltf);
     const mixer = new THREE.AnimationMixer(inst);
-    const idle = clips.find((a) => a.name === 'Idle');
+    const idle = clips.find((a) => a.name === 'Idle_A');
     if (idle) { mixer.clipAction(idle).play(); mixer.update(0.4); }
     pr.scene.add(inst);
     inst.updateMatrixWorld(true);
@@ -220,13 +223,68 @@ export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'>, age: n
   return job;
 }
 
-// ── static props (KayKit Halloween Bits, CC0) ──
+// ── static props: KayKit (CC0) and vinish.dev (CC BY 4.0). The files carry no textures (scripts/build-props.mjs):
+// each KayKit pack shares one atlas here, so hundreds of props use a handful of materials.
 const PROP_URLS = import.meta.glob('../assets/props/*.glb', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const PROP_BY_NAME = new Map(Object.entries(PROP_URLS).map(([k, u]) => [k.split('/').pop()!.replace('.glb', ''), u]));
+const ATLAS_URLS = import.meta.glob('../assets/atlas/*.webp', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const texLoader = new THREE.TextureLoader();
+const atlasMats = new Map<string, Promise<THREE.MeshStandardMaterial>>();
+function atlasMaterial(id: string): Promise<THREE.MeshStandardMaterial> {
+  if (!atlasMats.has(id)) atlasMats.set(id, texLoader.loadAsync(Object.entries(ATLAS_URLS).find(([k]) => k.endsWith(`/${id}.webp`))![1]).then((t) => {
+    t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0, name: id });
+  }));
+  return atlasMats.get(id)!;
+}
 const propCache = new Map<string, Promise<GLTF>>();
+export const hasProp = (name: string) => PROP_BY_NAME.has(name);
+export const PROP_NAMES = [...PROP_BY_NAME.keys()];
 export function loadProp(name: string): Promise<GLTF> {
   if (!propCache.has(name)) {
-    const url = Object.entries(PROP_URLS).find(([k]) => k.endsWith(`/${name}.glb`))?.[1] ?? `${import.meta.env.BASE_URL}props/${name}.glb`;
-    propCache.set(name, loader.loadAsync(url));
+    const url = PROP_BY_NAME.get(name);
+    propCache.set(name, !url ? Promise.reject(new Error('no prop ' + name)) : loader.loadAsync(url).then(async (g) => {
+      const jobs: Promise<void>[] = [];
+      g.scene.traverse((o) => {
+        const m = o as THREE.Mesh; if (!m.isMesh) return;
+        const src = m.material as THREE.MeshStandardMaterial;
+        if (src.name.startsWith('atlas:')) jobs.push(atlasMaterial(src.name.slice(6)).then((mm) => { m.material = mm; }));
+      });
+      await Promise.all(jobs);
+      return g;
+    }));
+    propCache.get(name)!.catch(() => { if (import.meta.env.DEV) console.warn('prop', name); });
   }
   return propCache.get(name)!;
+}
+/** Load a set of props ahead of time, so a place or an era never appears half-built. */
+export function preloadProps(names: Iterable<string>, ms = 6000): Promise<void> {
+  const all = Promise.all([...new Set(names)].map((n) => loadProp(n).catch(() => null))).then(() => {});
+  return Promise.race([all, new Promise<void>((r) => setTimeout(r, ms))]);
+}
+
+// ── little pictures of props for the interface: the icon is the very thing that stands in the house ──
+let ic: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.OrthographicCamera } | null = null;
+const iconCache = new Map<string, Promise<string>>();
+export function propIcon(name: string): Promise<string> {
+  if (!iconCache.has(name)) iconCache.set(name, loadProp(name).then((g) => {
+    if (!ic) {
+      const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
+      renderer.setSize(112, 112); renderer.outputColorSpace = THREE.SRGBColorSpace;
+      const scene = new THREE.Scene();
+      scene.add(new THREE.HemisphereLight('#fff6e4', '#6a5444', 2.1));
+      const d = new THREE.DirectionalLight('#fff0d0', 2.4); d.position.set(2, 3, 2.5); scene.add(d);
+      ic = { renderer, scene, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100) };
+    }
+    const o = g.scene.clone(true); ic.scene.add(o); o.updateMatrixWorld(true);
+    const s = new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere());
+    const r = s.radius * 0.92;
+    ic.cam.left = -r; ic.cam.right = r; ic.cam.top = r; ic.cam.bottom = -r; ic.cam.far = s.radius * 8; ic.cam.updateProjectionMatrix();
+    ic.cam.position.set(s.center.x + s.radius * 2, s.center.y + s.radius * 1.5, s.center.z + s.radius * 2.6); ic.cam.lookAt(s.center);
+    ic.renderer.render(ic.scene, ic.cam);
+    const url = ic.renderer.domElement.toDataURL('image/png');
+    ic.scene.remove(o);
+    return url;
+  }));
+  return iconCache.get(name)!;
 }

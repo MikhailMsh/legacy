@@ -5,7 +5,7 @@ import { INV, INVENTIONS } from '../game/data/inventions';
 import { eventDef } from '../game/data/events';
 import { ERAS, ERA_GOALS, FOCUS_STAT, HEIRLOOMS, STAT_NAMES, TRAITS } from '../game/data/core';
 import type { GameState, Pending, StatKey } from '../game/types';
-import { Portrait } from './icons';
+import { Icon, Portrait, PropIcon, StatIcon } from './icons';
 import { ageWord } from '../scene/Character';
 
 function Traits({ ids }: { ids: string[] }) {
@@ -362,68 +362,107 @@ export function TravelCard() {
   );
 }
 
-const fx = (o?: Partial<Record<StatKey, number>>, sign = 1) => Object.entries(o ?? {}).map(([k, n]) => `${sign * (n as number) > 0 ? '+' : '−'}${Math.abs(n as number)} ${STAT_NAMES[k as StatKey].toLowerCase()}`);
-/** On the road: the place's banner, its spots and the way home. */
+const chip = (o: Partial<Record<StatKey, number>> | undefined, sign = 1) => (Object.entries(o ?? {}) as [StatKey, number][]).filter(([, n]) => n).map(([k, n]) => <span key={k + sign} className={'gain ' + (n * sign > 0 ? 'up' : 'down')}><StatIcon k={k} size={15} />{n * sign > 0 ? '+' : '−'}{Math.abs(n)}</span>);
+const HARM: Record<string, string> = { wound: 'рана', death: 'гибель', loss: 'убытки', shame: 'позор' };
+/** On the road: the party, its strength, the find at hand and what came of it. */
 export function PlaceHud() {
   const g = useStore((s) => s.game);
   const trip = useStore((s) => s.trip);
   const spot = useStore((s) => s.spot);
   const setSpot = useStore((s) => s.setSpot);
-  const apply = useStore((s) => s.apply);
   const goHome = useStore((s) => s.goHome);
-  const [shown, setShown] = useState<number>(-1); // index in the visit log whose result is on screen
+  const decide = useStore((s) => s.decide);
+  const leadBy = useStore((s) => s.leadBy);
+  const acting = useStore((s) => s.acting);
+  const outcome = useStore((s) => s.outcome);
+  const closeOutcome = useStore((s) => s.closeOutcome);
+  const veil = useStore((s) => s.veil);
+  const [greeted, setGreeted] = useState(-1);
   const v = g?.visit;
   // a reload in the middle of a visit: bring the view back to the place
   useEffect(() => {
     if (v && !trip) useStore.setState({ trip: { phase: 'place', ids: v.party, name: E.DEED_NAMES.explore[v.era], era: v.era } });
   }, [v, trip]);
-  useEffect(() => { document.body.classList.toggle('in-place', trip?.phase === 'place'); return () => document.body.classList.remove('in-place'); }, [trip?.phase]);
-  if (!g || !v || trip?.phase !== 'place') return null;
-  const place = E.PLACES[v.era];
-  const sp = spot ? place.spots.find((x) => x.id === spot) : undefined;
-  const last = shown >= 0 ? v.log[shown] : undefined;
+  const here = trip?.phase === 'place' && !!v;
+  useEffect(() => { document.body.classList.toggle('in-place', here); return () => document.body.classList.remove('in-place'); }, [here]);
+  useEffect(() => {
+    if (!here) return;
+    const key = (e: KeyboardEvent) => {
+      const S = useStore.getState();
+      if (S.outcome >= 0) { if (e.key === 'Enter' || e.code === 'Space') { e.preventDefault(); S.closeOutcome(); } return; }
+      if (S.spot && (e.key === '1' || e.key === '2')) S.decide(S.spot, +e.key - 1);
+      if (e.key === 'Escape' && S.spot) S.setSpot(null);
+    };
+    window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
+  }, [here]);
+  if (!g || !v || !here) return null;
+  const land = E.LANDS[v.era][v.land]; const w = E.WEATHER[v.weather];
+  const f = spot ? E.findOf(v, spot) : undefined;
+  const last = outcome >= 0 ? v.log[outcome] : undefined;
+  const dash = E.lastDash(g); const nobody = !v.party.length;
+  const left = v.finds.filter((x) => E.spotOpen(g, x)).length;
+  const fresh = greeted !== v.seed && v.log.length === 0 && !f && !veil;
+  const lead = g.characters[v.lead];
   return (
     <>
-      <div className="place-banner panel">
-        <div className="modal-kicker">{E.DEED_NAMES.explore[v.era]}</div>
-        <h2 className="era-font" data-era={v.era}>{place.name}</h2>
-        <p>{place.intro}</p>
-        <div className="place-row">
-          <span>{v.picks > 0 ? `Можно осмотреть ещё: ${v.picks}` : 'Пора домой'}</span>
-          <button className={'btn' + (v.picks === 0 ? ' primary' : '')} onClick={goHome}>Вернуться домой</button>
-        </div>
+      <div className="place-head">
+        <h2 className="era-font" data-era={v.era}>{land.name}</h2>
+        <p>{land.intro}</p>
+        {v.weather !== 'clear' && <span className="weather-tag" data-tip={w.desc}>{w.name}. {w.desc}</span>}
       </div>
-      {sp && !last && (
-        <div className="modal-wrap dim">
-          <div className="modal story-card spot-card">
-            <div className="modal-kicker">{place.name}</div>
-            <h2>{sp.name}</h2>
-            <p className="story">{sp.text}</p>
-            <div className="choices">
-              {sp.choices.map((c, i) => {
-                const short = Object.entries(c.cost ?? {}).some(([k, n]) => g.stats[k as StatKey] < (n as number));
-                const tags = [...fx(c.cost, -1), ...fx(c.eff), ...(c.relic ? ['реликвия'] : []), ...(c.risk ? ['риск'] : [])];
+      <div className="place-foot">
+        {fresh && (
+          <div className="panel find-card hello">
+            <div className="find-main">
+              <b>Дошли. Сил хватит на {v.max === 1 ? 'одно дело' : v.max < 5 ? `${v.max} дела` : `${v.max} дел`} из {v.finds.length}.</b>
+              {v.why && <p className="why">{v.why}</p>}
+              <p>Нажмите на находку, чтобы подойти. Нажмите на человека, чтобы вёл он: у каждого своя удача.</p>
+            </div>
+            <button className="btn primary" autoFocus onClick={() => setGreeted(v.seed)}>Осмотреться</button>
+          </div>
+        )}
+        {f && !last && !acting && (
+          <div className="panel find-card">
+            <button className="x" onClick={() => setSpot(null)} aria-label="Отойти"><Icon name="close" size={16} /></button>
+            <div className="find-top"><PropIcon name={f.parts[0][0]} size={64} /><div><b className="find-name">{f.name}</b><p>{f.text}</p></div></div>
+            {dash && <p className="dash">Сил нет. Последний рывок: риск вдвое выше.</p>}
+            <div className="find-choices">
+              {f.choices.map((c, i) => {
+                const o = E.findOdds(g, c);
+                const short = (Object.entries(o.cost) as [StatKey, number][]).some(([k, n]) => g.stats[k] < n) || (!!c.stake && g.stats.wealth < 10);
+                const lvl = o.p > 0.45 ? 'high' : o.p > 0.22 ? 'mid' : 'low';
                 return (
-                  <button key={i} className="choice" disabled={short} onClick={() => { apply((s) => E.visitSpot(s, sp.id, i), 'click'); setShown(v.log.length); }}>
+                  <button key={i} className="find-choice" disabled={short} onClick={() => decide(f.id, i)}>
                     <b>{c.label}</b>
-                    <span className="effects">{tags.map((t) => <em key={t} className={t.startsWith('−') || t === 'риск' ? 'neg' : 'pos'}>{t}</em>)}{short && <em className="neg">не хватает</em>}</span>
+                    <span className="gains">{chip(o.cost, -1)}{chip(o.eff)}{c.stake && <span className="gain up"><StatIcon k="wealth" size={15} />весь достаток ×{String(c.stake).replace('.', ',')}</span>}{c.relic && <span className="gain up">реликвия</span>}{short && <span className="gain down">не хватает достатка</span>}</span>
+                    {c.risk ? <span className={'risk ' + (v.weather === 'fog' ? 'mid' : lvl)}><i style={{ width: v.weather === 'fog' ? '50%' : `${Math.round(o.p * 100)}%` }} /><em>{v.weather === 'fog' ? 'риск не виден' : `риск ${Math.round(o.p * 100)}%`} · {c.stake ? 'сгорит всё' : HARM[c.risk.harm]}</em></span> : <span className="risk none"><em>без риска</em></span>}
+                    {o.helps.length > 0 && <small>{o.helps.join(' · ')}</small>}
                   </button>
                 );
               })}
             </div>
-            <div className="modal-actions"><button className="btn ghost" onClick={() => setSpot(null)}>Не сейчас</button></div>
           </div>
-        </div>
-      )}
-      {last && (
-        <div className="modal-wrap dim">
-          <div className="modal story-card spot-card">
-            <div className="modal-kicker">{last.spot} · {last.label}</div>
-            <p className={'story ' + (last.ok ? '' : 'bad')}>{last.text}</p>
-            <div className="modal-actions"><button className="btn primary" autoFocus onClick={() => { setShown(-1); setSpot(null); }}>Дальше</button></div>
+        )}
+        {last && (
+          <div className={'panel find-card result ' + (last.ok ? 'good' : 'bad')}>
+            <div className="find-main"><b>{last.died ? 'Беда' : last.ok ? 'Удача' : 'Не вышло'}</b><p>{last.text}</p><span className="gains">{chip(last.d)}</span></div>
+            <button className="btn primary" autoFocus onClick={closeOutcome}>Дальше</button>
           </div>
-        </div>
-      )}
+        )}
+        {!fresh && !acting && !last && (
+          <div className="panel place-bar">
+            <div className="walkers">
+              {v.party.map((id) => { const c = g.characters[id]; if (!c) return null; const a = E.ageOf(g, c); const tr = c.traits.map((t) => TRAITS[t].name.toLowerCase()).join(', ');
+                return <button key={id} className={'walker' + (id === v.lead ? ' on' : '')} onClick={() => leadBy(id)} data-tip={`${c.name}, ${a} ${ageWord(a)}${tr ? `: ${tr}` : ''}. Нажмите, чтобы вёл этот человек`}><Portrait c={c} age={a} era={g.era} size={44} /><span>{c.name}</span></button>; })}
+            </div>
+            <div className="strength" data-tip={v.why || 'Каждая находка отнимает одну силу'}>
+              <span className="pips">{Array.from({ length: v.max }, (_, i) => <i key={i} className={i < v.picks ? 'on' : ''} />)}</span>
+              <em>{nobody ? 'Идти некому' : v.picks > 0 && left ? `Силы: ${v.picks}. Ведёт ${lead?.name}` : dash && left ? 'Сил нет. Можно рискнуть ещё раз' : 'Пора домой'}</em>
+            </div>
+            <button className={'btn' + (v.picks === 0 || nobody || !left ? ' primary' : '')} onClick={goHome}>Домой</button>
+          </div>
+        )}
+      </div>
     </>
   );
 }
@@ -454,6 +493,7 @@ export function Outfit() {
   const supplies = ['food', 'arms', 'gifts'] as E.Supply[];
   const spent = supplies.filter((k) => plan?.[k]).reduce((a, k) => a + E.supplyCost(g, k), 0);
   const home = Math.round(15 * party.size);
+  const str = E.strengthOf(E.explorersFor(g), 'clear', { food: !!plan?.food });
   return (
     <div className="modal-wrap dim">
       <div className="modal outfit" data-outfit>
@@ -488,6 +528,7 @@ export function Outfit() {
             );
           })}
         </div>
+        <div className="outfit-strength"><span className="pips">{Array.from({ length: str.n }, (_, i) => <i key={i} className="on" />)}</span><b>Сил на {str.n} из 5 находок</b>{str.why && <small>{str.why}</small>}</div>
         <p className="muted small">Дома работа слабее на {home}%. {party.has(g.headId) ? 'Глава уходит: единство −5.' : ''}</p>
         <div className="row-end">
           <button className="btn ghost" onClick={() => { apply((s) => E.chooseDeed(s, 'explore'), 'click'); setOverlay(null); }}>Остаться дома</button>

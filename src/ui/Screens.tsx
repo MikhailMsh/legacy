@@ -311,7 +311,8 @@ export function About() {
 }
 
 export const CREDITS: { who: string; what: string }[] = [
-  { who: 'Kay Lousberg (KayKit)', what: 'Герои, мебель, лес и камни. Лицензия CC0.' },
+  { who: 'Kay Lousberg (KayKit)', what: 'Герои, движения, мебель, дома, лес и земля. Лицензия CC0.' },
+  { who: 'vinish.dev', what: '3D-модели зверей, лодок, техники и утвари (https://vinish.dev/free-3d-models/), CC BY 4.0. Упрощены и перекрашены.' },
   { who: 'Шрифты интерфейса', what: 'Onest, Forum, Ruslan Display (OFL).' },
   { who: 'Шрифты эпох', what: 'Orientir, 00361, Bushbaby, ST-Nauchfilm, Univermag. Бесплатны для коммерческого использования.' },
   { who: 'Музыка', what: 'Автор игры.' },

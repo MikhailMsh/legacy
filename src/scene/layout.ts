@@ -86,18 +86,3 @@ export const LAYOUTS: EraLayout[] = [
   },
 ];
 
-// Heirloom placements (shared by every era: the family keeps them in the same corner)
-export const RELIC_SPOTS: Record<string, { p: [number, number, number]; r?: [number, number, number] }> = {
-  spear: { p: [-4.55, 0, -1.0] },
-  painting: { p: [-4.78, 2.85, 1.5], r: [0, Math.PI / 2, 0] },
-  sword: { p: [-4.76, 2.95, 3.4], r: [0, Math.PI / 2, 0] },
-  banner: { p: [2.2, 2.7, -4.76] },
-  guitar: { p: [-4.5, 0, 4.4] },
-  fang: { p: [-4.45, 1.0, -0.05] },
-  idol: { p: [-4.45, 1.0, 0.95] },
-  scroll: { p: [-4.45, 1.0, 1.95] },
-  chalice: { p: [-4.45, 1.0, 2.95] },
-  watch: { p: [-4.45, 1.9, -0.05] },
-  photo: { p: [-4.45, 1.9, 0.95] },
-  crystal: { p: [-4.45, 1.9, 1.95] },
-};

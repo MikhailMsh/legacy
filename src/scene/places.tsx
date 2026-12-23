@@ -1,85 +1,223 @@
-// The place beyond the house: a small diorama of its own for each era, with three spots to look at.
+// A journey on screen: a land of real KayKit tiles, five finds to walk up to, and the people you command.
 import { Html } from '@react-three/drei';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useStore } from '../store';
-import { PLACES } from '../game/data/places';
-import { Forest, GltfProp } from './kit';
-import { useMemo } from 'react';
+import { FIND, LANDS, type Find } from '../game/data/places';
+import type { Character } from '../game/types';
+import { ageOf, spotOpen } from '../game/engine';
+import { GltfProp } from './kit';
+import { Copies, mulberry, reach, type Copy } from './instanced';
+import { clipsFor, instantiate, loadModel, lookFor } from './models';
+import { mat } from './textures';
 
-// ── Low-poly land: faceted ground, mountains with snow caps, puffy clouds ──
-function hash(x: number, z: number) { const s = Math.sin(x * 127.1 + z * 311.7) * 43758.5453; return s - Math.floor(s); }
-function LowPolyLand({ era, ground }: { era: number; ground: string }) {
-  const moon = era === 6;
-  const land = useMemo(() => {
-    // a wide faceted meadow: flat in the middle where the place stands, rolling hills further out
-    const g = new THREE.PlaneGeometry(70, 70, 34, 34);
-    g.rotateX(-Math.PI / 2);
-    const pos = g.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < pos.count; i++) {
-      const x = pos.getX(i), z = pos.getZ(i), r = Math.hypot(x, z);
-      const jitter = r > 7 ? 1 : 0; // keep the stage flat, jitter the grid outside it so facets look hand-made
-      if (jitter) { pos.setX(i, x + (hash(x, z) - 0.5) * 1.2); pos.setZ(i, z + (hash(z, x) - 0.5) * 1.2); }
-      const k = THREE.MathUtils.smoothstep(r, 9, 30) * 0.7;
-      pos.setY(i, 0.01 + k * (hash(x, z) * 1.6 + Math.sin(x * 0.3) * 0.8 + Math.cos(z * 0.25) * 0.8));
+// The stage is laid out in screen terms: a = right, u = away from the viewer.
+const R2 = Math.SQRT1_2;
+export const toWorld = (a: number, u: number): [number, number] => [a * R2 - u * R2, -a * R2 - u * R2];
+const TURN = Math.PI / 4;
+const SLOTS: [number, number][] = [[-6.4, 0.9], [-3.9, 5.6], [0.1, 7.6], [4.1, 5.6], [6.5, 0.9]];
+export function slotOf(i: number, seed: number): [number, number] {
+  const r = mulberry(seed + i * 77);
+  return toWorld(SLOTS[i][0] + (r() - 0.5) * 0.7, SLOTS[i][1] + (r() - 0.5) * 0.7);
+}
+/** Where a person stands to deal with a find. */
+export function standAt(i: number, seed: number): [number, number] {
+  const [x, z] = slotOf(i, seed); const d = Math.hypot(x, z); const k = (d - 2.1) / d;
+  return [x * k, z * k];
+}
+
+function Landscape({ era, land, seed }: { era: number; land: number; seed: number }) {
+  const L = LANDS[era][land];
+  const set = useMemo(() => {
+    const rnd = mulberry(seed);
+    const grass: Copy[] = [], river: Copy[] = [], road: Copy[] = [];
+    const riverRow = 6, roadRow = -2;
+    for (let row = -7; row <= 10; row++) for (let col = -11; col <= 11; col++) {
+      const a = col * 2 + (row & 1 ? 1 : 0), u = row * 1.732;
+      const [x, z] = toWorld(a, u);
+      const c = { x, z, y: -1, rot: TURN };
+      if (L.way === 'river' && row === riverRow) river.push({ ...c, y: -0.86 });
+      else if (L.way === 'road' && row === roadRow) road.push(c);
+      else grass.push({ ...c, y: -1 + (u > 11 ? (u - 11) * 0.12 * rnd() : 0) });
     }
-    const ng = g.toNonIndexed(); ng.computeVertexNormals();
-    // each facet a slightly different shade, like the reference
-    const base = new THREE.Color(ground).multiplyScalar(moon ? 1.1 : 1.45), c = new THREE.Color();
-    const col = new Float32Array(ng.attributes.position.count * 3);
-    for (let f = 0; f < ng.attributes.position.count; f += 3) {
-      const v = 0.86 + hash(f, 7) * 0.22;
-      c.copy(base).multiplyScalar(v);
-      for (let j = 0; j < 3; j++) col.set([c.r, c.g, c.b], (f + j) * 3);
+    const asphalt: Copy[] = [];
+    if (L.way === 'asphalt') for (let i = -11; i <= 11; i++) { const [x, z] = toWorld(i * 2, roadRow * 1.732); asphalt.push({ x, z, y: -0.045, rot: TURN + Math.PI / 2 }); }
+    // mountains and towns on the skyline
+    const far = new Map<string, Copy[]>(); const put = (m: Map<string, Copy[]>, n: string, c: Copy) => { const l = m.get(n) ?? []; l.push(c); m.set(n, l); };
+    for (const [u0, k] of [[12.6, 1], [15.2, 1.35]] as const) {
+      let a = -15 - rnd();
+      for (let i = 0; a < 15 && i < 24; i++) {
+        const n = L.far[Math.floor(rnd() * L.far.length)]; const b = /building|watertower|windturbine|basemodule/.test(n);
+        const h = (b ? (n.startsWith('windturbine') ? 5.5 : n.startsWith('basemodule') ? 2.4 : 3.4 + rnd() * 1.8) : /hill/.test(n) ? 1.9 + rnd() * 0.8 : 2.3 + rnd() * 1.3) * k;
+        const w = n.startsWith('windturbine') ? 1.4 : reach(n, h); a += w * 0.95;
+        const [x, z] = toWorld(a, u0 + rnd() * 1.2); put(far, n, { x, z, y: -0.08, h, rot: b ? TURN : rnd() * 6.28 });
+        a += w * 0.8 + (b ? 0.5 : 0) + (rnd() < 0.25 ? 1.6 : 0);
+      }
     }
-    ng.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    return ng;
-  }, [ground, moon]);
-  // a ring of real KayKit crags behind the place (CC0 Forest Nature pack), no generated shapes
-  const crags = useMemo(() => {
-    const names = ['rock_3_q', 'rock_3_r', 'rock_3_m', 'rock_3_p', 'rock_3_k', 'rock_3_g', 'rock_3_j'];
-    return Array.from({ length: 11 }, (_, i) => {
-      const a = -Math.PI * 1.02 + i * 0.205 + (hash(i, 3) - 0.5) * 0.08;
-      const r = 10.5 + hash(i, 9) * 3;
-      return { n: names[i % names.length], x: Math.cos(a) * r - 1.5, z: Math.sin(a) * r - 1.5, h: 3.2 + hash(i, 5) * 4.2, rot: hash(i, 2) * 6.28 };
-    });
-  }, []);
+    // woods at the sides and behind the finds, small things on the meadow; nothing on the stage or on the road
+    const wood = new Map<string, Copy[]>(), small = new Map<string, Copy[]>(); const taken: { a: number; u: number; r: number }[] = [];
+    const slots = SLOTS.map(([sa, su]) => ({ a: sa, u: su, r: 2.5 }));
+    const free = (pa: number, pu: number, r: number) => ![...slots, ...taken].some((q) => Math.hypot(q.a - pa, q.u - pu) < q.r + r) && !(L.way === 'river' && Math.abs(pu - riverRow * 1.732) < 1.2 + r * 0.6) && !((L.way === 'road' || L.way === 'asphalt') && Math.abs(pu - roadRow * 1.732) < 1.2 + r * 0.6);
+    for (let i = 0, n = 0; i < 400 && n < 26; i++) {
+      const pa = (rnd() - 0.5) * 34, pu = -8 + rnd() * 19.5; const nme = L.trees[Math.floor(rnd() * L.trees.length)];
+      const h = /rock_[AB]$|structure/.test(nme) ? 1.4 + rnd() * 1.6 : 2.6 + rnd() * 1.6; const r = reach(nme, h);
+      if (Math.abs(pa) < 9.2 && pu < 8.2) continue;       // the stage and the view of it
+      if (pu < 0 && Math.abs(pa) < 13) continue;
+      if (!free(pa, pu, r)) continue;
+      taken.push({ a: pa, u: pu, r: r * 0.85 }); const [x, z] = toWorld(pa, pu); put(wood, nme, { x, z, h, rot: rnd() * 6.28 }); n++;
+    }
+    for (let i = 0, n = 0; i < 300 && n < 34; i++) {
+      const pa = (rnd() - 0.5) * 28, pu = -7 + rnd() * 17; const nme = L.small[Math.floor(rnd() * L.small.length)];
+      const h = /grass|v_flowers/.test(nme) ? 0.35 + rnd() * 0.2 : /waterplant/.test(nme) ? 0.5 : 0.3 + rnd() * 0.45;
+      if (Math.hypot(pa, pu * 0.8) < 3.4 || !free(pa, pu, 0.4)) continue;
+      taken.push({ a: pa, u: pu, r: 0.5 }); const [x, z] = toWorld(pa, pu); put(small, nme, { x, z, h, rot: rnd() * 6.28 }); n++;
+    }
+    const clouds = Array.from({ length: 4 }, (_, i) => ({ a: -13 + i * 8.5 + rnd() * 3, u: 17 + rnd() * 2, y: 3.6 + rnd() * 1.8, h: 1 + rnd() * 0.8, n: rnd() < 0.5 ? 'cloud_big' : 'cloud_small' }));
+    return { grass, river, road, asphalt, far: [...far], wood: [...wood], small: [...small], clouds };
+  }, [era, land, seed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cl = useRef<THREE.Group>(null);
+  useFrame((_, dt) => { cl.current?.children.forEach((c, i) => { c.position.x += dt * (0.1 + i * 0.03) * R2; c.position.z -= dt * (0.1 + i * 0.03) * R2; }); });
+  const g = L.ground;
   return (
     <group>
-      {/* a clear sunny day, like a postcard */}
-      <hemisphereLight args={[moon ? '#c8d4ff' : '#cfe9ff', moon ? '#40404a' : '#6f8f4a', moon ? 0.5 : 0.85]} />
-      <directionalLight position={[8, 14, 6]} intensity={moon ? 0.7 : 1.2} color={moon ? '#e8f0ff' : '#fff1d6'} />
-      <mesh geometry={land} receiveShadow>
-        <meshStandardMaterial vertexColors flatShading roughness={1} />
-      </mesh>
-      {crags.map((c, i) => <GltfProp key={i} name={c.n} p={[c.x, 0, c.z]} h={c.h} r={[0, c.rot, 0]} />)}
+      <Copies name="hex_grass" at={set.grass} tint={g} receive />
+      <Copies name="hex_water" at={set.river} receive />
+      <Copies name="hex_road_A" at={set.road} tint={g} receive />
+      <Copies name="road_straight" at={set.asphalt} receive />
+      {set.far.map(([n, at]) => <Copies key={'f' + n} name={n} at={at} tint={g} />)}
+      {set.wood.map(([n, at]) => <Copies key={'w' + n} name={n} at={at} shadow />)}
+      {set.small.map(([n, at]) => <Copies key={'s' + n} name={n} at={at} />)}
+      {!(era === 6 && land !== 2) && <group ref={cl}>{set.clouds.map((c, i) => { const [x, z] = toWorld(c.a, c.u); return <GltfProp key={i} name={c.n} p={[x, c.y, z]} h={c.h} r={[0, TURN, 0]} />; })}</group>}
     </group>
   );
 }
 
-function Spot({ id, name, p, open, onPick }: { id: string; name: string; p: [number, number]; open: boolean; onPick: (id: string) => void }) {
+/** Light up a model under the pointer, so it is clear it can be pressed. */
+function useGlow(on: boolean) {
+  const ref = useRef<THREE.Group>(null);
+  useEffect(() => {
+    if (!on || !ref.current) return;
+    const undo: (() => void)[] = [];
+    ref.current.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh || !m.visible) return;
+      const was = m.material as THREE.MeshStandardMaterial; if (!was.emissive) return;
+      const lit = was.clone(); lit.emissive = new THREE.Color('#ffce7a'); lit.emissiveIntensity = 0.28; m.material = lit;
+      undo.push(() => { m.material = was; lit.dispose(); });
+    });
+    return () => undo.forEach((f) => f());
+  }, [on]);
+  return ref;
+}
+
+function FindModel({ f, i, seed, open, near, onPick }: { f: Find; i: number; seed: number; open: boolean; near: boolean; onPick: () => void }) {
+  const [hover, setHover] = useState(false);
+  const ref = useGlow(open && (hover || near));
+  const [x, z] = slotOf(i, seed);
+  const face = Math.atan2(-x, -z) * 0.55 + TURN * 0.45;
+  const h = f.parts[0][1], w = Math.max(1.1, reach(f.parts[0][0], h));
   return (
-    <group position={[p[0], 0, p[1]]}>
-      <Html position={[0, 1.4, 0]} center zIndexRange={[4, 0]}>
-        <button className={'spot-tag' + (open ? '' : ' done')} onClick={() => open && onPick(id)}>{name}</button>
+    <group position={[x, 0, z]}>
+      <group ref={ref} rotation={[0, face, 0]}>
+        {f.parts.map(([n, ph, px, pz, pr], k) => <GltfProp key={k} name={n} p={[px ?? 0, 0.01, pz ?? 0]} h={ph} r={[0, pr ?? 0, 0]} />)}
+      </group>
+      <mesh visible={false} position={[0, h / 2, 0]}
+        onPointerOver={(e) => { e.stopPropagation(); if (open) { setHover(true); document.body.style.cursor = 'pointer'; } }}
+        onPointerOut={() => { setHover(false); document.body.style.cursor = ''; }}
+        onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); if (open) onPick(); }}>
+        <cylinderGeometry args={[w * 1.05, w * 1.05, h, 8]} />
+      </mesh>
+      <Html position={[0, Math.min(h, 3.4) + 0.45, 0]} center zIndexRange={[4, 0]}>
+        <button className={'find-tag' + (open ? '' : ' done') + (hover ? ' on' : '')} disabled={!open} onClick={(e) => { e.stopPropagation(); onPick(); }}
+          onPointerEnter={() => open && setHover(true)} onPointerLeave={() => setHover(false)}>{f.name}</button>
       </Html>
     </group>
   );
 }
 
-export function PlaceScene({ era }: { era: number }) {
-  const place = PLACES[era];
-  const visit = useStore((s) => s.game?.visit);
-  const seen = useStore((s) => s.game?.placesSeen?.[era]);
-  const setSpot = useStore((s) => s.setSpot);
-  if (!place) return null;
+// ── the people on the road ──
+const ACT_CLIP: Record<string, string> = { dig: 'Digging', take: 'PickUp', talk: 'Interact', fight: 'Melee_1H_Attack_Chop', chop: 'Chopping', look: 'Idle_B', work: 'Hammering', fish: 'Fishing_Idle', sneak: 'Sneaking', cheer: 'Cheering' };
+function Traveller({ c, age, era, i, lead, onPick }: { c: Character; age: number; era: number; i: number; lead: boolean; onPick: () => void }) {
+  const root = useRef<THREE.Group>(null), holder = useRef<THREE.Group>(null);
+  const look = useMemo(() => lookFor(c, age, era), [c.id, age, era]); // eslint-disable-line react-hooks/exhaustive-deps
+  const anim = useRef<{ mixer: THREE.AnimationMixer; actions: Map<string, THREE.AnimationAction>; cur?: string } | null>(null);
+  const [hover, setHover] = useState(false);
+  const home = useMemo(() => toWorld((i - 1) * 1.3 + 0.4, -1.2 - (i % 2) * 0.7), [i]);
+  const st = useRef({ face: TURN, told: 0 });
+  useEffect(() => {
+    let alive = true;
+    Promise.all([loadModel(look.model), loadModel(look.head), clipsFor(look.model)]).then(([g, hg, clips]) => {
+      if (!alive || !holder.current) return;
+      const inst = instantiate(g, look.model, look, era, hg);
+      holder.current.clear(); holder.current.add(inst);
+      const mixer = new THREE.AnimationMixer(inst); const actions = new Map(clips.map((k) => [k.name, mixer.clipAction(k)]));
+      anim.current = { mixer, actions };
+    }).catch(() => {});
+    return () => { alive = false; anim.current?.mixer.stopAllAction(); anim.current = null; };
+  }, [look, era]);
+  const play = (n: string, once = false) => {
+    const a = anim.current; if (!a || a.cur === n) return; const next = a.actions.get(n); if (!next) return;
+    next.reset().setEffectiveWeight(1).fadeIn(0.18); next.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat, Infinity); next.clampWhenFinished = once; next.play();
+    if (a.cur) a.actions.get(a.cur)?.fadeOut(0.18); a.cur = n;
+  };
+  useFrame((_, raw) => {
+    const g = root.current; if (!g) return; const dt = Math.min(raw, 0.05);
+    const S = useStore.getState(); const w = S.walk; const act = S.acting; const me = act?.id === c.id;
+    // the chosen one goes to the target, the others keep a few steps behind
+    let tx = home[0], tz = home[1];
+    if (w) {
+      if (lead) { tx = w.x; tz = w.z; }
+      else { const side = i % 2 ? 1 : -1; const l = Math.hypot(w.x, w.z) || 1; const back = 1.5 + i * 0.35; tx = w.x - (w.x / l) * back + (-w.z / l) * side * 1.0; tz = w.z - (w.z / l) * back + (w.x / l) * side * 1.0; }
+    }
+    const dx = tx - g.position.x, dz = tz - g.position.z, d = Math.hypot(dx, dz);
+    const moving = d > 0.12 && !act;
+    if (moving) {
+      const v = Math.min((lead ? 3.6 : 3.2) * dt, d); g.position.x += (dx / d) * v; g.position.z += (dz / d) * v; st.current.face = Math.atan2(dx, dz);
+    } else if (lead && w && w.key !== st.current.told) {
+      st.current.told = w.key; if (w.spot) { st.current.face = Math.atan2(w.fx! - g.position.x, w.fz! - g.position.z); S.setSpot(w.spot); }
+    }
+    let df = st.current.face - g.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); g.rotation.y += df * Math.min(1, dt * 10);
+    if (me && act) { const late = performance.now() > act.turn; play(!late ? ACT_CLIP[act.act] ?? 'Interact' : act.died ? 'Death_A' : act.ok ? 'Cheering' : 'Hit_A', late && !act.ok); }
+    else if (moving) play(d > 1.2 ? 'Running_A' : 'Walking_A');
+    else if (act && !act.ok && performance.now() > act.turn) play('Idle_B');
+    else play(i % 2 ? 'Idle_B' : 'Idle_A');
+    anim.current?.mixer.update(dt);
+  });
+  const H = 1.75 * look.scale;
+  return (
+    <group ref={root} position={[...toWorld((i - 1) * 1.3, -6.5)].reduce((p, v, k) => { p[k * 2] = v; return p; }, [0, 0, 0] as [number, number, number])}
+      onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }} onPointerOut={() => { setHover(false); document.body.style.cursor = ''; }}
+      onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onPick(); }}>
+      <mesh visible={false} position={[0, H / 2, 0]}><cylinderGeometry args={[0.55, 0.55, H, 8]} /></mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]} material={mat('#000000', { basic: true, opacity: 0.25 })}><circleGeometry args={[0.4, 18]} /></mesh>
+      <group ref={holder} />
+      <Html position={[0, H + 0.35, 0]} center zIndexRange={[6, 5]} style={{ pointerEvents: 'none' }}><div className={'walker-tag' + (lead ? ' lead' : '') + (hover ? ' on' : '')}>{c.name}</div></Html>
+    </group>
+  );
+}
+
+export function PlaceScene() {
+  const g = useStore((s) => s.game);
+  const v = g?.visit;
+  const spot = useStore((s) => s.spot);
+  const gone = useStore((s) => s.acting?.died ? s.acting.id : null);
+  const party = useRef<string[]>(v?.party ?? []);
+  useEffect(() => { useStore.setState({ walk: null, acting: null, spot: null }); }, []);
+  if (!g || !v) return null;
+  if (v.party.length > party.current.length) party.current = v.party;
+  const people = [...new Set([...party.current])].filter((id) => v.party.includes(id) || id === gone).map((id) => g.characters[id]).filter(Boolean);
+  const go = (id: string, i: number) => { const [x, z] = standAt(i, v.seed); const [fx, fz] = slotOf(i, v.seed); useStore.getState().march({ x, z, fx, fz, spot: id }); };
+  const ground = (e: ThreeEvent<MouseEvent>) => {
+    if (e.delta > 6) return; e.stopPropagation();
+    const d = Math.hypot(e.point.x, e.point.z), k = d > 5.4 ? 5.4 / d : 1;
+    useStore.getState().march({ x: e.point.x * k, z: e.point.z * k });
+  };
   return (
     <group>
-      <LowPolyLand era={era} ground={place.ground} />
-      {place.props.map((x, i) => <GltfProp key={x.n + i} name={x.n} p={x.p} h={x.h} r={[0, x.r ?? 0, 0]} />)}
-      {place.spots.map((sp) => (
-        <Spot key={sp.id} {...sp} open={!!visit && visit.picks > 0 && !(seen ?? []).includes(sp.id)} onPick={setSpot} />
-      ))}
-      {era < 6 && <Forest era={era} />}
+      <Landscape era={v.era} land={v.land} seed={v.seed} />
+      <mesh visible={false} rotation={[-Math.PI / 2, 0, 0]} onClick={ground}><planeGeometry args={[60, 60]} /></mesh>
+      {v.finds.map((id, i) => { const f = FIND.get(`${v.era}:${id}`); return f ? <FindModel key={id} f={f} i={i} seed={v.seed} open={spotOpen(g, id)} near={spot === id} onPick={() => go(id, i)} /> : null; })}
+      {people.map((c, i) => <Traveller key={c.id} c={c} i={i} age={ageOf(g, c)} era={v.era} lead={c.id === (gone ?? v.lead)} onPick={() => useStore.getState().leadBy(c.id)} />)}
     </group>
   );
 }

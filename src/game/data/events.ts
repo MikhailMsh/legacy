@@ -352,8 +352,8 @@ export const EVENTS: GameEventDef[] = [
     title: 'Своё дело',
     text: '{actor} хочет вложить семейные деньги в свой стартап.',
     choices: [
-      { label: 'Вложить', effects: [W(24), H(6), L(10)], result: 'Стартап взлетел! Про род пишут в деловых новостях.', req: { stat: ['wealth', 10] },
-        risk: { p: 0.4, label: 'Риск провала', effects: [W(-30)], result: 'Стартап прогорел. Сбережений больше нет.' } },
+      { label: 'Вложить всё', effects: [{ t: 'stake', mult: 2.2 }, H(6), L(10)], result: 'Стартап взлетел! Про род пишут в деловых новостях.', req: { stat: ['wealth', 10] },
+        risk: { p: 0.45, label: 'Риск провала', effects: [{ t: 'stake', mult: 0 }], result: 'Стартап прогорел. Сбережений больше нет.' } },
       { label: 'Отговорить', effects: [L(-12), U(-2)], result: '{actor} остал{a:ся|ась} на старой работе. И затаил{a:|а} обиду.' },
     ],
   },
@@ -539,7 +539,7 @@ export const EVENTS: GameEventDef[] = [
     title: 'Просьба соседа',
     text: 'Сосед просит в долг почти все запасы: «Верну вдвое, клянусь!»',
     choices: [
-      { label: 'Дать в долг', effects: [W(-12), F('debt')], result: 'Ушёл с мешками. Вернёт ли?' },
+      { label: 'Дать почти всё', effects: [{ t: 'stake', mult: 0.3, debt: true }, F('debt')], result: 'Ушёл с мешками. Вернёт ли?' },
       { label: 'Отказать', effects: [H(-5)], result: 'Сосед запомнил отказ.' },
       { label: 'Дать немного, без процентов', effects: [W(-5), H(3)], result: 'Благодарил, хоть ждал большего.' },
     ],
@@ -549,8 +549,8 @@ export const EVENTS: GameEventDef[] = [
     title: 'Долг',
     text: 'Весть о соседе, которому род дал в долг.',
     choices: [
-      { label: 'Требовать возврата', effects: [W(16), H(-4), F('debt', false)], result: 'Вернул — скрипя зубами.',
-        risk: { p: 0.4, label: 'Риск', effects: [W(-16), F('feud')], result: 'Сосед всё проиграл. Денег нет, зато есть новый враг.' } },
+      { label: 'Требовать возврата', effects: [{ t: 'repay', mult: 2 }, H(-4), F('debt', false)], result: 'Вернул — скрипя зубами.',
+        risk: { p: 0.4, label: 'Риск', effects: [{ t: 'repay', mult: -2 }, F('feud')], result: 'Сосед всё проиграл. Денег нет, зато есть новый враг.' } },
       { label: 'Простить долг', effects: [H(10), F('debt', false)], result: 'О щедрости рода знает вся округа.' },
     ],
   },
@@ -599,10 +599,10 @@ export const EVENTS: GameEventDef[] = [
   {
     id: 'merchant', weight: 1, eras: [2, 3, 4, 5],
     title: 'Сделка',
-    text: 'Купец зовёт вложиться в караван. Прибыль втрое — если дойдёт.',
+    text: 'Купец зовёт вложиться в караван. Прибыль вдвое — если дойдёт.',
     choices: [
-      { label: 'Вложить много', effects: [W(20)], result: 'Караван вернулся с золотом!',
-        risk: { p: 0.45, label: 'Риск', effects: [W(-40)], result: 'Караван сгинул. Всё потеряно.' } },
+      { label: 'Вложить всё', effects: [{ t: 'stake', mult: 2 }], result: 'Караван вернулся с золотом!', req: { stat: ['wealth', 10] },
+        risk: { p: 0.45, label: 'Риск', effects: [{ t: 'stake', mult: 0 }], result: 'Караван сгинул. Всё потеряно.' } },
       { label: 'Вложить немного', effects: [W(6)], result: 'Скромная прибыль.',
         risk: { p: 0.35, label: 'Риск', effects: [W(-12)], result: 'Караван ограбили. Потеря невелика, но обидна.' } },
       { label: 'Отказаться', effects: [U(2)], result: 'Синица в руках.' },
@@ -853,7 +853,7 @@ export const EVENTS: GameEventDef[] = [
     title: 'Молодая компания',
     text: 'Друг {actor} учит машины понимать речь. Просит вложиться.',
     choices: [
-      { label: 'Вложиться', effects: [W(-18), F('tech_stake')], result: 'Доля в компании записана на род.', req: { stat: ['wealth', 18] } },
+      { label: 'Вложить половину', effects: [{ t: 'stake', mult: 0.5, debt: true }, F('tech_stake')], result: 'Доля в компании записана на род.', req: { stat: ['wealth', 18] } },
       { label: 'Помочь знаниями', effects: [K(5), L(5)], result: '{actor} по вечерам помогает другу.' },
       { label: 'Не связываться', effects: [], result: 'Друг пошёл искать деньги в другом месте.' },
     ],
@@ -864,7 +864,7 @@ export const EVENTS: GameEventDef[] = [
     title: 'Покупатель на долю',
     text: 'Компания выросла. Корпорация хочет выкупить долю рода.',
     choices: [
-      { label: 'Продать', effects: [W(30), F('tech_stake', false)], result: 'Сделка закрыта. Род богат как никогда.' },
+      { label: 'Продать', effects: [{ t: 'repay', mult: 3 }, F('tech_stake', false)], result: 'Сделка закрыта. Род богат как никогда.' },
       { label: 'Войти в совет директоров', effects: [H(6), F('tech_board')], result: 'Человек рода теперь в совете.' },
     ],
   },

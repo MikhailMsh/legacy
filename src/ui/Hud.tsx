@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import type React from 'react';
 import { useStore } from '../store';
 import * as E from '../game/engine';
 import { ERAS, ERA_GOALS, FOCUS_ORDER, FOCUS_STAT, HEIRLOOMS, STAT_DESC, STAT_NAMES, TRADITIONS, TRAITS } from '../game/data/core';
 import type { StatKey } from '../game/types';
-import { FocusIcon, Icon, Portrait, StatIcon } from './icons';
+import { FocusIcon, Icon, Portrait, PropIcon, StatIcon } from './icons';
+import { RELIC_PROP } from '../scene/relic-props';
 import { ageWord } from '../scene/Character';
 import { audio } from '../audio/audio';
 import { INVENTIONS, INV, KEY_INVENTION } from '../game/data/inventions';
@@ -28,6 +30,16 @@ function StatChip({ k, v, prev }: { k: StatKey; v: number; prev?: number }) {
       </div>
       {k === 'unity' && <div className="stat-bar"><i style={{ width: `${v}%` }} /></div>}
       {flash !== null && <span className={'flash ' + (flash > 0 ? 'up' : 'down')}>{flash > 0 ? '+' : ''}{flash}</span>}
+    </div>
+  );
+}
+
+/** A side panel: the cross stays in its corner, only the body scrolls. */
+function Side({ onClose, className = '', children }: { onClose: () => void; className?: string; children: React.ReactNode }) {
+  return (
+    <div className={'panel side ' + className}>
+      <button className="x" onClick={onClose} aria-label="Закрыть"><Icon name="close" size={16} /></button>
+      <div className="side-body">{children}</div>
     </div>
   );
 }
@@ -61,46 +73,50 @@ export function Hud() {
   const gain = E.focusGain(g, g.focus);
   const alive = E.living(g).sort((a, b) => (a.id === g.headId ? -1 : b.id === g.headId ? 1 : E.ageOf(g, b) - E.ageOf(g, a)));
   const adv = E.advice(g);
+  const showToast = useStore((s) => s.showToast);
+  const [shelf, setShelf] = useState(false);
   const unl = E.unlockedFocus(g);
   const ust = E.unlockedStats(g);
   const gen = Math.max(...Object.values(g.characters).filter((c) => c.blood).map((c) => c.generation)) + 1;
 
+  const shelfN = E.relics(g).length;
+  const lawTip = `Год рода ${g.year}, поколений: ${gen}. Глава: ${h.name}. Закон эпохи — ${E.ERA_MECHANIC[g.era].name}: ${E.ERA_MECHANIC[g.era].desc}${g.traditions.length ? ` Традиции: ${g.traditions.map((x) => TRADITIONS[x].name).join(', ')}.` : ''}`;
+  const net = gain.stat === 'wealth' ? gain.amount - E.upkeep(g) : -E.upkeep(g);
   return (
     <div className="hud">
       <div className="hud-top">
         <div className="left-col">
-        <div className="panel crest" data-era={g.era} data-tour="crest">
-          <div className="crest-emblem"><Icon name="crown" size={26} /></div>
-          <div>
-            <div className="crest-title era-font" data-tip={g.surnameWhy ?? "Титул рода растёт с Достатком и Славой: «Знатный род», «Дом», «Княжеский дом», в новое время — фамилия и «Династия»."}>{E.familyTitle(g)}</div>
-            <div className="crest-sub">{era.name} · {era.epoch}</div>
-            <div className="crest-sub">Год рода {g.year} · поколений: {gen} · глава: <b>{h.name}</b></div>
-            <div className="era-law" data-tip={E.ERA_MECHANIC[g.era].desc}>Закон эпохи: <b>{E.ERA_MECHANIC[g.era].name}</b>{g.flags.plague && g.era === 3 ? ' · идёт мор' : ''}{g.era === 5 && g.market !== undefined ? ` · рынок: ${['обвал', 'спад', 'ровно', 'рост', 'бум'][g.market + 2]}` : ''}</div>
-            <div className="goal" data-tour="goal" data-tip={prog.label}>
-              <span className="goal-label">{g.era < 6 ? 'К новой эпохе' : 'Последняя цель'}</span>
-              <b>{g.era < 6 ? `«${ERAS[g.era + 1].name}»` : g.flags.noAI ? 'Технология будущего' : 'Искусственный разум'}</b>
-              <div className="era-progress"><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? `${es.keyBy ? '✓' : '○'} ${es.keyName} · изобр. ${Math.min(es.prep, es.prepNeed)}/${es.prepNeed} · ходы ${Math.min(es.turns, es.minTurns)}/${es.minTurns}` : g.flags.noAI ? 'Разум спит — выберите иной путь' : 'Создайте в «Изобретениях»'}</span></div>
-              {g.eraReady && <button data-tour="era" className="btn primary era-go" disabled={blocked} onClick={() => act(E.proposeEra, 'click')}>Новая эпоха открыта — перейти?</button>}
+          <div className="panel crest" data-era={g.era} data-tour="crest" data-tip={lawTip}>
+            <div className="crest-emblem"><Icon name="crown" size={20} /></div>
+            <div className="crest-main">
+              <div className="crest-title era-font">{E.familyTitle(g)}</div>
+              <div className="crest-sub">{era.name} · год {g.year}{g.flags.plague && g.era === 3 ? ' · идёт мор' : ''}{g.era === 5 && g.market !== undefined ? ` · рынок: ${['обвал', 'спад', 'ровно', 'рост', 'бум'][g.market + 2]}` : ''}</div>
             </div>
           </div>
-        </div>
-        {g.traditions.length > 0 && (
-          <div className="traditions">
-            {g.traditions.map((t) => <span key={t} className="tradition" data-tip={TRADITIONS[t].desc}>{TRADITIONS[t].name}</span>)}
+          <div className="goal" data-tour="goal" data-tip={`${prog.label}${g.era < 6 ? ` Дальше: «${ERAS[g.era + 1].name}».` : ''}`}>
+            <div className="era-progress"><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? <>{es.keyBy === 'family' ? '✓ ' : ''}{es.keyName}<em>{es.turns < es.minTurns ? `ещё ${es.minTurns - es.turns} ход.` : es.keyBy === 'family' ? 'готово' : 'изобретите'}</em></> : g.flags.noAI ? 'Технология будущего' : 'Искусственный разум'}</span></div>
+            {g.eraReady && <button data-tour="era" className="btn primary era-go" disabled={blocked} onClick={() => act(E.proposeEra, 'click')}>В новую эпоху</button>}
           </div>
-        )}
-        <RelicShelf />
+          <div className="party" data-tour="family">
+            {alive.map((c) => {
+              const a = E.ageOf(g, c);
+              return (
+                <button key={c.id} className={'fam' + (selectedId === c.id ? ' on' : '') + (c.id === g.headId ? ' head' : '')} onClick={() => select(selectedId === c.id ? null : c.id)} data-tip={`${c.name}, ${a} ${ageWord(a)} — ${E.relationToHead(g, c)}`}>
+                  <Portrait c={c} age={a} era={g.era} size={alive.length > 10 ? 34 : 42} />
+                  {c.id === g.headId && <span className="fam-crown"><Icon name="crown" size={12} /></span>}
+                </button>
+              );
+            })}
+          </div>
         </div>
         <div className="panel stats">
           {STATS.filter((k) => ust[k]).map((k) => <StatChip key={k} k={k} v={g.stats[k]} prev={prevStats[k]} />)}
-          {!ust.wealth && <div className="stat muted small" style={{ minWidth: 200 }}>Показатели появятся, когда род чему-то научится</div>}
+          {!ust.wealth && <div className="stat muted small">Показатели появятся позже</div>}
         </div>
         <div className="top-buttons">
-          <button className={'icon-btn' + (invOpen ? ' on' : '') + (canInvent ? ' ping' : '')} onClick={() => setInv(!invOpen)} data-tour="inv" data-tip="Изобретения: потратить Знания"><Icon name="bulb" /></button>
-          <button className={'icon-btn' + (shopOpen ? ' on' : '') + (!g.flags.shopOpened && E.unlockedStats(g).wealth && E.SHOP.some((it) => !E.canBuy(g, it)) ? ' ping' : '')} onClick={() => { if (!g.flags.shopOpened) act((s) => ({ ...s, flags: { ...s.flags, shopOpened: true } }), 'click'); setShop(!shopOpen); }} data-tour="shop" data-tip="Влияние: потратить достаток и славу"><Icon name="coin" /></button>
+          {shelfN > 0 && <button className={'icon-btn' + (shelf ? ' on' : '')} onClick={() => { setShelf(!shelf); if (!shelf) { select(null); } }} data-tour="shelf" data-tip="Полка рода: реликвии и изобретения"><Icon name="relic" /><small>{shelfN}</small></button>}
           <button className="icon-btn" onClick={() => setOverlay('tree')} data-tour="tree" data-tip="Древо рода (T)"><Icon name="tree" /></button>
-          <button className="icon-btn" onClick={() => setOverlay('chronicle')} data-tip="Летопись и эпохи (L)"><Icon name="scroll" /></button>
-          <button className="icon-btn" onClick={() => setOverlay('pause')} data-tip="Меню (Esc)"><Icon name="menu" /></button>
+          <button className="icon-btn" onClick={() => setOverlay('pause')} data-tip="Меню и летопись (Esc)"><Icon name="menu" /></button>
           <MuteButton />
         </div>
       </div>
@@ -109,62 +125,49 @@ export function Hud() {
       <RelicPanel />
       <ShopPanel />
       <InventionPanel />
+      {shelf && !selectedId && !shopOpen && !invOpen && <RelicShelf onClose={() => setShelf(false)} />}
+      <TurnReport hidden={shelf} />
 
       <div className="hud-bottom">
-        <div className="panel family-strip" data-tour="family">
-          {alive.map((c) => {
-            const a = E.ageOf(g, c);
-            return (
-              <button key={c.id} className={'fam' + (selectedId === c.id ? ' on' : '') + (c.id === g.headId ? ' head' : '')} onClick={() => select(selectedId === c.id ? null : c.id)} data-tip={`${c.name}, ${a} ${ageWord(a)} — ${E.relationToHead(g, c)}`}>
-                <Portrait c={c} age={a} era={g.era} size={40} />
-                {c.id === g.headId && <span className="fam-crown"><Icon name="crown" size={12} /></span>}
-              </button>
-            );
-          })}
-        </div>
-        <div className="actions-col">
-        <TurnReport />
-        <DeedBar />
-        <div className="panel actions">
-          <div className="focus-row" data-tour="focus">
-            {FOCUS_ORDER.map((k) => {
-              const open = unl[k];
+        <div className="advice">{adv.text}</div>
+        <div className="panel hotbar">
+          <div className="slots" data-tour="focus">
+            {FOCUS_ORDER.map((k, i) => {
+              const open = unl[k]; const on = g.focus === k; const v = open ? E.focusGain(g, k) : null;
               return (
-                <button key={k} className={'focus' + (g.focus === k ? ' on' : '') + (!open ? ' locked' : '') } onClick={() => open && setFocus(k)} data-tip={open ? era.focusDesc[k] : E.lockHint(k)}>
-                  <FocusIcon k={k} />
-                  <span className="focus-name">{open ? era.focusNames[k] : '???'}</span>
-                  <span className="focus-stat">{open ? STAT_NAMES[FOCUS_STAT[k]] : 'не открыто'}</span>
-                  {g.focus === k && <span className="focus-tag sel">ваш выбор</span>}
-                  {open && adv.focus === k && g.focus !== k && <span className="focus-tag tip">совет</span>}
+                <button key={k} className={'slot' + (on ? ' on' : '') + (!open ? ' locked' : '') + (open && adv.focus === k && !on ? ' hinted' : '')} onClick={() => (open ? setFocus(k) : showToast(E.lockHint(k)))} data-tip={open ? era.focusDesc[k] : E.lockHint(k)}>
+                  <FocusIcon k={k} size={26} /><kbd>{i + 1}</kbd>
+                  <b>{open ? era.focusNames[k] : 'Скоро'}</b>
+                  <span>{v ? `+${v.amount} ${STAT_SHORT[v.stat]}` : ' '}</span>
                 </button>
               );
             })}
           </div>
-          <div className="advance-col">
-            <div className="advice" data-tip="Подсказка летописца">{adv.text}</div>
-            <div className="advance-hint" data-tip="Прогноз без случайных событий: доход от занятия минус пропитание семьи. Точный расчёт — в отчёте после хода.">
-              {gain.stat === 'wealth'
-                ? <><span>Прогноз достатка: <b className={gain.amount - E.upkeep(g) >= 0 ? 'inc' : 'exp'}>{gain.amount - E.upkeep(g) >= 0 ? '+' : ''}{gain.amount - E.upkeep(g)}</b></span><span className="muted">+{gain.amount} занятие · −{E.upkeep(g)} пропитание</span></>
-                : <><span>Прогноз: +{gain.amount} {STAT_NAMES[gain.stat].toLowerCase()}</span><span className="muted">достаток −{E.upkeep(g)} на пропитание</span></>}
-            </div>
-            <button className="btn primary advance" data-tour="advance" disabled={blocked} onClick={() => advance()}>
-              Прожить 10 лет <Icon name="next" size={18} />
-            </button>
+          {g.turn >= 1 && <i className="bar-line" />}
+          <DeedBar />
+          <i className="bar-line" />
+          <div className="slots">
+            <button className={'slot' + (invOpen ? ' on' : '') + (canInvent ? ' ping' : '')} onClick={() => setInv(!invOpen)} data-tour="inv" data-tip="Изобретения: на что род тратит Знания"><Icon name="bulb" size={26} /><b>Изобретения</b><span>{canInvent ? 'можно!' : ' '}</span></button>
+            <button className={'slot' + (shopOpen ? ' on' : '') + (!g.flags.shopOpened && ust.wealth && E.SHOP.some((it) => !E.canBuy(g, it)) ? ' ping' : '')} onClick={() => { if (!g.flags.shopOpened) act((s) => ({ ...s, flags: { ...s.flags, shopOpened: true } }), 'click'); setShop(!shopOpen); }} data-tour="shop" data-tip="Влияние: потратить достаток и славу"><Icon name="coin" size={26} /><b>Влияние</b><span>{' '}</span></button>
           </div>
-        </div>
+          <button className="btn primary advance" data-tour="advance" disabled={blocked} onClick={() => advance()} data-tip={`Доход от занятия минус пропитание семьи (−${E.upkeep(g)}). Без случайностей.`}>
+            <span>Прожить 10 лет</span><small>достаток {net >= 0 ? '+' : '−'}{Math.abs(net)}</small>
+          </button>
         </div>
       </div>
     </div>
   );
 }
+const STAT_SHORT: Record<StatKey, string> = { wealth: 'дост.', knowledge: 'знан.', honor: 'славы', unity: 'един.' };
 
-function TurnReport() {
+function TurnReport({ hidden }: { hidden: boolean }) {
   const g = useStore((s) => s.game)!;
   const trip = useStore((s) => s.trip);
   const [hiddenKey, setHiddenKey] = useState('');
   const [open, setOpen] = useState(false);
   const key = `${g.turn}:${g.lastResult?.text ?? ''}`;
-  if (hiddenKey === key || !g.lastSummary || g.queue.length || g.turn === 0 || trip) return null;
+  const busy = useStore((s) => !!s.selectedId || s.shop || s.inv || !!s.relic);
+  if (hidden || busy || hiddenKey === key || !g.lastSummary || g.queue.length || g.turn === 0 || trip) return null;
   const L = g.lastLedger;
   const sum = (xs: { v: number }[]) => xs.reduce((a, x) => a + x.v, 0);
   const row = (x: { src: string; v: number }, i: number) => <li key={i} className={x.v >= 0 ? 'inc' : 'exp'}><span>{x.src}</span><b>{x.v > 0 ? '+' : ''}{x.v}</b></li>;
@@ -186,7 +189,7 @@ function TurnReport() {
           )}
         </div>
       )}
-      {g.lastSummary.lines.length > 0 && <ul>{g.lastSummary.lines.map((l, i) => <li key={i} className={l.startsWith('МИР:') ? 'world-news' : l.startsWith('НОВАЯ ЭПОХА') ? 'era-line' : ''}>{l.replace(/^МИР: /, '🌍 ')}</li>)}</ul>}
+      {g.lastSummary.lines.length > 0 && <ul>{g.lastSummary.lines.map((l, i) => <li key={i} className={l.startsWith('Помнишь') ? 'echo' : l.startsWith('МИР:') ? 'world-news' : l.startsWith('НОВАЯ ЭПОХА') ? 'era-line' : ''}>{l.replace(/^МИР: /, 'В мире: ')}</li>)}</ul>}
     </div>
   );
 }
@@ -291,10 +294,9 @@ function CharacterPanel() {
   const select = useStore((s) => s.select);
   if (!id) return null;
   return (
-    <div className="panel side">
-      <button className="x" onClick={() => select(null)} aria-label="Закрыть"><Icon name="close" size={14} /></button>
+    <Side onClose={() => select(null)}>
       <CharacterInfo id={id} />
-    </div>
+    </Side>
   );
 }
 
@@ -313,10 +315,9 @@ function RelicPanel() {
   const busy = g.queue.length > 0;
   const inv = v.kind === 'invention';
   return (
-    <div className="panel side relic-panel">
-      <button className="x" onClick={() => setRelic(null)} aria-label="Закрыть"><Icon name="close" size={14} /></button>
-      <div className="modal-kicker"><span className="relic-ico">{v.icon}</span> {inv ? 'Изобретение рода · реликвия' : 'Реликвия рода'}</div>
-      <h3>{v.name}</h3>
+    <Side onClose={() => setRelic(null)} className="relic-panel">
+      <div className="modal-kicker">{inv ? 'Изобретение рода · реликвия' : 'Реликвия рода'}</div>
+      <div className="relic-pic"><PropIcon name={RELIC_PROP[v.id] ?? 'chest'} size={96} /><h3>{v.name}</h3></div>
       <p>{v.desc}</p>
       <dl className="kin">
         <dt>Эпоха</dt><dd>{ERAS[v.era].name}, год рода {v.year}</dd>
@@ -339,36 +340,33 @@ function RelicPanel() {
           </>}
         </div>
       )}
-    </div>
+    </Side>
   );
 }
 
-function RelicShelf() {
+function RelicShelf({ onClose }: { onClose: () => void }) {
   const g = useStore((s) => s.game)!;
   const cur = useStore((s) => s.relic);
   const setRelic = useStore((s) => s.setRelic);
-  const [collapsed, setCollapsed] = useState(false);
   const all = E.relics(g);
-  if (!all.length) return null;
+  if (!all.length || cur) return null;
   const eras = [...new Set(all.map((r) => r.era))];
   return (
-    <div className={'panel relic-shelf' + (collapsed ? ' collapsed' : '')} data-tour="shelf">
-      <button className="shelf-title" onClick={() => setCollapsed(!collapsed)} data-tip="Все реликвии и изобретения рода">Полка рода · {all.length} {collapsed ? '▸' : '▾'}</button>
-      {!collapsed && <div className="shelf-scroll">
-        {eras.map((e) => (
-          <div key={e} className="shelf-era">
-            <div className="shelf-era-name">{ERAS[e].name}</div>
-            <div className="shelf-row">
-              {all.filter((r) => r.era === e).map((r) => (
-                <button key={r.key} className={'shelf-item' + (cur?.id === r.id ? ' on' : '') + (r.kind === 'heirloom' ? ' heir' : '')} onClick={() => setRelic(cur?.id === r.id ? null : { kind: r.kind, id: r.id })} data-tip={`${r.name} — ${r.kind === 'invention' ? 'изобретение' : 'реликвия'}`}>
-                  <span className="relic-ico">{r.icon}</span>
-                </button>
-              ))}
-            </div>
+    <Side onClose={onClose} className="shelf-panel">
+      <div className="modal-kicker">Полка рода</div>
+      {eras.map((e) => (
+        <div key={e} className="shelf-era">
+          <div className="shelf-era-name">{ERAS[e].name}</div>
+          <div className="shelf-row">
+            {all.filter((r) => r.era === e).map((r) => (
+              <button key={r.key} className={'shelf-item' + (r.kind === 'heirloom' ? ' heir' : '')} onClick={() => setRelic({ kind: r.kind, id: r.id })} data-tip={r.name}>
+                <PropIcon name={RELIC_PROP[r.id] ?? 'chest'} size={58} /><span>{r.name}</span>
+              </button>
+            ))}
           </div>
-        ))}
-      </div>}
-    </div>
+        </div>
+      ))}
+    </Side>
   );
 }
 
@@ -380,11 +378,11 @@ function RivalSection() {
   const opts = E.warOptions(g);
   return (
     <div className="shop-group rival">
-      <h4>⚔ Соперники: {E.rivalName(g)}</h4>
+      <h4>Соперники: {E.rivalName(g)}</h4>
       <p className="muted small">Сила врага: {g.rival.strength}/100 (растёт со временем). Враждуют с {g.rival.since} года. Время от времени нападают сами.</p>
       {opts.map((o) => (
         <button key={o.id} className={'shop-item' + (o.id === 'nuke' ? ' nuke' : '')} disabled={!!o.why} onClick={() => (o.id === 'nuke' ? setAsk(true) : act((s) => E.wage(s, o.id), o.id === 'peace' ? 'chime' : 'death'))} data-tip={o.why ?? o.desc}>
-          <b>{o.id === 'nuke' ? '☢ ' : ''}{o.name}</b><span className="cost">{o.chance ? `≈${Math.round(o.chance * 100)}%` : ''}</span>
+          <b>{o.name}</b><span className="cost">{o.chance ? `≈${Math.round(o.chance * 100)}%` : ''}</span>
           <small>{o.why ?? o.desc}</small>
         </button>
       ))}
@@ -407,33 +405,31 @@ function InventionPanel() {
   const ust = E.unlockedStats(g);
   const list = INVENTIONS.filter((d) => d.era <= g.era && !E.hasInv(g, d.id) && d.cost > 0 && (!d.branch || g.flags.noAI));
   const next = INVENTIONS.filter((d) => d.era === g.era + 1).slice(0, 3);
-  const lore = ERAS[g.era].focusNames.lore;
   return (
-    <div className="panel side inv-panel">
-      <button className="x" onClick={() => setInv(false)} aria-label="Закрыть"><Icon name="close" size={14} /></button>
+    <Side onClose={() => setInv(false)} className="inv-panel">
       <div className="modal-kicker"><Icon name="bulb" size={14} /> Изобретения рода</div>
-      <p className="muted small">
-        {ust.knowledge ? <>Знания: <b>{g.stats.knowledge}</b>. Их дают занятие «{lore}» и понемногу само время; учёные черты (мудрый, любознательный) ускоряют. Знания не пропадают со сменой поколений и тратятся только когда вы сами выбираете изобретение. Каждое изобретение навсегда встаёт на полку реликвий.</> : 'Знания ещё не открыты: род должен научиться запоминать.'}
-      </p>
-      <p className="muted small">Ключевое открытие эпохи (★) нужно миру для перехода в новую эпоху — его могут сделать и другие народы. Освоенное соседями стоит вдвое дешевле.</p>
+      <div className="inv-have">{ust.knowledge ? <>Знаний: <b>{g.stats.knowledge}</b></> : 'Знания ещё не открыты'}</div>
+      <p className="muted small">★ открывает новую эпоху. Не хватает знаний? Откладывайте по частям. Освоенное соседями вдвое дешевле.</p>
       {list.map((d) => {
         const st = E.inventionStatus(g, d);
         return (
           <div key={d.id} className={'inv-item' + (st.ok ? ' ok' : '')}>
-            <div className="inv-top"><span className="relic-ico">{d.icon}</span><b>{d.name}{d.key ? ' ★' : ''}</b><span className="muted small">{ERAS[d.era].name}</span></div>
-            <p className="small">{d.desc}</p>
-            <div className="inv-eff">{d.effects.map((e) => E.effectLabel(g, e)).join(' · ')}</div>
-            <div className="inv-cost">
-              <span>Знания: {st.cost}{st.adopted ? ' (перенять у соседей, −50%)' : ''} · есть {g.stats.knowledge}{st.remaining ? ` · не хватает ${st.remaining}` : ''}</span>
-              {st.wealth > 0 && <span>Материалы: {st.wealth} достатка</span>}
+            <PropIcon name={RELIC_PROP[d.id] ?? 'chest'} size={54} />
+            <div className="inv-main">
+              <div className="inv-top"><b>{d.name}{d.key ? ' ★' : ''}</b>{st.adopted && <em>вдвое дешевле</em>}</div>
+              <p className="small">{d.desc}</p>
+              <div className="inv-eff">{d.effects.map((e) => E.effectLabel(g, e)).join(' · ')}</div>
+              <div className="inv-bar" data-tip={`Отложено ${st.paid} из ${st.full} знаний`}><i style={{ width: `${Math.min(100, (st.paid / Math.max(1, st.full)) * 100)}%` }} /><i className="can" style={{ width: `${Math.min(100, ((st.paid + g.stats.knowledge) / Math.max(1, st.full)) * 100)}%` }} /><span>{st.paid ? `${st.paid} / ` : ''}{st.full} знаний{st.wealth ? ` · ${st.wealth} достатка` : ''}</span></div>
+              {st.ok ? <button className="btn primary small" onClick={() => act((s) => E.invent(s, d.id), 'era')}>Изобрести</button>
+                : st.canPut && st.remaining > 0 ? <button className="btn small" onClick={() => act((s) => E.putKnowledge(s, d.id), 'click')}>Отложить {Math.min(g.stats.knowledge, st.cost)} знаний</button>
+                : <span className="inv-why">{st.why}</span>}
             </div>
-            <button className="btn primary small" disabled={!st.ok} onClick={() => act((s) => E.invent(s, d.id), 'era')} data-tip={st.why ?? 'Знания и материалы спишутся один раз'}>{st.ok ? 'Изобрести' : st.why}</button>
           </div>
         );
       })}
       {!list.length && <p className="muted">Все изобретения этой эпохи уже в роду.</p>}
       {next.length > 0 && <p className="muted small">В следующей эпохе: {next.map((d) => d.name).join(', ')}…</p>}
-    </div>
+    </Side>
   );
 }
 
@@ -447,8 +443,7 @@ function ShopPanel() {
   const busy = g.queue.length > 0;
   const groups: ['wealth' | 'honor', string][] = [['wealth', 'Потратить достаток'], ['honor', 'Потратить славу']];
   return (
-    <div className="panel side shop-panel">
-      <button className="x" onClick={() => setShop(false)} aria-label="Закрыть"><Icon name="close" size={14} /></button>
+    <Side onClose={() => setShop(false)} className="shop-panel">
       <div className="modal-kicker"><Icon name="coin" size={14} /> Влияние рода</div>
       <p className="muted small">Каждое дело — раз в 10 лет. Траты сразу видны в показателях.</p>
       <RivalSection />
@@ -460,14 +455,14 @@ function ShopPanel() {
               const why = busy ? 'Сначала решите текущее событие' : E.canBuy(g, it);
               return (
                 <button key={it.id} className="shop-item" disabled={!!why} onClick={() => buy(it.id)} data-tip={why ?? it.desc}>
-                  <b>{it.name}</b><span className="cost">−{it.cost}</span>
+                  <b>{it.name}</b><span className="cost">−{E.priceOf(g, it)}</span>
                   <small>{why && why !== 'Уже сделано в эти годы' && !why.startsWith('Нужно') ? why : it.desc}{why === 'Уже сделано в эти годы' ? ' · уже сделано' : ''}</small>
                 </button>
               );
             })}
         </div>
       ))}
-    </div>
+    </Side>
   );
 }
 
@@ -485,23 +480,28 @@ export function MuteButton({ floating = false }: { floating?: boolean }) {
 }
 
 
+const DEED_GLYPH: Record<E.DeedKind, 'walk' | 'house' | 'book'> = { explore: 'walk', build: 'house', teach: 'book' };
 /** One optional undertaking for the decade, beside the family's work. */
 function DeedBar() {
   const g = useStore((s) => s.game);
   const apply = useStore((s) => s.apply);
   const setOverlay = useStore((s) => s.setOverlay);
+  const showToast = useStore((s) => s.showToast);
   if (!g || g.turn < 1) return null;
   const kinds: E.DeedKind[] = ['explore', 'build', 'teach'];
   return (
-    <div className="panel deed-bar" data-tour="deeds">
-      <span className="deed-title">Дело десятилетия</span>
+    <div className="slots" data-tour="deeds">
       {kinds.map((k) => {
         const st = E.deedStatus(g, k);
         const on = g.deed === k;
+        const click = () => {
+          if (!st.ok && !on) { showToast(st.why ?? 'Сейчас нельзя'); return; }
+          if (k === 'explore') { if (!on) apply((s) => E.chooseDeed(s, k), 'click'); setOverlay('outfit'); } else apply((s) => E.chooseDeed(s, k), 'click');
+        };
         return (
-          <button key={k} className={'deed' + (on ? ' on' : '') + (!st.ok ? ' off' : '')} disabled={!st.ok && !on}
-            onClick={() => { if (k === 'explore') { if (!on) apply((s) => E.chooseDeed(s, k), 'click'); setOverlay('outfit'); } else apply((s) => E.chooseDeed(s, k), 'click'); }} data-tip={`${E.DEED_DESC[k]}${st.why ? ` — ${st.why}` : ''}`}>
-            <b>{st.name}</b><span>{st.ok ? st.cost : st.why}</span>
+          <button key={k} className={'slot deed' + (on ? ' on' : '') + (!st.ok ? ' off' : '')} onClick={click} data-tip={`${st.name}. ${E.DEED_DESC[k]}${st.why ? ` ${st.why}.` : ''}`}>
+            <Icon name={DEED_GLYPH[k]} size={26} />
+            <b>{k === 'explore' ? 'Поход' : k === 'build' ? 'Стройка' : 'Учёба'}</b><span>{st.ok ? st.cost.replace('достаток', 'дост.').replace('знания', 'знан.') : 'позже'}</span>
           </button>
         );
       })}

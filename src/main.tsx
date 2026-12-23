@@ -16,7 +16,8 @@ import './ui/era-fonts.css';
 import './ui/styles.css';
 import App from './App';
 import { useStore } from './store';
-import { preloadModels } from './scene/models';
+import { preloadModels, preloadProps, PROP_NAMES } from './scene/models';
+import { preloadPainted } from './scene/textures';
 import { DefaultLoadingManager } from 'three';
 // one progress bar for everything: hero models, props and painted textures
 let modelsReady = false; let assets = { loaded: 0, total: 0 };
@@ -27,7 +28,7 @@ const report = () => {
 };
 DefaultLoadingManager.onProgress = (_u, loaded, total) => { assets = { loaded, total }; report(); };
 DefaultLoadingManager.onError = () => { assets.loaded++; report(); };
-preloadModels().then(() => { modelsReady = true; setTimeout(report, 300); });
+Promise.all([preloadModels(), preloadPainted()]).then(() => { modelsReady = true; setTimeout(report, 300); });
 setTimeout(() => useStore.setState({ loading: 1 }), 15000); // never block the menu forever
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);
@@ -35,3 +36,6 @@ createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictM
 // test hook for automated browser checks
 (window as unknown as { __legacy: typeof useStore }).__legacy = useStore;
 if (import.meta.env.DEV) import('./game/engine').then((E) => { (window as unknown as { __E: typeof E }).__E = E; });
+if (import.meta.env.DEV) import('./scene/models').then((M) => { (window as unknown as { __M: typeof M }).__M = M; });
+if (import.meta.env.DEV) import('./game/data/inventions').then((I) => { (window as unknown as { __INV: unknown }).__INV = I.INVENTIONS; });
+void preloadProps; void PROP_NAMES;

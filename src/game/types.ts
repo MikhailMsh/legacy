@@ -121,7 +121,14 @@ export interface GameState {
   lastDeed?: { kind: 'explore' | 'build' | 'teach'; name: string; text: string; ok: boolean; ids: string[]; year: number };
   house?: Record<number, number>;
   deedPlan?: { party: string[]; food: boolean; arms: boolean; gifts: boolean };
-  visit?: { era: number; party: string[]; supplies?: { food: boolean; arms: boolean; gifts: boolean }; picks: number; log: { spot: string; label: string; text: string; ok: boolean }[] };
+  visit?: { era: number; land: number; weather: 'clear' | 'fog' | 'storm' | 'fair'; finds: string[]; done: string[]; party: string[]; lead: string; supplies?: { food: boolean; arms: boolean; gifts: boolean }; picks: number; max: number; why: string; pushed: boolean; seed: number;
+    log: { spot: string; label: string; text: string; ok: boolean; who: string; hurt?: string; died?: boolean; d: Partial<Record<StatKey, number>>; act?: string }[] };
+  lastLand?: number;
+  echoes?: { due: number; year: number; who: string; title: string; label: string; text: string; eff: Partial<Record<StatKey, number>> }[]; // decisions that will come back
+  lastEcho?: { year: number; who: string; title: string; label: string; text: string; eff: Partial<Record<StatKey, number>>; turn: number };
+  research?: Record<string, number>; // knowledge already put into an unfinished invention
+  debtSum?: number;
+  boughtTimes?: Record<string, number>;
   placesSeen?: Record<number, string[]>;
   decisions?: { year: number; era: number; title: string; label: string; d: Partial<Record<StatKey, number>>; lost?: number }[];
   tips?: string[];   // explanations already shown
@@ -165,7 +172,9 @@ export type Effect =
   | { t: 'death'; who: 'actor' | 'head' | 'random'; cause: string }
   | { t: 'leave'; who: 'actor' }
   | { t: 'adopt'; adult?: boolean; male?: boolean; note?: string }
-  | { t: 'birth' };
+  | { t: 'birth' }
+  | { t: 'stake'; mult: number; debt?: boolean }  // everything the family owns: grows or burns
+  | { t: 'repay'; mult: number };
 
 export interface Choice {
   label: string;

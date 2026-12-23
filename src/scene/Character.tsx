@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { Sparkles } from '@react-three/drei';
 import { useStore } from '../store';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Character, FocusKind } from '../game/types';
 import { mat } from './textures';
+import { GltfProp } from './kit';
 import { LAYOUTS, type XZ } from './layout';
 import { clipsFor, instantiate, loadModel, lookFor } from './models';
 
@@ -54,8 +54,15 @@ interface Props {
   onPick: (id: string) => void;
 }
 
-type Anim = 'Idle' | 'Walking_A' | 'Walking_C' | 'Interact' | 'Use_Item' | 'Cheer' | 'Sit_Floor_Idle' | 'PickUp' | 'Spellcasting';
-const WORK_ANIM: Record<FocusKind, Anim> = { hearth: 'Sit_Floor_Idle', craft: 'Use_Item', lore: 'Spellcasting', community: 'Interact' };
+type Anim = string;
+// What people do at each place of the house, era by era (KayKit Character Animations)
+const WORK: Record<FocusKind, Anim[][]> = {
+  hearth: Array(7).fill(['Sit_Floor_Idle', 'Sit_Floor_Idle', 'Interact']),
+  craft: [['Chopping', 'Working_A'], ['Working_A', 'Digging'], ['Hammering', 'Working_B'], ['Hammering', 'Sawing'], ['Working_A', 'Hammering', 'Working_B'], ['Working_B', 'Interact'], ['Working_B', 'Working_A']],
+  lore: [['Working_B', 'Interact'], ['Working_B', 'Idle_B'], ['Working_B', 'Interact'], ['Working_B', 'Idle_B'], ['Working_B', 'Idle_B'], ['Working_B', 'Idle_B'], ['Ranged_Magic_Spellcasting_Long', 'Interact']],
+  community: Array(7).fill(['Waving', 'Interact', 'Cheering']),
+};
+const REST: Anim[] = ['Idle_A', 'Idle_B', 'Idle_A'], PLAY: Anim[] = ['Jump_Full_Short', 'Cheering', 'Idle_B', 'Push_Ups', 'Waving'];
 
 const DOOR: XZ = [6.4, 1.4]; // past the open front edge of the house
 
@@ -63,7 +70,6 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
   const root = useRef<THREE.Group>(null);
   const holder = useRef<THREE.Group>(null);
   const crown = useRef<THREE.Group>(null);
-  const ring = useRef<THREE.Mesh>(null);
   const [hover, setHover] = useState(false);
   const elder = age >= 58;
   const child = age < 14;
@@ -71,8 +77,7 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
   const anim = useRef<{ mixer: THREE.AnimationMixer; actions: Map<string, THREE.AnimationAction>; current?: THREE.AnimationAction } | null>(null);
   const height = 1.75 * look.scale;
 
-  const glowing = useStore((x) => !!x.fx && x.fx.ids.includes(c.id));
-  const st = useRef({ trip: 'none' as 'none' | 'leaving' | 'gone' | 'returning', visited: false, target: null as XZ | null, spot: '', wait: Math.random() * 2, phase: Math.random() * 10, face: 0, atStation: null as FocusKind | null, layoutEra: -1, focus });
+  const st = useRef({ trip: 'none' as 'none' | 'leaving' | 'gone' | 'returning', visited: false, target: null as XZ | null, spot: '', wait: Math.random() * 2, phase: Math.random() * 10, face: 0, atStation: null as FocusKind | null, layoutEra: -1, focus, pick: Math.floor(Math.random() * 30) });
 
   useEffect(() => () => { positions.delete(c.id); }, [c.id]);
   // load & attach the rigged model
@@ -86,7 +91,7 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
       const mixer = new THREE.AnimationMixer(inst);
       const actions = new Map<string, THREE.AnimationAction>();
       for (const clip of clips) actions.set(clip.name, mixer.clipAction(clip));
-      const idle = actions.get('Idle'); idle?.play();
+      const idle = actions.get('Idle_A'); idle?.play();
       mixer.update(Math.random() * 2);
       anim.current = { mixer, actions, current: idle };
     }).catch(() => {});
@@ -138,6 +143,7 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
         else if (!child && age >= 14 && Math.random() < 0.75) { opts = L.stations[focus].spots; station = focus; }
         else if (child && Math.random() < 0.3) { opts = L.stations.hearth.spots; station = 'hearth'; }
         else opts = L.wander;
+        s.pick = Math.floor(Math.random() * 30);
         const p = reserve(c.id, opts, s.spot);
         s.spot = keyOf(p); s.target = p; s.atStation = station;
       }
@@ -175,14 +181,13 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
 
     // animation state machine
     const fx = useStore.getState().fx;
-    if (selected || (fx && fx.ids.includes(c.id) && performance.now() < fx.until && !moving)) play('Cheer');
+    if (selected || (fx && fx.ids.includes(c.id) && performance.now() < fx.until && !moving)) play('Cheering');
     else if (moving) play(elder ? 'Walking_C' : 'Walking_A', elder ? 0.8 : child ? 1.2 : 1);
-    else if (s.atStation) play((elder || child) && s.atStation === 'hearth' ? 'Sit_Floor_Idle' : WORK_ANIM[s.atStation]);
-    else play('Idle');
+    else if (s.atStation) play((elder || child) && s.atStation === 'hearth' ? 'Sit_Floor_Idle' : WORK[s.atStation][era][s.pick % WORK[s.atStation][era].length]);
+    else play(child ? PLAY[s.pick % PLAY.length] : REST[s.pick % REST.length]);
     anim.current?.mixer.update(dt);
 
-    if (crown.current) { crown.current.rotation.y += dt * 1.5; crown.current.position.y = height + 0.25 + Math.sin(t * 2) * 0.04; }
-    if (ring.current) { const k = 1 + Math.sin(t * 4) * 0.06; ring.current.scale.set(k, k, k); }
+    if (crown.current) { crown.current.rotation.y += dt * 1.5; crown.current.position.y = height + 0.12 + Math.sin(t * 2) * 0.02; }
   });
 
   return (
@@ -191,19 +196,9 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
       onPointerOut={() => { setHover(false); document.body.style.cursor = ''; }}
       onClick={(e) => { e.stopPropagation(); onPick(c.id); }}>
       <mesh position={[0, height / 2, 0]} visible={false}><cylinderGeometry args={[0.4, 0.4, height, 8]} /></mesh>
-      {(selected || hover) && (
-        <mesh ref={ring} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.09, 0]} material={mat(selected ? '#ffd76a' : '#ffffff', { basic: true, opacity: selected ? 0.95 : 0.5 })}>
-          <ringGeometry args={[0.45, 0.53, 32]} />
-        </mesh>
-      )}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.075, 0]} material={mat('#000000', { basic: true, opacity: 0.28 })}><circleGeometry args={[0.36 * look.scale, 18]} /></mesh>
       <group ref={holder} position={[0, 0.06, 0]} />
-      {glowing && <Sparkles count={40} scale={[1.2, height + 0.6, 1.2]} position={[0, height / 2, 0]} size={4} speed={0.8} color="#ffd77a" />}
-      {isHead && (
-        <group ref={crown} position={[0, height + 0.25, 0]}>
-          <mesh material={mat('#ffd76a', { metal: 0.8, rough: 0.25, emissive: '#b8860b', ei: 0.8 })}><octahedronGeometry args={[0.09, 0]} /></mesh>
-        </group>
-      )}
+      {isHead && <group ref={crown} position={[0, height + 0.12, 0]}><GltfProp name="v_crown" p={[0, 0, 0]} h={0.17} /></group>}
       {(hover || selected) && (
         <Html position={[0, height + 0.55, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
           <div className="world-label">{c.name}<span>{age} {ageWord(age)}</span></div>

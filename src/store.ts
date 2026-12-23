@@ -29,6 +29,7 @@ export interface RelicRef { kind?: 'heirloom' | 'invention'; id: string }
 import * as E from './game/engine';
 import { clearSave, loadGame, loadSettings, saveGame, saveSettings, type Settings } from './game/save';
 import { audio } from './audio/audio';
+import { preloadProps } from './scene/models';
 import { STAT_DESC, STAT_NAMES } from './game/data/core';
 import type { StatKey } from './game/types';
 
@@ -68,6 +69,15 @@ interface Store {
   fx: { ids: string[]; kind: 'teach' | 'build'; until: number } | null;
   endTrip: () => void;
   spot: string | null;
+  /** Where the chosen traveller is heading; `spot` = a find to deal with on arrival. */
+  walk: { x: number; z: number; fx?: number; fz?: number; spot?: string; key: number } | null;
+  /** A traveller busy with a find: the deed first, then how it turned out. */
+  acting: { id: string; act: string; ok: boolean; died: boolean; turn: number } | null;
+  outcome: number; // index in the visit log whose result is on screen, -1 = none
+  march: (w: { x: number; z: number; fx?: number; fz?: number; spot?: string }) => void;
+  leadBy: (id: string) => void;
+  decide: (find: string, i: number) => void;
+  closeOutcome: () => void;
   veil: boolean;
   dive: number;
   goHome: () => void;
@@ -121,11 +131,30 @@ export const useStore = create<Store>((set, get) => ({
   trip: null,
   fx: null,
   spot: null,
+  walk: null,
+  acting: null,
+  outcome: -1,
+  march: (w) => { if (get().acting || get().outcome >= 0) return; audio.sfx('click'); set({ walk: { ...w, key: performance.now() }, spot: null }); },
+  leadBy: (id) => { if (get().acting || get().outcome >= 0) return; get().apply((g) => E.setLead(g, id), 'click'); const w = get().walk; set({ walk: w ? { ...w, key: performance.now() } : null }); },
+  decide: (find, i) => {
+    const g = get().game; if (!g?.visit || get().acting) return;
+    const next = E.visitSpot(g, find, i); if (next === g) return;
+    const n = next.visit!.log.length - 1; const l = next.visit!.log[n];
+    // show the deed itself first, then the outcome: the numbers change when the story is told
+    set({ acting: { id: l.who, act: l.act ?? 'look', ok: l.ok, died: !!l.died, turn: performance.now() + 1500 }, spot: null });
+    audio.sfx('choice');
+    setTimeout(() => { audio.sfx(l.died ? 'mourn' : l.ok ? 'chime' : 'death'); }, 1500);
+    setTimeout(() => {
+      saveGame(next);
+      set({ game: next, outcome: n });
+    }, 2500);
+  },
+  closeOutcome: () => { audio.sfx('click'); set({ outcome: -1, acting: null, walk: null }); },
   veil: false,
   dive: 0,
   goHome: () => {
     // blurred road with footsteps, then the house comes back with a dive of the camera
-    set({ veil: true, spot: null });
+    set({ veil: true, spot: null, outcome: -1, acting: null, walk: null });
     setTimeout(() => get().endTrip(), 500);
     setTimeout(() => set({ veil: false, dive: performance.now() }), 1700);
   },
@@ -190,10 +219,18 @@ export const useStore = create<Store>((set, get) => ({
         const t = get().trip;
         if (t && n?.visit) {
           set({ veil: true });
-          setTimeout(() => set({ trip: { ...t, phase: 'place', text: d?.text, ok: d?.ok } }), 400);
-          setTimeout(() => set({ veil: false, dive: performance.now() }), 1800);
+          const vis = n.visit;
+          const land = E.LANDS[vis.era][vis.land];
+          const need = ['hex_grass', 'hex_river_A', 'hex_road_A', 'road_straight', 'cloud_big', 'cloud_small', ...land.far, ...land.trees, ...land.small, ...vis.finds.flatMap((id) => E.findOf(vis, id)?.parts.map((p) => p[0]) ?? [])];
+          const began = performance.now();
+          preloadProps(need).then(() => {
+            setTimeout(() => {
+              set({ trip: { ...t, phase: 'place', text: d?.text, ok: d?.ok } });
+              setTimeout(() => set({ veil: false, dive: performance.now() }), 700);
+            }, Math.max(0, 900 - (performance.now() - began)));
+          });
         } else if (t) set({ trip: { ...t, phase: 'away', text: d?.text, ok: d?.ok } });
-      }, 2600);
+      }, 2200);
       return;
     }
     get().advanceNow(focus);
@@ -210,6 +247,10 @@ export const useStore = create<Store>((set, get) => ({
     // new stats are explained by the one-time tip cards
     if (false as boolean) void ns;
     else if (!g.eraReady && next.eraReady && next.era < ERAS.length - 1) set({ story: { title: 'Новая эпоха открыта', text: `Мир меняется: наступает эпоха «${ERAS[next.era + 1].name}». ${E.eraStatus(next).keyBy === 'world' ? `«${E.eraStatus(next).keyName}» уже знают другие народы.` : `Род сам открыл «${E.eraStatus(next).keyName}».`} Семья готова сделать шаг, но торопиться не обязательно: кнопка перехода ждёт у цели эпохи, а здесь ещё можно доделать начатое.`, ids: [], chips: [] } });
+    if (next.lastEcho && next.lastEcho.turn === next.turn && next.lastEcho !== g.lastEcho && !get().story) {
+      const e = next.lastEcho;
+      set({ story: { title: 'Помнишь?', text: `Год ${e.year}, «${e.title}». ${e.who}: «${e.label}». Прошло ${next.year - e.year} лет. ${e.text}`, ids: [], chips: (Object.entries(e.eff) as [StatKey, number][]).map(([k, n]) => ({ text: `${n > 0 ? '+' : '−'}${Math.abs(n)} ${STAT_NAMES[k].toLowerCase()}`, good: n > 0 })) } });
+    }
     addLosses(g, next, []);
     const decor = newlyEarned(g, next);
     if (decor.length) setTimeout(() => get().showToast(`В доме появилось: ${decor.map((d) => `${d.name} (${d.why})`).join(', ')}`), 1500);

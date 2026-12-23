@@ -4,7 +4,6 @@ import * as THREE from 'three';
 const files = import.meta.glob('../assets/tex/*.{jpg,png,webp}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 export const PAINTED: Record<string, string> = {};
 for (const [path, url] of Object.entries(files)) PAINTED[path.split('/').pop()!.replace(/\.(jpg|png|webp)$/, '')] = url;
-const loader = new THREE.TextureLoader();
 
 // Procedurally painted textures, generated once and cached.
 type Painter = (g: CanvasRenderingContext2D, w: number, h: number, r: () => number) => void;
@@ -225,42 +224,50 @@ const P: Record<string, Painter> = {
   },
 };
 
+// Painted images are loaded once; every repeat setting is a light copy that shares the same picture.
+const images = new Map<string, Promise<HTMLImageElement>>();
+const ready = new Map<string, HTMLImageElement>();
+const imgLoader = new THREE.ImageLoader();
+export function loadImage(name: string): Promise<HTMLImageElement> {
+  if (!images.has(name)) images.set(name, imgLoader.loadAsync(PAINTED[name]).then((i) => { ready.set(name, i); return i; }));
+  return images.get(name)!;
+}
+/** Every wall, floor and ground picture, loaded before the menu opens. */
+export function preloadPainted() { return Promise.all(Object.keys(PAINTED).map((n) => loadImage(n).catch(() => null))); }
+
 const cache = new Map<string, THREE.Texture>();
-export function tex(name: string, repeat: [number, number] = [1, 1], size = 512): THREE.Texture {
+const sources = new Map<string, THREE.Texture>();
+function setup(t: THREE.Texture, aniso: number) { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; }
+/** The texture if its picture is here, else null (an empty map would render black). */
+function texNow(name: string, repeat: [number, number]): THREE.Texture | null {
   const key = `${name}|${repeat.join(',')}`;
-  const hit = cache.get(key);
-  if (hit) return hit;
-  let base = cache.get(name + '|base');
-  if (!base && PAINTED[name] && !(globalThis as { __procTex?: string[] }).__procTex?.includes(name)) {
-    base = loader.load(PAINTED[name]);
-    base.colorSpace = THREE.SRGBColorSpace;
-    base.wrapS = base.wrapT = THREE.RepeatWrapping;
-    base.anisotropy = 8;
-    cache.set(name + '|base', base);
-  }
+  const hit = cache.get(key); if (hit) return hit;
+  let base = sources.get(name);
   if (!base) {
-    const c = document.createElement('canvas');
-    c.width = c.height = size;
-    const g = c.getContext('2d')!;
-    let seed = 0; for (const ch of name) seed = (seed * 31 + ch.charCodeAt(0)) % 100000;
-    P[name](g, size, size, rng(seed + 7));
-    base = new THREE.CanvasTexture(c);
-    base.colorSpace = THREE.SRGBColorSpace;
-    base.wrapS = base.wrapT = THREE.RepeatWrapping;
-    base.anisotropy = 4;
-    cache.set(name + '|base', base);
+    if (PAINTED[name]) {
+      const img = ready.get(name); if (!img) return null;
+      base = new THREE.Texture(img);
+    } else {
+      const size = 512; const c = document.createElement('canvas'); c.width = c.height = size;
+      let seed = 0; for (const ch of name) seed = (seed * 31 + ch.charCodeAt(0)) % 100000;
+      P[name](c.getContext('2d')!, size, size, rng(seed + 7));
+      base = new THREE.CanvasTexture(c);
+    }
+    setup(base, 8); base.needsUpdate = true; sources.set(name, base);
   }
-  let t: THREE.Texture;
-  if (PAINTED[name]) {
-    t = loader.load(PAINTED[name]); // own instance per repeat: avoids cloning an image that is still loading
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.anisotropy = 8;
-  } else { t = base!.clone(); t.needsUpdate = true; }
-  t.repeat.set(repeat[0], repeat[1]);
+  const t = base.clone(); t.repeat.set(repeat[0], repeat[1]); t.needsUpdate = true;
   cache.set(key, t);
   return t;
 }
+/** Give a material its picture as soon as there is one; until then it shows its plain colour, never black. */
+function applyMap(m: THREE.MeshStandardMaterial | THREE.SpriteMaterial, name: string, repeat: [number, number] = [1, 1]) {
+  const t = texNow(name, repeat);
+  if (t) { m.map = t; return; }
+  const fallback = '#' + m.color.getHexString();
+  if (AVERAGE[name]) m.color.set(AVERAGE[name]);
+  loadImage(name).then(() => { m.color.set(fallback); m.map = texNow(name, repeat); m.needsUpdate = true; }).catch(() => {});
+}
+const AVERAGE: Record<string, string> = { dirt: '#6d4b33', rock: '#7b6c62', planks: '#7a4e2c', flagstone: '#8a7d70', bricks: '#8c4a32', plaster: '#d9c9a8', adobe: '#b07a4c', mosaic: '#b8a888', grass: '#4d6b2c', earthside: '#5b4030', thatch: '#a3823f', parquet: '#7a5030', lightwood: '#c49a6c', panel: '#d7e1e6', floorfuture: '#2a3440', wallpaper: '#3e5a48' };
 
 // ── material cache ──
 export interface MatOpts { map?: string; rep?: [number, number]; rough?: number; metal?: number; emissive?: string; ei?: number; flat?: boolean; opacity?: number; basic?: boolean; side?: THREE.Side }
@@ -277,12 +284,12 @@ export function mat(color: string, o: MatOpts = {}): THREE.Material {
   } else {
     m = new THREE.MeshStandardMaterial({
       color, roughness: o.rough ?? 0.85, metalness: o.metal ?? 0, flatShading: !!o.flat,
-      map: o.map ? tex(o.map, o.rep) : null,
       emissive: o.emissive ? new THREE.Color(o.emissive) : new THREE.Color(0),
       emissiveIntensity: o.ei ?? 1,
       transparent: o.opacity !== undefined, opacity: o.opacity ?? 1, side: o.side ?? THREE.FrontSide,
     });
   }
+  if (o.map && !o.basic) applyMap(m as THREE.MeshStandardMaterial, o.map, o.rep);
   mcache.set(key, m);
   return m;
 }
@@ -302,7 +309,7 @@ export function glow(): THREE.Texture {
 const spriteCache = new Map<string, THREE.SpriteMaterial>();
 export function flameMat(opacity: number, additive = false) {
   const k = opacity + ':' + additive;
-  if (!spriteCache.has(k)) spriteCache.set(k, new THREE.SpriteMaterial({ map: tex('flame'), transparent: true, opacity, depthWrite: false, toneMapped: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }));
+  if (!spriteCache.has(k)) { const fm = new THREE.SpriteMaterial({ transparent: true, opacity, depthWrite: false, toneMapped: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending }); applyMap(fm, 'flame'); spriteCache.set(k, fm); }
   return spriteCache.get(k)!;
 }
 export function glowMat() {
@@ -310,35 +317,3 @@ export function glowMat() {
   return spriteCache.get('glow')!;
 }
 
-/** A crop of a painted image used as a texture (x/y fractions from the top-left). */
-const cropCache = new Map<string, THREE.Texture>();
-export function texCrop(name: string, x0: number, y0: number, x1: number, y1: number): THREE.Texture {
-  const key = `${name}|${x0},${y0},${x1},${y1}`;
-  let t = cropCache.get(key);
-  if (!t) {
-    t = loader.load(PAINTED[name]);
-    t.colorSpace = THREE.SRGBColorSpace;
-    t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping;
-    t.repeat.set(x1 - x0, y1 - y0);
-    t.offset.set(x0, 1 - y1);
-    t.anisotropy = 4;
-    cropCache.set(key, t);
-  }
-  return t;
-}
-const pmCache = new Map<string, THREE.MeshStandardMaterial>();
-export function paintedMat(name: string, crop: [number, number, number, number], opts: { flat?: boolean; tint?: string } = {}) {
-  const key = name + crop.join(',') + JSON.stringify(opts);
-  let m = pmCache.get(key);
-  if (!m) { m = new THREE.MeshStandardMaterial({ map: texCrop(name, ...crop), color: opts.tint ?? '#ffffff', roughness: 0.85, flatShading: !!opts.flat }); pmCache.set(key, m); }
-  return m;
-}
-
-const tintCache = new Map<string, THREE.MeshStandardMaterial>();
-/** Hand-painted fabric/leather texture tinted to an exact colour (no auto-lightening). */
-export function tinted(map: string, color: string, flat = true) {
-  const key = map + color + flat;
-  let m = tintCache.get(key);
-  if (!m) { m = new THREE.MeshStandardMaterial({ map: tex(map, [1, 1]), color, roughness: 0.85, flatShading: flat }); tintCache.set(key, m); }
-  return m;
-}
