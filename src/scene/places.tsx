@@ -14,17 +14,19 @@ function LowPolyLand({ era, ground }: { era: number; ground: string }) {
   const moon = era === 6;
   const land = useMemo(() => {
     // a wide faceted meadow: flat in the middle where the place stands, rolling hills further out
-    const g = new THREE.CircleGeometry(34, 48, 0, Math.PI * 2);
+    const g = new THREE.PlaneGeometry(70, 70, 34, 34);
     g.rotateX(-Math.PI / 2);
     const pos = g.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), z = pos.getZ(i), r = Math.hypot(x, z);
+      const jitter = r > 7 ? 1 : 0; // keep the stage flat, jitter the grid outside it so facets look hand-made
+      if (jitter) { pos.setX(i, x + (hash(x, z) - 0.5) * 1.2); pos.setZ(i, z + (hash(z, x) - 0.5) * 1.2); }
       const k = THREE.MathUtils.smoothstep(r, 9, 30) * 0.7;
       pos.setY(i, 0.01 + k * (hash(x, z) * 1.6 + Math.sin(x * 0.3) * 0.8 + Math.cos(z * 0.25) * 0.8));
     }
     const ng = g.toNonIndexed(); ng.computeVertexNormals();
     // each facet a slightly different shade, like the reference
-    const base = new THREE.Color(ground), c = new THREE.Color();
+    const base = new THREE.Color(ground).multiplyScalar(moon ? 1.1 : 1.45), c = new THREE.Color();
     const col = new Float32Array(ng.attributes.position.count * 3);
     for (let f = 0; f < ng.attributes.position.count; f += 3) {
       const v = 0.86 + hash(f, 7) * 0.22;
@@ -33,15 +35,18 @@ function LowPolyLand({ era, ground }: { era: number; ground: string }) {
     }
     ng.setAttribute('color', new THREE.BufferAttribute(col, 3));
     return ng;
-  }, [ground]);
+  }, [ground, moon]);
   const peaks = useMemo(() => Array.from({ length: 7 }, (_, i) => {
     const a = -Math.PI * 0.95 + i * 0.34 + hash(i, 3) * 0.12; // a range behind the place
-    const r = 17 + hash(i, 9) * 6;
-    return { x: Math.cos(a) * r - 4, z: Math.sin(a) * r - 4, h: 6 + hash(i, 5) * 7, w: 4 + hash(i, 1) * 3, rot: hash(i, 2) * 3 };
+    const r = 12 + hash(i, 9) * 3.5;
+    return { x: Math.cos(a) * r - 2, z: Math.sin(a) * r - 2, h: 5 + hash(i, 5) * 5, w: 3 + hash(i, 1) * 2.2, rot: hash(i, 2) * 3 };
   }), []);
   const clouds = useMemo(() => Array.from({ length: 5 }, (_, i) => ({ x: -12 + i * 6 + hash(i, 4) * 3, y: 9 + hash(i, 6) * 3, z: -10 + hash(i, 8) * 8, s: 0.8 + hash(i, 2) * 0.6 })), []);
   return (
     <group>
+      {/* a clear sunny day, like a postcard */}
+      <hemisphereLight args={[moon ? '#c8d4ff' : '#cfe9ff', moon ? '#40404a' : '#6f8f4a', moon ? 0.5 : 0.85]} />
+      <directionalLight position={[8, 14, 6]} intensity={moon ? 0.7 : 1.2} color={moon ? '#e8f0ff' : '#fff1d6'} />
       <mesh geometry={land} receiveShadow>
         <meshStandardMaterial vertexColors flatShading roughness={1} />
       </mesh>
@@ -108,14 +113,7 @@ export function PlaceScene({ era }: { era: number }) {
   if (!place) return null;
   return (
     <group>
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]} receiveShadow>
-        <circleGeometry args={[6.2, 64]} />
-        <meshStandardMaterial color={place.ground} roughness={0.95} />
-      </mesh>
-      <mesh position={[0, -0.6, 0]}>
-        <cylinderGeometry args={[6.2, 5.6, 1.15, 64, 1, true]} />
-        <meshStandardMaterial color="#3a2a1c" roughness={1} side={THREE.DoubleSide} />
-      </mesh>
+      <LowPolyLand era={era} ground={place.ground} />
       {place.water && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[place.water[0], 0.01, place.water[1]]}>
           <planeGeometry args={[place.water[2], place.water[3]]} />
