@@ -500,7 +500,7 @@ function DeedBar() {
         return (
           <button key={k} className={'deed' + (on ? ' on' : '') + (!st.ok ? ' off' : '')} disabled={!st.ok && !on}
             onClick={() => apply((s) => E.chooseDeed(s, k), 'click')} data-tip={`${E.DEED_DESC[k]}${st.why ? ` — ${st.why}` : ''}`}>
-            <i>{E.DEED_ICON[k]}</i><b>{st.name}</b><span>{st.ok ? st.cost : st.why}</span>
+            <b>{st.name}</b><span>{st.ok ? st.cost : st.why}</span>
           </button>
         );
       })}

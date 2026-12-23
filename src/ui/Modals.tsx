@@ -397,7 +397,7 @@ export function PlaceHud() {
         <div className="modal-wrap dim">
           <div className="modal story-card spot-card">
             <div className="modal-kicker">{place.name}</div>
-            <h2>{sp.icon} {sp.name}</h2>
+            <h2>{sp.name}</h2>
             <p className="story">{sp.text}</p>
             <div className="choices">
               {sp.choices.map((c, i) => {

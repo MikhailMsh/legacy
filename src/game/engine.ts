@@ -1801,6 +1801,8 @@ export function visitSpot(prev: GameState, spotId: string, i: number): GameState
   }
   s.placesSeen = { ...(s.placesSeen ?? {}), [v.era]: [...(s.placesSeen?.[v.era] ?? []), spotId] };
   v.picks -= 1;
+  // nobody left on the road: the journey is over
+  if (!v.party.some((id) => s.characters[id]?.status === 'alive')) { v.picks = 0; text += ' Больше некому идти дальше — путь окончен.'; }
   v.log.push({ spot: spot.name, label: ch.label, text, ok: !hit });
   s.decisions = [...(s.decisions ?? []), { year: s.year, era: s.era, title: `${PLACES[v.era].name}: ${spot.name}`, label: ch.label, d: {} }].slice(-60);
   log(s, `${PLACES[v.era].name}, ${spot.name}: ${text}`, 'event');

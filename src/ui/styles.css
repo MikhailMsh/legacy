@@ -486,7 +486,7 @@ body { font-size: 14px; }
 /* Deeds of the decade */
 .deed-bar { display: flex; align-items: center; gap: 6px; padding: 6px 8px; margin-bottom: 6px; }
 .deed-title { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--gold-dim); padding: 0 6px; white-space: nowrap; }
-.deed { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 6px; align-items: center; text-align: left; flex: 1; min-width: 0; background: rgba(0,0,0,.25); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; color: var(--ink); cursor: pointer; transition: all .2s; }
+.deed { display: grid; grid-template-columns: 1fr; grid-template-rows: auto auto; align-items: center; text-align: left; flex: 1; min-width: 0; background: rgba(0,0,0,.25); border: 1px solid var(--line); border-radius: 8px; padding: 5px 9px; color: var(--ink); cursor: pointer; transition: all .2s; }
 .deed i { grid-row: 1 / span 2; font-style: normal; font-size: 18px; }
 .deed b { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .deed span { font-size: 11px; color: var(--ink-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -525,7 +525,7 @@ body.in-place .panel.actions, body.in-place .deed-bar, body.in-place .turn-repor
 .place-banner h2 { margin: 2px 0 4px; font-size: 34px; color: var(--gold-2); }
 .place-banner p { margin: 0 0 10px; color: var(--ink-dim); }
 .place-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; }
-.spot-tag { display: flex; align-items: center; gap: 6px; white-space: nowrap; background: rgba(27, 20, 12, .88); color: var(--ink); border: 1px solid var(--gold-dim); border-radius: 99px; padding: 4px 12px 4px 8px; font: 600 14px var(--sans, inherit); cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.45); transition: transform .2s; }
+.spot-tag { display: flex; align-items: center; gap: 6px; white-space: nowrap; background: rgba(27, 20, 12, .9); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 5px 12px; font: 600 14px var(--sans, inherit); cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.45); transition: transform .2s; }
 .spot-tag:hover { transform: scale(1.08); border-color: var(--gold); }
 .spot-tag i { font-style: normal; font-size: 17px; }
 .spot-tag.done { opacity: .5; cursor: default; border-color: var(--line); }
