@@ -52,7 +52,11 @@ export function lookFor(c: Pick<Character, 'sex' | 'look' | 'id'> & { generation
   const h1 = c.look.style + c.look.hair * 2 + c.look.skin;
   const h2 = c.look.hair + c.look.cloth * 3 + (c.look.face ?? 0);
   const P = POOLS[(h1 + h2 + gen) % 2]; // the model family alternates too, so parent and child look unlike
-  const scale = child ? 0.5 + age * 0.03 : elder ? 0.95 : (age < 18 ? 0.9 : 1) * c.look.build;
+  // height by age and sex, so that no grown woman is ever shorter than a child:
+  // children 0.5–0.83, teens 0.84–0.88, women 0.9–0.98, men 0.96–1.08, elders a little stooped
+  const build = THREE.MathUtils.clamp(c.look.build, 0.9, 1.1);
+  const adult = c.sex === 'f' ? 0.9 + (build - 0.9) * 0.4 : 0.96 + (build - 0.9) * 0.6;
+  const scale = child ? 0.5 + Math.max(0, age) * 0.024 : age < 18 ? 0.84 + (age - 14) * 0.012 : elder ? adult * 0.96 : adult;
   const capeOff = child || era >= 4 || h2 % 2 === 0;
   const off = (hat: boolean) => new RegExp(`(${[...EXTRAS, ...(hat ? [] : ['Hat']), ...(capeOff ? ['Cape'] : [])].join('|')})`);
   if (c.sex === 'f') {
@@ -60,7 +64,10 @@ export function lookFor(c: Pick<Character, 'sex' | 'look' | 'id'> & { generation
     const body = elder ? P.elderB : child ? P.fB[0] : P.fB[(h2 + gen) % P.fB.length];
     return { model: body, head, scale, hide: off(false), tintVariant: v };
   }
-  const head = elder && h1 % 2 === 0 ? P.elderM : P.mH[(h1 + gen) % P.mH.length];
+  // boys and youths never get a bearded head
+  const young = age < 18;
+  const beardless: ModelName[] = P === POOLS[0] ? ['knight', 'knight'] : ['knight2', 'knight2'];
+  const head = young ? beardless[(h1 + gen) % 2] : elder && h1 % 2 === 0 ? P.elderM : P.mH[(h1 + gen) % P.mH.length];
   const body = elder ? (h2 % 2 ? P.elderB : P.mB[0]) : child ? P.mB[0] : P.mB[(h2 + gen) % P.mB.length];
   const hat = !child && era <= 2 && h1 % 3 === 0;
   return { model: body, head, scale, hide: off(hat), tintVariant: v };

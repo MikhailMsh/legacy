@@ -413,3 +413,13 @@ describe('места за пределами дома', () => {
     for (const p of E.PLACES) { expect(p.spots.length).toBe(3); for (const sp of p.spots) expect(sp.choices.length).toBe(2); }
   });
 });
+
+describe('после ядерного отката', () => {
+  it('эпохи сменяются быстрее, изобретения дешевле', () => {
+    const s = clear(begin(91));
+    const fallen = { ...s, collapses: 1 };
+    expect(E.minTurnsFor(fallen)).toBeLessThan(E.minTurnsFor(s));
+    const d = INVENTIONS.find((x) => x.era === 0 && x.cost > 5 && !x.key)!;
+    expect(E.inventionStatus(fallen, d).cost).toBeLessThan(E.inventionStatus(s, d).cost);
+  });
+});

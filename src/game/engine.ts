@@ -871,7 +871,8 @@ export const worldKnows = (s: GameState, id: string) => !!s.world?.known.include
 export interface InventionStatus { cost: number; wealth: number; adopted: boolean; ok: boolean; why?: string; remaining: number }
 export function inventionStatus(s: GameState, d: InventionDef): InventionStatus {
   const adopted = worldKnows(s, d.id) && !hasInv(s, d.id);
-  const cost = adopted ? Math.ceil(d.cost / 2) : d.cost; // learning from others is cheaper than inventing alone
+  let cost = adopted ? Math.ceil(d.cost / 2) : d.cost; // learning from others is cheaper than inventing alone
+  if ((s.collapses ?? 0) > 0) cost = Math.ceil(cost / 3); // after the fall the family remembers how the world was made
   const wealth = d.wealth ?? 0;
   const remaining = Math.max(0, cost - s.stats.knowledge);
   let why: string | undefined;
@@ -979,10 +980,11 @@ export function eraStatus(s: GameState): EraStatus {
   const final = s.era >= FINAL_ERA;
   const keyBy = hasInv(s, key.id) ? 'family' : worldKnows(s, key.id) ? 'world' : null;
   const prep = (s.inventions ?? []).filter((i) => INV[i.id]?.era === s.era).length;
-  const ready = !final && s.phase === 'play' && keyBy === 'family' && s.turnsInEra >= MIN_TURNS_IN_ERA;
+  const minTurns = minTurnsFor(s);
+  const ready = !final && s.phase === 'play' && keyBy === 'family' && s.turnsInEra >= minTurns;
   void PREP_INVENTIONS;
   const need = INVENTIONS.filter((d) => d.era === s.era && !d.key && !d.branch && d.cost > 0).length;
-  return { ready, final, keyName: key.name, keyBy, prep: Math.min(prep, need), prepNeed: need, turns: s.turnsInEra, minTurns: MIN_TURNS_IN_ERA };
+  return { ready, final, keyName: key.name, keyBy, prep: Math.min(prep, need), prepNeed: need, turns: s.turnsInEra, minTurns };
 }
 
 /** Old saves: rebuild the invention relics that can be recovered from recorded discoveries. Nothing is invented. */
@@ -1415,7 +1417,7 @@ export function wage(prev: GameState, id: WarOption['id']): GameState {
     s.world = { known: [], news: [{ year: s.year, era: 0, text: 'Города погасли. Мир снова живёт у костров.' }] };
     withSrc('Ядерная зима', () => addStat(s, 'wealth', Math.min(0, 12 - s.stats.wealth))); s.stats.honor = 0; addStat(s, 'unity', -15);
     s.heirlooms = s.heirlooms.filter(() => rand(s) < 0.5);
-    text = `${rn[0].toUpperCase() + rn.slice(1)} больше нет. Но небо потемнело на годы, и вместе с врагом погиб весь прежний мир. ${dead.length ? `Не пережили зиму: ${dead.join(', ')}. ` : ''}Выжившие укрылись в пещере. Полка с изобретениями уцелела — род помнит, каким был мир, и начнёт всё заново.`;
+    text = `${rn[0].toUpperCase() + rn.slice(1)} больше нет. Но небо потемнело на годы, и вместе с врагом погиб весь прежний мир. ${dead.length ? `Не пережили зиму: ${dead.join(', ')}. ` : ''}Выжившие укрылись в пещере. Полка с изобретениями уцелела — род помнит, каким был мир: теперь всё изобретается втрое дешевле, а эпохи сменяются за 20 лет.`;
     log(s, text, 'era');
   }
   if (id !== 'nuke') log(s, `${title}. ${text}`, 'event');
@@ -1812,3 +1814,6 @@ export function endVisit(prev: GameState): GameState {
   s.visit = undefined;
   return s;
 }
+
+/** After a nuclear fall the family remembers the old world: the climb back is quick. */
+export function minTurnsFor(s: GameState) { return (s.collapses ?? 0) > 0 ? 2 : MIN_TURNS_IN_ERA; }
