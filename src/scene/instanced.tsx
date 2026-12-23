@@ -2,6 +2,7 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { loadProp } from './models';
+import { groundShader } from './look';
 import PROP_SIZES from '../assets/prop-sizes.json';
 
 export const SIZE = PROP_SIZES as Record<string, number[]>;
@@ -12,18 +13,13 @@ const tintCache = new Map<string, THREE.Material>();
 export function biomeMaterial(src: THREE.Material, color: string): THREE.Material {
   const key = src.uuid + color; const hit = tintCache.get(key); if (hit) return hit;
   const m = (src as THREE.MeshStandardMaterial).clone();
-  m.onBeforeCompile = (sh) => {
-    sh.uniforms.uLand = { value: new THREE.Color(color) };
-    sh.fragmentShader = 'uniform vec3 uLand;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      { vec3 c = diffuseColor.rgb; float g = step(abs(c.r - c.g), 0.17) * step(c.b, 0.42 * c.g) * step(0.16, c.g);
-        diffuseColor.rgb = mix(c, uLand * (0.72 + 0.55 * c.g), g); }`);
-  };
+  m.onBeforeCompile = (sh) => groundShader(sh, color);
   m.customProgramCacheKey = () => 'biome';
   tintCache.set(key, m);
   return m;
 }
 
-export function Copies({ name, at, tint, shadow = false, receive = false }: { name: string; at: Copy[]; tint?: string; shadow?: boolean; receive?: boolean }) {
+export function Copies({ name, at, tint, shadow = false, receive = false, skin }: { skin?: THREE.Material; name: string; at: Copy[]; tint?: string; shadow?: boolean; receive?: boolean }) {
   const ref = useRef<THREE.Group>(null);
   useEffect(() => {
     let alive = true; const made: THREE.InstancedMesh[] = [];
@@ -37,7 +33,7 @@ export function Copies({ name, at, tint, shadow = false, receive = false }: { na
       g.scene.traverse((o) => {
         const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
         const mm = mesh.material as THREE.Material;
-        const im = new THREE.InstancedMesh(mesh.geometry, tint ? biomeMaterial(mm, tint) : mm, at.length);
+        const im = new THREE.InstancedMesh(mesh.geometry, skin ?? (tint ? biomeMaterial(mm, tint) : mm), at.length);
         at.forEach((c, i) => {
           q.setFromAxisAngle(up, c.rot ?? 0); sc.setScalar(c.s ?? (c.h ? c.h / unitH : 1));
           place.compose(v.set(c.x, c.y ?? 0, c.z), q, sc);
@@ -49,7 +45,7 @@ export function Copies({ name, at, tint, shadow = false, receive = false }: { na
       });
     }).catch(() => {});
     return () => { alive = false; for (const im of made) { group.remove(im); im.dispose(); } };
-  }, [name, at, tint, shadow, receive]);
+  }, [name, at, tint, shadow, receive, skin]);
   return <group ref={ref} />;
 }
 export function mulberry(seed: number) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

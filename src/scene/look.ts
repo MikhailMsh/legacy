@@ -1,0 +1,59 @@
+// The light of the whole game, tuned in one place: a thin sky rim on every solid thing, living ground, living water.
+import * as THREE from 'three';
+
+const NOISE = /* glsl */`
+float lkH(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+float lkN(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(lkH(i), lkH(i + vec2(1, 0)), f.x), mix(lkH(i + vec2(0, 1)), lkH(i + vec2(1, 1)), f.x), f.y); }
+`;
+// Fresnel rim: edges that look up catch a little sky, so a figure separates from what is behind it.
+const P = THREE.ShaderLib.physical;
+P.fragmentShader = P.fragmentShader.replace('#include <opaque_fragment>', `{
+  float lkRim = pow(1.0 - saturate(dot(normal, geometryViewDir)), 3.0) * saturate(0.35 + 0.65 * dot(normal, (viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz));
+  outgoingLight += (diffuseColor.rgb * 0.75 + 0.08) * vec3(0.92, 0.97, 1.0) * lkRim * 0.55;
+}
+#include <opaque_fragment>`);
+
+type Sh = { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string };
+function worldPos(sh: Sh) {
+  sh.vertexShader = 'varying vec3 vLkW;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    { vec4 lkP = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        lkP = instanceMatrix * lkP;
+      #endif
+      vLkW = (modelMatrix * lkP).xyz; }`);
+  sh.fragmentShader = 'varying vec3 vLkW;\n' + NOISE + sh.fragmentShader;
+}
+/** KayKit ground: its yellow-green becomes the colour of the land, with patches, grain, small bumps and uneven gloss. */
+export function groundShader(sh: Sh, color: string) {
+  worldPos(sh); sh.uniforms.uLand = { value: new THREE.Color(color) };
+  sh.fragmentShader = 'uniform vec3 uLand;\nfloat lkG;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+    { vec3 c = diffuseColor.rgb; lkG = step(abs(c.r - c.g), 0.17) * step(c.b, 0.42 * c.g) * step(0.16, c.g);
+      vec2 w = vLkW.xz; float big = lkN(w * 0.33) * 0.6 + lkN(w * 0.9 + 7.0) * 0.4, fine = lkN(w * 5.0) * 0.55 + lkN(w * 13.0) * 0.45;
+      vec3 land = uLand * (0.72 + 0.55 * c.g) * (0.86 + 0.2 * big + 0.12 * fine);
+      land = mix(land, land * vec3(1.13, 1.04, 0.72), smoothstep(0.52, 0.85, big) * 0.6);
+      diffuseColor.rgb = mix(c, land, lkG); }`)
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.78 + 0.22 * lkN(vLkW.xz * 1.7), lkG);')
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+    { vec2 w = vLkW.xz * 4.0; float e = 0.18; float h = lkN(w) + 0.5 * lkN(w * 2.7);
+      vec2 d = vec2(lkN(w + vec2(e, 0.0)) + 0.5 * lkN((w + vec2(e, 0.0)) * 2.7) - h, lkN(w + vec2(0.0, e)) + 0.5 * lkN((w + vec2(0.0, e)) * 2.7) - h) / e;
+      normal = normalize(normal - (viewMatrix * vec4(d.x, 0.0, d.y, 0.0)).xyz * 0.13 * lkG); }`);
+}
+export const lookTime = { value: 0 };
+/** A river: ripples running along it, a net of light on the bottom, sky at a low angle. */
+export function waterMaterial(sky: string): THREE.Material {
+  const m = new THREE.MeshStandardMaterial({ color: '#2f83b8', roughness: 0.16, metalness: 0 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uT = lookTime; sh.uniforms.uSky = { value: new THREE.Color(sky) };
+    sh.fragmentShader = `uniform float uT; uniform vec3 uSky;
+      float lkCell(vec2 p) { vec2 i = floor(p), f = fract(p); float a = 8.0, b = 8.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y); float h = lkH(i + g); vec2 o = 0.5 + 0.42 * sin(uT * 0.9 + 6.283 * vec2(h, lkH(i + g + 17.0))); float d = length(g + o - f); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return b - a; }
+      ` + sh.fragmentShader
+      .replace('#include <map_fragment>', `{ vec2 r = vec2(vLkW.x - vLkW.z, vLkW.x + vLkW.z) * 0.7071; vec2 s = vec2(r.x - uT * 0.35, r.y);
+        float deep = lkN(s * vec2(0.35, 0.9)); diffuseColor.rgb = mix(vec3(0.05, 0.25, 0.42), vec3(0.14, 0.46, 0.58), deep);
+        float net = 1.0 - smoothstep(0.0, 0.16, lkCell(s * 1.25 + 0.25 * lkN(s * 2.0 + uT * 0.3))); diffuseColor.rgb += vec3(0.35, 0.55, 0.5) * net * (0.25 + 0.45 * deep); }`)
+      .replace('#include <normal_fragment_maps>', `{ vec2 r = vec2(vLkW.x - vLkW.z, vLkW.x + vLkW.z) * 0.7071; vec2 s = vec2(r.x - uT * 0.55, r.y) * vec2(2.4, 5.0); float e = 0.2, h = lkN(s); vec2 d = vec2(lkN(s + vec2(e, 0.0)) - h, lkN(s + vec2(0.0, e)) - h) / e;
+        normal = normalize(normal - (viewMatrix * vec4(d.x + d.y, 0.0, d.y - d.x, 0.0)).xyz * 0.16); }`)
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(outgoingLight, uSky, 0.12 + 0.6 * pow(1.0 - saturate(dot(normal, geometryViewDir)), 4.0));\n#include <opaque_fragment>`);
+    worldPos(sh as unknown as Sh); // last: its helpers must stand above everything
+  };
+  m.customProgramCacheKey = () => 'water'; return m;
+}

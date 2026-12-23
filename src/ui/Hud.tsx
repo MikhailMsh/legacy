@@ -8,6 +8,7 @@ import { FocusIcon, Icon, Portrait, PropIcon, StatIcon } from './icons';
 import { RELIC_PROP } from '../scene/relic-props';
 import { ageWord } from '../scene/Character';
 import { audio } from '../audio/audio';
+import { thought } from '../game/data/heroes';
 import { INVENTIONS, INV, KEY_INVENTION } from '../game/data/inventions';
 
 const STATS: StatKey[] = ['wealth', 'knowledge', 'honor', 'unity'];
@@ -102,7 +103,7 @@ export function Hud() {
             {alive.map((c) => {
               const a = E.ageOf(g, c);
               return (
-                <button key={c.id} className={'fam' + (selectedId === c.id ? ' on' : '') + (c.id === g.headId ? ' head' : '')} onClick={() => select(selectedId === c.id ? null : c.id)} data-tip={`${c.name}, ${a} ${ageWord(a)} — ${E.relationToHead(g, c)}`}>
+                <button key={c.id} className={'fam' + (selectedId === c.id ? ' on' : '') + (c.id === g.headId ? ' head' : '')} onClick={() => select(selectedId === c.id ? null : c.id)} data-tip={`${c.name}${c.nick ? ` ${c.nick}` : ''}, ${a} ${ageWord(a)}. «${thought(g, c)}»`}>
                   <Portrait c={c} age={a} era={g.era} size={alive.length > 10 ? 34 : 42} />
                   {c.id === g.headId && <span className="fam-crown"><Icon name="crown" size={12} /></span>}
                 </button>
@@ -130,7 +131,7 @@ export function Hud() {
       <TurnReport hidden={shelf} />
 
       <div className="hud-bottom">
-        <div className="advice">{adv.text}</div>
+        {!adv.quiet && <div className="advice">{adv.text}</div>}
         <div className="panel hotbar">
           <div className="slots" data-tour="focus">
             {FOCUS_ORDER.map((k, i) => {
@@ -213,11 +214,12 @@ export function CharacterInfo({ id, readOnly = false }: { id: string; readOnly?:
       <div className="char-head">
         <Portrait c={c} age={a} era={g.era} size={64} dead={c.status === 'dead'} />
         <div>
-          <h3>{c.name} {c.id === g.headId && <span className="badge">Глава рода</span>}</h3>
+          <h3><HeroName id={c.id} readOnly={readOnly} />{c.nick && <em className="nick">{c.nick}</em>} {c.id === g.headId && <span className="badge">Глава рода</span>}</h3>
           <div className="muted">{c.status === 'alive' ? `${a} ${ageWord(a)}` : `прожил${c.sex === 'f' ? 'а' : ''} ${a} ${ageWord(a)}`} · {E.relationToHead(g, c)} · {c.blood ? `поколение ${c.generation + 1}` : 'вошл' + (c.sex === 'f' ? 'а' : 'ёл') + ' в род'}</div>
-          <div className="muted small">{status}</div>
+          {(c.status !== 'alive') && <div className="muted small">{status}</div>}
         </div>
       </div>
+      {c.status === 'alive' && <q className="thought">{thought(g, c)}</q>}
       <div className="traits">{c.traits.length ? c.traits.map((t) => <span key={t} className={'trait' + (t === 'frail' || t === 'restless' ? ' bad' : '')} data-tip={TRAITS[t].desc}>{TRAITS[t].name}</span>) : <span className="muted small">Черты ещё не проявились</span>}</div>
       {c.status === 'alive' && c.id !== g.headId && (
         <div className="loyal-row"><span>Доверие к главе</span><div className="loyal"><i style={{ width: `${(c.loyalty + 100) / 2}%` }} /></div></div>
@@ -228,10 +230,10 @@ export function CharacterInfo({ id, readOnly = false }: { id: string; readOnly?:
         <dt>Дети</dt><dd>{kids.length ? kids.map((k, i) => <span key={k.id}>{i ? ', ' : ''}{link(k.id)}</span>) : '—'}</dd>
       </dl>
       {c.status === 'alive' && <Contribution id={c.id} />}
-      {c.trial && <p className="muted small">Испытание новичка: решится к {c.trial.until} году рода{c.trial.extended ? ' (уже продлено)' : ''}. Помогают Единство, доверие и добрые черты.</p>}
+      {c.trial && <p className="muted small">Испытание новичка: до {c.trial.until} года</p>}
       {c.trialResult && !c.trial && <p className="muted small">Итог испытания: {c.trialResult}.</p>}
-      {c.vice && <p className="muted small" style={{ color: '#f0a08a' }}>Пьёт: не работает, болеет чаще. Высокое Единство помогает бросить.</p>}
-      {c.lineage === 'spouse' && <p className="muted small">Растёт в роду второго родителя: жив{c.sex === 'f' ? 'а' : ''}, связь сохранена, но наследником не станет.</p>}
+      {c.vice && <p className="muted small" style={{ color: '#f0a08a' }}>Пьёт. Поможет высокое Единство.</p>}
+      {c.lineage === 'spouse' && <p className="muted small">Растёт в роду второго родителя.</p>}
       {(g.disinherited ?? []).includes(c.id) && <p className="muted small">Лишён{c.sex === 'f' ? 'а' : ''} права наследования.</p>}
       {g.heirId === c.id && <p className="muted small"><b>Назначенный наследник.</b></p>}
       {c.notes.length > 0 && <ul className="notes">{c.notes.slice(-5).map((n, i) => <li key={i}><span>{n.year}</span>{n.text}</li>)}</ul>}
@@ -245,6 +247,16 @@ export function CharacterInfo({ id, readOnly = false }: { id: string; readOnly?:
   );
 }
 
+/** The name itself is the field: press it and write another. */
+function HeroName({ id, readOnly }: { id: string; readOnly: boolean }) {
+  const c = useStore((s) => s.game!.characters[id]); const apply = useStore((s) => s.apply);
+  const [v, setV] = useState<string | null>(null);
+  useEffect(() => setV(null), [id]);
+  const done = () => { if (v !== null && v.trim()) apply((s) => E.rename(s, id, v), 'click'); setV(null); };
+  if (v !== null) return <input className="hero-name" autoFocus value={v} maxLength={14} aria-label="Имя" onFocus={(e) => e.target.select()} onChange={(e) => setV(e.target.value)} onBlur={done} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Enter') done(); if (e.key === 'Escape') setV(null); }} />;
+  return readOnly || c.status !== 'alive' ? <>{c.name}</> : <button className="hero-name" onClick={() => setV(c.name)} data-tip="Дать другое имя">{c.name}<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden><path d="M4 20l1-5L16 4l4 4L9 19z" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg></button>;
+}
+
 function Contribution({ id }: { id: string }) {
   const g = useStore((s) => s.game)!;
   const c = g.characters[id];
@@ -253,9 +265,9 @@ function Contribution({ id }: { id: string }) {
   const tr = c.traits.map((t) => TRAITS[t]).filter((t) => t.focus);
   return (
     <div className="contrib">
-      <div><span>Расход</span><b>−1,2 достатка</b><small>каждые 10 лет, пропитание</small></div>
-      <div><span>Вклад</span><b>{worker ? '+1 достатка к «' + ERAS[g.era].focusNames.craft + '»' : 'пока ребёнок'}</b><small>{worker ? 'когда род выбирает это занятие (считаются до 10 взрослых)' : 'начнёт помогать с 14 лет'}</small></div>
-      {tr.length > 0 && <div><span>Черты</span><b>{tr.map((t) => `${t.name}: +2 к «${ERAS[g.era].focusNames[t.focus!]}»`).join(', ')}</b><small>когда род выбирает это занятие</small></div>}
+      <div><span>Расход</span><b>−1,2 достатка</b></div>
+      <div><span>Вклад</span><b>{worker ? '+1 достатка к «' + ERAS[g.era].focusNames.craft + '»' : 'пока ребёнок'}</b></div>
+      {tr.length > 0 && <div><span>Черты</span><b>{tr.map((t) => `${t.name}: +2 к «${ERAS[g.era].focusNames[t.focus!]}»`).join(', ')}</b></div>}
     </div>
   );
 }
@@ -339,7 +351,7 @@ function RelicPanel() {
       ) : (
         <div className="relic-actions">
           <button className="btn" disabled={honored || busy} onClick={() => act(v.id, 'honor')} data-tip="Раз в 10 лет: +Единство, родня теплеет">{honored ? 'Уже чтили в эти годы' : 'Почтить память'}</button>
-          {inv ? <p className="muted small">Изобретение нельзя продать: это знание рода, оно остаётся навсегда.</p> : <>
+          {!inv && <>
             <button className="btn" disabled={busy || !ust.wealth} onClick={() => setConfirm('sell')}>Продать · +{E.relicPrice(g)}</button>
             <button className="btn" disabled={busy || !ust.honor} onClick={() => setConfirm('gift')} data-tip={ust.honor ? '' : 'Слава ещё не открыта'}>Поднести в дар</button>
           </>}
@@ -384,7 +396,7 @@ function RivalSection() {
   return (
     <div className="shop-group rival">
       <h4>Соперники: {E.rivalName(g)}</h4>
-      <p className="muted small">Сила врага: {g.rival.strength}/100 (растёт со временем). Враждуют с {g.rival.since} года. Время от времени нападают сами.</p>
+      <p className="muted small">Сила врага: {g.rival.strength}/100 </p>
       {opts.map((o) => (
         <button key={o.id} className={'shop-item' + (o.id === 'nuke' ? ' nuke' : '')} disabled={!!o.why} onClick={() => (o.id === 'nuke' ? setAsk(true) : act((s) => E.wage(s, o.id), o.id === 'peace' ? 'chime' : 'death'))} data-tip={o.why ?? o.desc}>
           <b>{o.name}</b><span className="cost">{o.chance ? `≈${Math.round(o.chance * 100)}%` : ''}</span>
@@ -409,20 +421,17 @@ function InventionPanel() {
   if (!open) return null;
   const ust = E.unlockedStats(g);
   const list = INVENTIONS.filter((d) => d.era <= g.era && !E.hasInv(g, d.id) && d.cost > 0 && (!d.branch || g.flags.noAI));
-  const next = INVENTIONS.filter((d) => d.era === g.era + 1).slice(0, 3);
   return (
     <Side onClose={() => setInv(false)} className="inv-panel">
       <div className="modal-kicker"><Icon name="bulb" size={14} /> Изобретения рода</div>
       <div className="inv-have">{ust.knowledge ? <>Знаний: <b>{g.stats.knowledge}</b></> : 'Знания ещё не открыты'}</div>
-      <p className="muted small">★ открывает новую эпоху. Не хватает знаний? Откладывайте по частям. Освоенное соседями вдвое дешевле.</p>
       {list.map((d) => {
         const st = E.inventionStatus(g, d);
         return (
-          <div key={d.id} className={'inv-item' + (st.ok ? ' ok' : '')}>
+          <div key={d.id} data-tip={d.desc} className={'inv-item' + (st.ok ? ' ok' : '')}>
             <PropIcon name={RELIC_PROP[d.id] ?? 'chest'} size={54} />
             <div className="inv-main">
               <div className="inv-top"><b>{d.name}{d.key ? ' ★' : ''}</b>{st.adopted && <em>вдвое дешевле</em>}</div>
-              <p className="small">{d.desc}</p>
               <div className="inv-eff">{d.effects.map((e) => E.effectLabel(g, e)).join(' · ')}</div>
               <div className="inv-bar" data-tip={`Отложено ${st.paid} из ${st.full} знаний`}><i style={{ width: `${Math.min(100, (st.paid / Math.max(1, st.full)) * 100)}%` }} /><i className="can" style={{ width: `${Math.min(100, ((st.paid + g.stats.knowledge) / Math.max(1, st.full)) * 100)}%` }} /><span>{st.paid ? `${st.paid} / ` : ''}{st.full} знаний{st.wealth ? ` · ${st.wealth} достатка` : ''}</span></div>
               {st.ok ? <button className="btn primary small" onClick={() => act((s) => E.invent(s, d.id), 'era')}>Изобрести</button>
@@ -433,7 +442,6 @@ function InventionPanel() {
         );
       })}
       {!list.length && <p className="muted">Все изобретения этой эпохи уже в роду.</p>}
-      {next.length > 0 && <p className="muted small">В следующей эпохе: {next.map((d) => d.name).join(', ')}…</p>}
     </Side>
   );
 }
@@ -450,7 +458,6 @@ function ShopPanel() {
   return (
     <Side onClose={() => setShop(false)} className="shop-panel">
       <div className="modal-kicker"><Icon name="coin" size={14} /> Влияние рода</div>
-      <p className="muted small">Каждое дело — раз в 10 лет. Траты сразу видны в показателях.</p>
       <RivalSection />
       {groups.map(([k, title]) => (
         <div key={k} className="shop-group">
@@ -506,7 +513,7 @@ function DeedBar() {
         return (
           <button key={k} className={'slot deed' + (on ? ' on' : '') + (!st.ok ? ' off' : '')} onClick={click} data-tip={`${st.name}. ${E.DEED_DESC[k]}${st.why ? ` ${st.why}.` : ''}`}>
             <Icon name={DEED_GLYPH[k]} size={26} />
-            <b>{k === 'explore' ? 'Поход' : k === 'build' ? 'Стройка' : 'Учёба'}</b><span>{st.ok ? st.cost.replace('достаток', 'дост.').replace('знания', 'знан.') : 'позже'}</span>
+            <b>{k === 'explore' ? 'Поход' : k === 'build' ? 'Стройка' : 'Учёба'}</b><span>{st.ok ? st.cost.replace('достаток', 'дост.').replace('знания', 'знан.') : k === 'explore' && g.flags.explored_last ? 'через ход' : k === 'explore' ? 'нужны двое' : 'позже'}</span>
           </button>
         );
       })}

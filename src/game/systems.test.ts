@@ -1,3 +1,5 @@
+import SIZES from '../assets/prop-sizes.json';
+import { thought } from './data/heroes';
 import { describe, expect, it } from 'vitest';
 import * as E from './engine';
 import { INVENTIONS, KEY_INVENTION } from './data/inventions';
@@ -514,11 +516,11 @@ describe('снаряжение похода', () => {
     s.characters[s.headId] = { ...head, birthYear: s.year - 30 };
     return s;
   }
-  it('без взрослых поход недоступен: «Некому идти»', () => {
+  it('без взрослых поход недоступен, и сказано почему', () => {
     const s = family(201, [5, 9]);
     const st = E.deedStatus(s, 'explore');
     expect(st.ok).toBe(false);
-    expect(st.why).toBe('Некому идти');
+    expect(st.why).toContain('нужен ещё один взрослый');
     expect(E.chooseDeed(s, 'explore').deed).toBeUndefined();
   });
   it('в путь уходят 1–3 человека; работа дома падает на 15% за каждого', () => {
@@ -591,4 +593,28 @@ describe('снаряжение похода', () => {
     expect(back.visit!.supplies!.gifts).toBe(true);
     expect(E.canAdvance(back)).toBe(false);
   });
+});
+
+describe('герои и азарт', () => {
+  const onRoad = (seed: number): GameState => { let s = begin(seed); s = { ...s, queue: [], turn: 5, flags: { ...s.flags, lore: true, community: true }, stats: { ...s.stats, wealth: 80, knowledge: 30, honor: 20 } }; const h = s.characters[s.headId]; for (const i of [1, 2]) s.characters['z' + i] = { ...structuredClone(h), id: 'z' + i, name: 'Ход' + i, birthYear: s.year - 20 - i, spouseId: undefined, wasHead: false }; return E.advanceTurn(E.chooseDeed(s, 'explore')); };
+  it('имя можно дать любое, подписи под вещами меняются следом', () => {
+    const s = begin(5); const id = s.headId; const was = s.characters[id].name;
+    const n = E.rename(s, id, '  Имярек   Первый Долгий '); expect(n.characters[id].name).toBe('Имярек Первый '.slice(0, 14));
+    expect((n.inventions ?? []).some((x) => x.by === was)).toBe(false); expect(E.rename(s, id, '   ')).toBe(s);
+  });
+  it('добычу можно удвоить или потерять, не больше трёх раз', () => {
+    let wins = 0, loses = 0, bets = 0;
+    for (let seed = 1; seed <= 60; seed++) { let s = onRoad(seed); if (!s.visit) continue; const id = s.visit.finds[0]; s = E.visitSpot(s, id, 0); if (!s.visit?.bet) continue; bets++;
+      let n = 0; while (s.visit?.bet && n < 9) { const g = s.visit.bet.gain, before = { ...s.stats }; const p = E.dareOdds(s); expect(p).toBeGreaterThan(0.3); expect(p).toBeLessThan(0.8); s = E.dare(s); n++; const ok = s.visit!.log.slice(-1)[0].ok; if (ok) wins++; else loses++; for (const [k, v] of Object.entries(g) as [keyof typeof before, number][]) expect(s.stats[k]).toBe(Math.max(0, before[k] + (ok ? v : -v))); }
+      expect(n).toBeLessThanOrEqual(3); }
+    expect(bets).toBeGreaterThan(10); expect(wins).toBeGreaterThan(3); expect(loses).toBeGreaterThan(3);
+  });
+  it('три пути стоят в разном порядке', () => {
+    const s = onRoad(3); const v = s.visit!; const seen = new Set<string>(); for (let i = 0; i < 40; i++) { const o = E.choiceOrder({ ...v, seed: i * 7919 }, 'bones'); expect([...o].sort()).toEqual([0, 1, 2]); seen.add(o.join()); }
+    expect(seen.size).toBeGreaterThanOrEqual(5);
+  });
+  it('у каждого своя мысль, и она меняется', () => {
+    const s = begin(9); const c = s.characters[s.headId]; const all = new Set(Array.from({ length: 12 }, (_, t) => thought({ ...s, turn: t }, c))); expect(all.size).toBeGreaterThan(3); for (const x of all) expect(x.length).toBeLessThanOrEqual(50);
+  });
+  it('земля под ногами на нуле: верх плитки, фигуры и люди на одной высоте', () => { const h = (SIZES as Record<string, number[]>).hex_grass; expect(h[4] + h[1]).toBeCloseTo(0, 3); });
 });

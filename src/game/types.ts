@@ -29,6 +29,8 @@ export interface Look {
 export interface Character {
   id: string;
   name: string;
+  /** A byname earned on the road. */
+  nick?: string;
   sex: Sex;
   birthYear: number;
   deathYear?: number;
@@ -121,7 +123,7 @@ export interface GameState {
   lastDeed?: { kind: 'explore' | 'build' | 'teach'; name: string; text: string; ok: boolean; ids: string[]; year: number };
   house?: Record<number, number>;
   deedPlan?: { party: string[]; food: boolean; arms: boolean; gifts: boolean };
-  visit?: { era: number; land: number; weather: 'clear' | 'fog' | 'storm' | 'fair'; finds: string[]; done: string[]; party: string[]; lead: string; supplies?: { food: boolean; arms: boolean; gifts: boolean }; picks: number; max: number; why: string; pushed: boolean; seed: number;
+  visit?: { /** fresh gains that may be staked again */ bet?: { n: number; gain: Partial<Record<StatKey, number>>; who: string }; era: number; land: number; weather: 'clear' | 'fog' | 'storm' | 'fair'; finds: string[]; done: string[]; party: string[]; lead: string; supplies?: { food: boolean; arms: boolean; gifts: boolean }; picks: number; max: number; why: string; pushed: boolean; seed: number;
     log: { spot: string; label: string; text: string; ok: boolean; who: string; hurt?: string; died?: boolean; d: Partial<Record<StatKey, number>>; act?: string }[] };
   /** The turn of the latest invention: one great discovery a decade. */
   inventedTurn?: number;

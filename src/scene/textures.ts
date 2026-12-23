@@ -323,6 +323,6 @@ let shadowMat: THREE.MeshBasicMaterial | null = null;
 export function softShadow(): THREE.Material {
   if (shadowMat) return shadowMat;
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d')!;
-  const r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(20,14,8,.62)'); r.addColorStop(0.55, 'rgba(20,14,8,.34)'); r.addColorStop(1, 'rgba(20,14,8,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
+  const r = g.createRadialGradient(32, 32, 4, 32, 32, 32); r.addColorStop(0, 'rgba(20,14,8,.5)'); r.addColorStop(0.55, 'rgba(20,14,8,.26)'); r.addColorStop(1, 'rgba(20,14,8,0)'); g.fillStyle = r; g.fillRect(0, 0, 64, 64);
   shadowMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); return shadowMat;
 }

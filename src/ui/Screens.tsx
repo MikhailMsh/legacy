@@ -66,7 +66,6 @@ export function NewGame() {
           </div>
         </label>
         <h3>Кто начнёт историю?</h3>
-        <p className="muted small">Двенадцать тысяч лет назад. Гроза, лес и волки. Один человек бежит к скале у реки — с него начнётся род. Его черты помогут в делах и перейдут к потомкам.</p>
         <div className="founders">
           {founders.map((c) => (
             <button key={c.id} className={'founder' + (pick === c.id ? ' on' : '')} onClick={() => { audio.sfx('click'); setPick(c.id); }}>
@@ -284,6 +283,7 @@ export function Settings() {
           ))}
         </div>
         <p className="muted small">{{ easy: 'Беды реже, люди живут дольше, ошибки прощаются.', normal: 'Баланс: решения важны, но удача тоже вмешивается.', hard: 'Почти всё решают ваши выборы: удача почти не сглаживает их, жизнь дороже, беды чаще. Дойти до конца можно, но не гарантировано.' }[st.difficulty ?? 'normal']}</p>
+        <label className="check"><input type="checkbox" checked={!st.autoNames} onChange={(e) => s.updateSettings({ autoNames: !e.target.checked })} /> Спрашивать имена новорождённых</label>
         <p className="muted small">«Быстрая» графика отключает тени и свечение. Подходит для слабых компьютеров.</p>
         <button className="btn ghost" onClick={() => s.updateSettings({ introSeen: false })} disabled={!st.introSeen}>Показать обучение снова</button>
         <div className="row-end"><button className="btn primary" onClick={back}>Готово</button></div>
@@ -315,7 +315,6 @@ export function About() {
 export const CREDITS: { who: string; what: string }[] = [
   { who: 'Kay Lousberg (KayKit)', what: 'Герои, движения, мебель, дома, лес и земля. Лицензия CC0.' },
   { who: 'vinish.dev', what: '3D-модели зверей, лодок, техники и утвари (https://vinish.dev/free-3d-models/), CC BY 4.0. Упрощены и перекрашены.' },
-  { who: 'game-icons.net', what: 'След босой ноги (Lorc, Delapouite и соавторы), CC BY 3.0.' },
   { who: 'Шрифты интерфейса', what: 'Onest, Forum, Ruslan Display (OFL).' },
   { who: 'Шрифты эпох', what: 'Orientir, 00361, Bushbaby, ST-Nauchfilm, Univermag. Бесплатны для коммерческого использования.' },
   { who: 'Музыка', what: 'Автор игры.' },

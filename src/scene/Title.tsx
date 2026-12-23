@@ -55,7 +55,7 @@ const NEED = ['hex_grass', 'mountain_A', 'mountain_B', 'mountain_C', 'tree_4_a',
 function Land() {
   const set = useMemo(() => {
     const r = mulberry(7); const tiles: Copy[] = [], far: Copy[][] = [[], [], []], pines: Copy[] = [], firs: Copy[] = [], tall: Copy[] = [], tufts: Copy[] = [];
-    for (let row = -14; row <= 24; row++) for (let c = -13; c <= 13; c++) tiles.push({ x: c * 2 + (row & 1 ? 1 : 0), z: row * 1.732, y: -1.0 - (row < -10 ? 0 : 0) });
+    for (let row = -14; row <= 24; row++) for (let c = -13; c <= 13; c++) tiles.push({ x: c * 2 + (row & 1 ? 1 : 0), z: row * 1.732, y: 0 });
     for (let i = 0; i < 13; i++) far[i % 3].push({ x: -24 + i * 4 + r() * 1.5, z: -21 - r() * 3, y: -0.6, h: 4.2 + r() * 3.4, rot: r() * 6 });
     const clear = (x: number, z: number) => AGES.every(([, h, ax, az]) => Math.hypot(ax - x, az - z) > 1.2 + h * 0.3);
     for (let i = 0; i < 260; i++) {

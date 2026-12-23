@@ -1,3 +1,4 @@
+import './scene/look';
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import '@fontsource/onest/cyrillic-400.css';

@@ -5,7 +5,7 @@ import { SAVE_VERSION, migrate } from './engine';
 const KEY = 'legacy.save.v1';
 const SETTINGS_KEY = 'legacy.settings.v1';
 
-export interface Settings { music: number; sfx: number; quality: 'high' | 'low'; introSeen: boolean; muted: boolean; difficulty: Difficulty }
+export interface Settings { /** children are named by the family itself */ autoNames?: boolean; music: number; sfx: number; quality: 'high' | 'low'; introSeen: boolean; muted: boolean; difficulty: Difficulty }
 export const DEFAULT_SETTINGS: Settings = { music: 0.5, sfx: 0.7, quality: 'high', introSeen: false, muted: false, difficulty: 'normal' };
 
 function storage(): Storage | null {

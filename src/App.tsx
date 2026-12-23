@@ -3,7 +3,7 @@ import { useStore } from './store';
 import { World } from './scene/World';
 import { TitleScene } from './scene/Title';
 import { Hud, MuteButton } from './ui/Hud';
-import { LossCard, QueueModal, StoryCard, TimeWarp, TipCard, TravelCard, PlaceHud, Veil, Outfit } from './ui/Modals';
+import { LossCard, QueueModal, StoryCard, TimeWarp, TipCard, TravelCard, PlaceHud, Veil, Outfit, Depart, NameCard } from './ui/Modals';
 import { About, Chronicle, Ending, FamilyTree, Intro, MainMenu, NewGame, Pause, Settings, Runs, Credits } from './ui/Screens';
 import { FOCUS_ORDER } from './game/data/core';
 import { audio } from './audio/audio';
@@ -36,6 +36,7 @@ export default function App() {
   useStore((s) => s.story);
   const era = game?.era ?? 0;
 
+  useEffect(() => { if (loading < 1) return; const b = document.getElementById('boot'); b?.classList.add('gone'); const id = setTimeout(() => b?.remove(), 900); return () => clearTimeout(id); }, [loading >= 1]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { audio.setEra(era); }, [era]);
   useEffect(() => {
     const st = useStore.getState().settings; audio.setVolumes(st.music, st.sfx); audio.setMuted(st.muted);
@@ -72,13 +73,13 @@ export default function App() {
   return (
     <div className={'app era-' + era}>
       {screen === 'game' ? <World interactive={inGame && !ended && !overlay} /> : <TitleScene dim={screen === 'newgame' || !!overlay} />}
-      <div className={'load-veil' + (loading >= 1 ? ' gone' : '')} />
       {screen === 'menu' && <MainMenu />}
       {screen === 'newgame' && <NewGame />}
       {inGame && !ended && <Hud />}
       {inGame && !ended && !overlay && !useStore.getState().story && <QueueModal />}
       {inGame && !overlay && <StoryCard />}
       {inGame && !overlay && <LossCard />}
+      {inGame && !overlay && <NameCard />}
       {inGame && !overlay && <TipCard />}
       {ended && !overlay && <Ending />}
       {overlay === 'tree' && inGame && <FamilyTree />}
@@ -89,6 +90,7 @@ export default function App() {
       {overlay === 'runs' && <Runs />}
       {overlay === 'credits' && <Credits />}
       {overlay === 'outfit' && inGame && <Outfit />}
+      {overlay === 'depart' && inGame && <Depart />}
       <TravelCard />
       {inGame && <PlaceHud />}
       <Veil />

@@ -257,7 +257,7 @@ export function World({ interactive }: { interactive: boolean }) {
   const sky = land ? `linear-gradient(${land.sky[0]} 0%, ${land.sky[1]} 34%, ${land.ground} 60%)` : `radial-gradient(ellipse at 50% 40%, ${bg[0]} 0%, ${bg[1]} 75%)`;
   return (
     <div className={'world' + (visit ? ' outdoors weather-' + visit.weather : '')} style={{ background: sky }}>
-      <Canvas orthographic shadows={high ? 'soft' : false} dpr={high ? Math.min(dpr, window.devicePixelRatio || 1) : 1} flat gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+      <Canvas orthographic shadows={high ? 'soft' : false} dpr={high ? Math.min(dpr, window.devicePixelRatio || 1) : 1} flat onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         camera={{ position: [18, 15, 18], zoom: 50, near: 0.1, far: 400 }}
         onPointerMissed={() => interactive && useStore.getState().closeAll()}>
         <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(0.8, d - 0.25))} onIncline={() => setDpr((d) => Math.min(2, d + 0.25))} flipflops={3} />

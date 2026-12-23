@@ -44,7 +44,7 @@ function statStory(keys: StatKey[]) {
 }
 
 export type Screen = 'menu' | 'newgame' | 'game';
-export type Overlay = null | 'tree' | 'chronicle' | 'pause' | 'settings' | 'intro' | 'about' | 'runs' | 'credits' | 'outfit';
+export type Overlay = null | 'tree' | 'chronicle' | 'pause' | 'settings' | 'intro' | 'about' | 'runs' | 'credits' | 'outfit' | 'depart';
 
 interface Store {
   screen: Screen;
@@ -84,6 +84,11 @@ interface Store {
   leadBy: (id: string) => void;
   decide: (find: string, i: number) => void;
   closeOutcome: () => void;
+  dare: () => void;
+  depart: () => void;
+  /** Children born just now, waiting for a name. */
+  newborn: string[];
+  nameChild: (id: string, name: string) => void;
   veil: boolean;
   dive: number;
   goHome: () => void;
@@ -99,7 +104,7 @@ interface Store {
   confirmFounder: (id: string) => void;
   continueGame: () => void;
   apply: (fn: (g: GameState) => GameState, sound?: Parameters<typeof audio.sfx>[0]) => void;
-  advance: (focus?: FocusKind) => void;
+  advance: (focus?: FocusKind, sure?: boolean) => void;
   advanceNow: (focus?: FocusKind) => void;
   setFocus: (f: FocusKind) => void;
   select: (id: string | null) => void;
@@ -160,6 +165,10 @@ export const useStore = create<Store>((set, get) => ({
     }, 2500);
   },
   closeOutcome: () => { audio.sfx('click'); set({ outcome: -1, acting: null, walk: null }); },
+  dare: () => { const g = get().game; if (!g?.visit?.bet) return; const next = E.dare(g); const l = next.visit!.log[next.visit!.log.length - 1]; audio.sfx(l.ok ? 'chime' : 'death'); saveGame(next); set({ game: next }); },
+  depart: () => { set({ overlay: null }); get().advance(undefined, true); },
+  newborn: [],
+  nameChild: (id, name) => { get().apply((g) => E.rename(g, id, name), 'birth'); set({ newborn: get().newborn.filter((x) => x !== id) }); },
   veil: false,
   dive: 0,
   goHome: () => {
@@ -217,9 +226,11 @@ export const useStore = create<Store>((set, get) => ({
     const sel = get().selectedId;
     set({ game: next, selectedId: sel && next.characters[sel]?.status === 'alive' ? sel : null, hasSave: true });
   },
-  advance: (focus) => {
+  advance: (focus, sure) => {
     const g = get().game; if (!g || !E.canAdvance(g) || get().trip) return;
     set({ inv: false, shop: false, shelf: false, relic: null, selectedId: null });
+    // nobody leaves by accident: the parting is asked for first
+    if (!sure && g.deed === 'explore' && E.deedStatus(g, 'explore').ok) { get().setOverlay('depart'); return; }
     // a journey: the party walks out of the house first, then the decade passes while they are on the road
     if (g.deed === 'explore' && E.deedStatus(g, 'explore').ok) {
       set({ trip: { phase: 'out', ids: E.explorersFor(g).map((c) => c.id), name: E.deedStatus(g, 'explore').name, era: g.era } });
@@ -260,7 +271,7 @@ export const useStore = create<Store>((set, get) => ({
     const ns = newStats(g, next);
     // new stats are explained by the one-time tip cards
     if (false as boolean) void ns;
-    else if (!g.eraReady && next.eraReady && next.era < ERAS.length - 1) set({ story: { title: 'Новая эпоха открыта', text: `Мир меняется: наступает эпоха «${ERAS[next.era + 1].name}». ${E.eraStatus(next).keyBy === 'world' ? `«${E.eraStatus(next).keyName}» уже знают другие народы.` : `Род сам открыл «${E.eraStatus(next).keyName}».`} Семья готова сделать шаг, но торопиться не обязательно: кнопка перехода ждёт у цели эпохи, а здесь ещё можно доделать начатое.`, ids: [], chips: [] } });
+    else if (!g.eraReady && next.eraReady && next.era < ERAS.length - 1) set({ story: { title: 'Новая эпоха открыта', text: `«${ERAS[next.era + 1].name}». ${E.eraStatus(next).keyBy === 'world' ? 'Мир уже шагнул вперёд.' : `Род сам открыл «${E.eraStatus(next).keyName}».`} Переходите, когда готовы.`, ids: [], chips: [] } });
     if (next.lastEcho && next.lastEcho.turn === next.turn && next.lastEcho !== g.lastEcho && !get().story) {
       const e = next.lastEcho;
       set({ story: { title: 'Помнишь?', text: `Год ${e.year}, «${e.title}». ${e.who}: «${e.label}». Прошло ${next.year - e.year} лет. ${e.text}`, ids: [], chips: (Object.entries(e.eff) as [StatKey, number][]).map(([k, n]) => ({ text: `${n > 0 ? '+' : '−'}${Math.abs(n)} ${STAT_NAMES[k].toLowerCase()}`, good: n > 0 })) } });
@@ -304,6 +315,12 @@ export const useStore = create<Store>((set, get) => ({
   },
 }));
 
+/** Newborns of the family line between two states. */
+useStore.subscribe((s, p) => {
+  const g = p.game, n = s.game; if (!g || !n || g === n || n.turn < g.turn || s.settings.autoNames || Object.keys(n.characters).length <= Object.keys(g.characters).length) return;
+  const ids = Object.values(n.characters).filter((c) => !g.characters[c.id] && c.blood && c.status === 'alive' && n.year - c.birthYear < 11).map((c) => c.id);
+  if (ids.length) useStore.setState({ newborn: [...s.newborn, ...ids] });
+});
 addLosses = (g, next, skip) => { const l = lossesBetween(g, next, skip); if (l.length) { if (l.some((x) => x.kind === 'dead')) audio.sfx('mourn'); useStore.setState({ losses: [...useStore.getState().losses, ...l] }); } };
 
 export function newGameFromScratch() { clearSave(); }

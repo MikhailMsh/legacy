@@ -68,7 +68,7 @@ export function Forest({ era }: { era: number }) {
     for (let row = -12; row <= 12; row++) for (let col = -13; col <= 13; col++) {
       const x = col * 2 + (row & 1 ? 1 : 0), z = row * 1.732; const r = Math.hypot(x, z);
       if (r > 25) continue;
-      tiles.push({ x, z, y: -1.03 });
+      tiles.push({ x, z, y: -0.03 });
     }
     const taken: { x: number; z: number; r: number }[] = A.yard.map(([n, h, x, z]) => ({ x, z, r: reach(n, h) + 0.3 }));
     const town = new Map<string, Copy[]>();

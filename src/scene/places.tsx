@@ -13,6 +13,7 @@ import { hasPack, isLive, LiveModel, LIVE_SIZE, liveHeight } from './live';
 import { Copies, mulberry, reach, SIZE, type Copy } from './instanced';
 import { clipsFor, instantiate, loadModel, lookFor } from './models';
 import { mat, softShadow } from './textures';
+import { lookTime, waterMaterial } from './look';
 
 // The stage is laid out in screen terms: a = right, u = away from the viewer.
 const R2 = Math.SQRT1_2;
@@ -40,9 +41,9 @@ function Landscape({ era, land, seed }: { era: number; land: number; seed: numbe
     for (let row = -7; row <= 10; row++) for (let col = -11; col <= 11; col++) {
       const a = col * 2 + (row & 1 ? 1 : 0), u = row * 1.732;
       const [x, z] = toWorld(a, u);
-      const c = { x, z, y: -1, rot: TURN };
-      if (L.way === 'river' && row === riverRow) river.push({ ...c, y: -0.86 });
-      else grass.push({ ...c, y: -1 + (u > 11 ? (u - 11) * 0.12 * rnd() : 0) });
+      const c = { x, z, y: 0, rot: TURN }; // the top of a tile is its zero: finds, people and tiles share one ground
+      if (L.way === 'river' && row === riverRow) river.push(c);
+      else grass.push({ ...c, y: (u > 11 ? (u - 11) * 0.12 * rnd() : 0) });
     }
     const asphalt: Copy[] = [];
     if (L.way === 'asphalt') for (let i = -11; i <= 11; i++) { const [x, z] = toWorld(i * 2, roadRow * 1.732); asphalt.push({ x, z, y: -0.045, rot: TURN + Math.PI / 2 }); }
@@ -79,13 +80,14 @@ function Landscape({ era, land, seed }: { era: number; land: number; seed: numbe
     const clouds = Array.from({ length: 4 }, (_, i) => ({ a: -13 + i * 8.5 + rnd() * 3, u: 17 + rnd() * 2, y: 3.6 + rnd() * 1.8, h: 1 + rnd() * 0.8, n: rnd() < 0.5 ? 'cloud_big' : 'cloud_small' }));
     return { grass, river, asphalt, far: [...far], wood: [...wood], small: [...small], clouds };
   }, [era, land, seed]); // eslint-disable-line react-hooks/exhaustive-deps
+  const water = useMemo(() => waterMaterial(L.sky[0]), [L]);
   const cl = useRef<THREE.Group>(null);
-  useFrame((_, dt) => { cl.current?.children.forEach((c, i) => { c.position.x += dt * (0.1 + i * 0.03) * R2; c.position.z -= dt * (0.1 + i * 0.03) * R2; }); });
+  useFrame((_, dt) => { lookTime.value += Math.min(dt, 0.1); cl.current?.children.forEach((c, i) => { c.position.x += dt * (0.1 + i * 0.03) * R2; c.position.z -= dt * (0.1 + i * 0.03) * R2; }); });
   const g = L.ground;
   return (
     <group>
       <Copies name="hex_grass" at={set.grass} tint={g} receive />
-      <Copies name="hex_water" at={set.river} receive />
+      <Copies name="hex_water" at={set.river} receive skin={water} />
       {L.way === 'road' && <mesh rotation={[-Math.PI / 2, 0, TURN * -1]} position={[toWorld(0, -3.46)[0], 0.012, toWorld(0, -3.46)[1]]} receiveShadow material={mat(era === 2 ? '#fff0d4' : era === 4 ? '#c8c2b8' : '#e8c79a', { map: era === 2 || era === 4 ? 'flagstone' : 'dirt', rep: [18, 0.8] })}><planeGeometry args={[46, 1.9]} /></mesh>}
       <Copies name="road_straight" at={set.asphalt} receive />
       {set.far.map(([n, at]) => <Copies key={'f' + n} name={n} at={at} tint={g} />)}
@@ -133,7 +135,7 @@ function FindModel({ f, i, seed, open, near, onPick }: { f: Find; i: number; see
   const { parts, turn } = useMemo(() => {
     const r = mulberry(seed * 7 + i * 131 + f.id.length); const k = 0.92 + r() * 0.2; let ps = f.parts; const twin = LIVE_TWIN[`${era}:${f.id}`];
     if (twin && hasPack(era) && r() < 0.7) ps = [twin, ...f.parts.slice(1)];
-    const out = ps.map(([n, h, px, pz, pr]) => ({ n, h: isLive(n) ? liveHeight(n, h * k) : h * k, x: px ?? 0, z: pz ?? 0, r: pr ?? 0 }));
+    const out = ps.map(([n, h, px, pz, pr]) => ({ n, h: isLive(n) ? liveHeight(n, h * k) : slim(n, h * k, 3.7), x: px ?? 0, z: pz ?? 0, r: pr ?? 0 }));
     const main = half(out[0].n, out[0].h); const small = LANDS[era][land].small.filter((n) => !/firehydrant|cactus/.test(n));
     for (let j = 0, m = 1 + Math.floor(r() * 2); j < m; j++) { const a = (j ? -1 : 1) * (0.5 + r() * 0.7), d = Math.max(1.25, main + 0.45); const n = small[Math.floor(r() * small.length)]; out.push({ n, h: slim(n, /grass|plant|flowers/.test(n) ? 0.4 : 0.3 + r() * 0.35, 0.9), x: Math.sin(a) * d, z: Math.cos(a) * d * 0.75, r: r() * 6 }); }
     return { parts: out, turn: (r() - 0.5) * 0.7 };

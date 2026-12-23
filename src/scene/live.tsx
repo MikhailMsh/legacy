@@ -35,7 +35,7 @@ export function loadLive(name: string, era: number): Promise<GLTF> {
 /** For the little pictures in the cards: from whichever era's set is already here. */
 export const loadAnyLive = (name: string) => loadLive(name, LIVE_SIZE[name].eras.find((e) => got.has(e)) ?? LIVE_SIZE[name].eras[0]);
 /** The height at which a model still fits its place on the stage. */
-export const liveHeight = (n: string, h: number, room = 4.7) => { const [w, y, d] = LIVE_SIZE[n].size; return Math.min(h, (room / Math.max(w, d)) * y); };
+export const liveHeight = (n: string, h: number, room = 4.1) => { const [w, y, d] = LIVE_SIZE[n].size; return Math.min(h, (room / Math.max(w, d)) * y); };
 
 export function LiveModel({ name, era, h, p = [0, 0, 0], r = 0, act = false, at = 0 }: { name: string; era: number; h: number; p?: [number, number, number]; r?: number; act?: boolean; at?: number }) {
   const ref = useRef<THREE.Group>(null);

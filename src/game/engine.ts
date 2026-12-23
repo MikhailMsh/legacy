@@ -1,3 +1,4 @@
+import { DARE, JACKPOT, MEAGRE, NICK, TWIST } from './data/heroes';
 import type {
   Candidate, Character, Choice, Effect, FocusKind, GameEventDef, GameState, HeirloomId,
   Look, Pending, Sex, Stage, StatKey, TraitId, TraditionId,
@@ -1209,25 +1210,25 @@ export function eraProgress(s: GameState) {
 
 export { relationTo };
 
-export interface Advice { text: string; focus?: FocusKind }
+export interface Advice { text: string; /** nothing urgent: not shown on the screen */ quiet?: boolean; focus?: FocusKind }
 /** One clear next step for the player. */
 export function advice(s: GameState): Advice {
   const h = head(s);
   const era = ERAS[s.era];
   const hasSpouse = !!(h.spouseId && s.characters[h.spouseId]?.status === 'alive');
   const kids = livingBlood(s).filter((c) => c.id !== h.id).length;
-  if (s.queue.length) return { text: 'Примите решение в открытом событии.' };
-  if (s.stats.wealth <= 12) return { text: `Запасы на исходе! Выберите «${era.focusNames.craft}», иначе начнутся голод и болезни.`, focus: 'craft' };
-  if (!hasSpouse && kids === 0) return { text: `${h.name} пока ${h.sex === 'm' ? 'один' : 'одна'}. Нажмите «Прожить ${YEARS_PER_TURN} лет»: скоро придёт сватовство, без детей род угаснет.` };
-  if (kids === 0) return { text: `Детей пока нет. «${era.focusNames.hearth}» поднимает Единство — а с ним и шанс рождения.`, focus: 'hearth' };
-  if (s.stats.unity < 25) return { text: `Семья ссорится, родные могут уйти. Выберите «${era.focusNames.hearth}».`, focus: 'hearth' };
-  if (s.eraReady) return { text: `Новая эпоха открыта: «${ERAS[s.era + 1].name}». Перейдите, когда будете готовы: кнопка у цели эпохи.` };
+  if (s.queue.length) return { quiet: true, text: 'Примите решение в открытом событии.' };
+  if (s.stats.wealth <= 12) return { text: `Запасы на исходе! Выберите «${era.focusNames.craft}».`, focus: 'craft' };
+  if (!hasSpouse && kids === 0) return { text: `${h.name} пока ${h.sex === 'm' ? 'один' : 'одна'}. Нажмите «Прожить ${YEARS_PER_TURN} лет»: скоро придут сваты.` };
+  if (kids === 0) return { text: `Детей пока нет. Поможет «${era.focusNames.hearth}».`, focus: 'hearth' };
+  if (s.stats.unity < 25) return { text: `Семья ссорится. Выберите «${era.focusNames.hearth}».`, focus: 'hearth' };
+  if (s.eraReady) return { text: `Открыта новая эпоха: «${ERAS[s.era + 1].name}».` };
   const can = INVENTIONS.filter((d) => d.era <= s.era && inventionStatus(s, d).ok);
-  if (can.length) return { text: `Знаний хватает на изобретение «${can[0].name}». Откройте «Изобретения».` };
-  if (!unlockedFocus(s).lore) return { text: `Знания пока копятся сами, понемногу. Живите, растите детей — новое занятие скоро откроется.` };
+  if (can.length) return { text: `Можно изобрести: «${can[0].name}».` };
+  if (!unlockedFocus(s).lore) return { quiet: true, text: `Знания пока копятся сами, понемногу. Живите, растите детей — новое занятие скоро откроется.` };
   const st = eraStatus(s);
-  if (s.era >= FINAL_ERA) return { text: 'Копите знания: последняя работа рода — «Искусственный разум».' };
-  return { text: st.keyBy === 'family' ? `«${st.keyName}» уже в роду. До новой эпохи ещё ${Math.max(0, st.minTurns - st.turns)} ход.` : `Для новой эпохи нужно «${st.keyName}». Знания даёт «${era.focusNames.lore}».` };
+  if (s.era >= FINAL_ERA) return { quiet: true, text: 'Копите знания: последняя работа рода — «Искусственный разум».' };
+  return { quiet: true, text: st.keyBy === 'family' ? `«${st.keyName}» уже в роду. До новой эпохи ещё ${Math.max(0, st.minTurns - st.turns)} ход.` : `Для новой эпохи нужно «${st.keyName}». Знания даёт «${era.focusNames.lore}».` };
 }
 
 /** What actually changed between two states — shown to the player right after a decision. */
@@ -1801,7 +1802,7 @@ export function deedStatus(s: GameState, k: DeedKind): { ok: boolean; why?: stri
   const name = DEED_NAMES[k][s.era];
   const u = unlockedStats(s);
   let why: string | undefined;
-  if (k === 'explore') { if (s.turn < 1) why = 'Сначала обжиться'; else if (!defaultParty(s).length && !partyOptions(s).some((o) => o.ok)) why = 'Некому идти'; else if (s.flags.explored_last) why = 'Ходоки ещё отдыхают'; }
+  if (k === 'explore') { if (s.turn < 1) why = 'Поход откроется через 10 лет'; else if (!defaultParty(s).length && !partyOptions(s).some((o) => o.ok)) why = 'Главе нельзя уйти одному: нужен ещё один взрослый дома'; else if (s.flags.explored_last) why = 'Семья только что вернулась. Новый поход — через 10 лет'; }
   if (k === 'build') { if (!u.wealth) why = 'Откроется с Достатком'; else if (houseLevel(s) >= 3) why = 'Дом уже лучший в эпохе'; else if (s.stats.wealth < c.n) why = `Нужно ${c.n} достатка`; }
   if (k === 'teach') { if (!u.knowledge) why = 'Откроется со Знаниями'; }
   return { ok: !why, why, cost, name };
@@ -1956,12 +1957,17 @@ export function visitSpot(prev: GameState, findId: string, i: number): GameState
     if (ch.stake) { addStat(s, 'wealth', -s.stats.wealth, `${src}: всё сгорело`); text += ' Весь достаток сгорел.'; }
     else if (h === 'loss') { const n = Math.min(s.stats.wealth, Math.max(4, Math.round((6 + s.stats.wealth * 0.12) * (1 + v.era * 0.2)))); addStat(s, 'wealth', -n, src); }
     if (h === 'shame') { addStat(s, 'honor', -Math.min(s.stats.honor, 5 + v.era)); addStat(s, 'unity', -3); }
-    if (h === 'wound') { hurt = who.id; if (who.traits.includes('frail') && rand(s) < 0.35) died = true; else { if (!who.traits.includes('frail')) who.traits.push('frail'); text += ` ${who.name} ${m ? 'ранен' : 'ранена'}.`; } }
+    if (h === 'wound') { hurt = who.id; if (who.traits.includes('frail') && rand(s) < 0.35) died = true; else { if (!who.traits.includes('frail')) who.traits.push('frail'); text += ` ${who.name} ${m ? 'ранен' : 'ранена'}.`; if (!who.nick && rand(s) < 0.5) text += byname(who, 'scar', s.year); } }
     if (h === 'death') died = true;
     if (died) { hurt = who.id; text += ` ${who.name} не ${m ? 'вернётся' : 'вернётся'} домой.`; v.party = v.party.filter((id) => id !== who.id); killCharacter(s, who, `погиб${m ? '' : 'ла'} в пути: ${f.name.toLowerCase()}`); }
   } else {
     if (ch.stake) { const n = Math.round(s.stats.wealth * (ch.stake - 1)); s.stats.wealth += n; (s.ledger ??= []).push({ src: `${src}: ставка сыграла`, v: n }); }
-    for (const [k, n] of Object.entries(odds.raw) as [StatKey, number][]) addStat(s, k, n, src);
+    // chance has its say even where nothing threatens: a windfall, a poor catch, something unplanned on the way back
+    const r = rand(s), top = ch.risk ? 0.15 : 0.1, low = ch.risk ? 0.05 : 0.17; const luck = ch.stake || !ch.eff ? 1 : r < top ? 2.5 : r > 1 - low ? 0.4 : 1;
+    for (const [k, n] of Object.entries(odds.raw) as [StatKey, number][]) addStat(s, k, n > 0 ? Math.max(1, Math.round(n * luck)) : n, src);
+    if (luck > 1) text += ` ${JACKPOT[v.era]}`; else if (luck < 1) text += ` ${MEAGRE[v.era]}`;
+    else if (rand(s) < 0.24) { const [line, eff] = pick(s, TWIST[v.era]); text += ` ${line}`; for (const [k, n] of Object.entries(eff) as [StatKey, number][]) addStat(s, k, k === 'wealth' || k === 'knowledge' ? Math.round(n * GAIN_BY_ERA[v.era]) : n, src); }
+    if (!who.nick && ch.risk && ch.risk.p >= 0.35 && ch.act) text += byname(who, ch.act, s.year);
     if (ch.relic) {
       const free = unownedRelics(s);
       if (free.length) { const rid = pick(s, free); s.heirlooms.push({ id: rid, year: s.year, era: s.era, by: who.name }); text += ` На полку рода: «${HEIRLOOMS[rid].name}».`; }
@@ -1975,9 +1981,36 @@ export function visitSpot(prev: GameState, findId: string, i: number): GameState
   else if (died) v.lead = v.party[0];
   const d: Partial<Record<StatKey, number>> = {};
   for (const k of ['wealth', 'knowledge', 'honor', 'unity'] as StatKey[]) if (s.stats[k] !== before[k]) d[k] = s.stats[k] - before[k];
+  const won = Object.fromEntries((Object.entries(d) as [StatKey, number][]).filter(([k, n]) => k !== 'unity' && n > 0));
+  v.bet = !hit && !ch.stake && Object.values(won).reduce((a, n) => a + n, 0) >= 4 ? { n: 0, gain: won, who: who.id } : undefined;
   v.log.push({ spot: f.name, label: ch.label, text, ok: !hit, who: who.id, hurt, died, d, act: ch.act });
   s.decisions = [...(s.decisions ?? []), { year: s.year, era: s.era, title: `${LANDS[v.era][v.land].name}: ${f.name}`, label: ch.label, d, lost: died ? 1 : undefined }].slice(-60);
   log(s, `${LANDS[v.era][v.land].name}, ${f.name.toLowerCase()}: ${text}`, 'event');
+  return s;
+}
+function byname(c: Character, act: keyof typeof NICK, y: number) { c.nick = NICK[act][c.sex === 'm' ? 0 : 1]; c.notes.push({ year: y, text: `Получил${c.sex === 'm' ? '' : 'а'} прозвище «${c.nick}».` }); return ` Теперь зовут так: ${c.name} ${c.nick}.`; }
+/** The chance to double what was just found; it falls with every try. */
+export function dareOdds(s: GameState): number { const b = s.visit?.bet; if (!b) return 0; const c = s.characters[b.who]; return clamp([0.58, 0.5, 0.42][b.n] + (c?.traits.includes('brave') ? 0.07 : 0) + (c?.traits.includes('cunning') ? 0.05 : 0), 0, 0.8); }
+/** Double or nothing on the fresh find. */
+export function dare(prev: GameState): GameState {
+  if (!prev.visit?.bet || !prev.visit.log.length) return prev;
+  const p = dareOdds(prev); const s = structuredClone(prev); const v = s.visit!, b = v.bet!, last = v.log[v.log.length - 1]; const who = s.characters[b.who];
+  const win = rand(s) < p; const sign = win ? 1 : -1;
+  for (const [k, n] of Object.entries(b.gain) as [StatKey, number][]) { const was = s.stats[k]; s.stats[k] = Math.max(0, was + sign * n); const x = s.stats[k] - was; last.d[k] = (last.d[k] ?? 0) + x; if (k === 'wealth' && x) (s.ledger ??= []).push({ src: `Поход: ${win ? 'удвоили' : 'проиграли'}`, v: x }); }
+  last.text = DARE[v.era][win ? 1 : 2]; last.ok = win;
+  if (win) v.bet = b.n < 2 ? { ...b, n: b.n + 1, gain: Object.fromEntries((Object.entries(b.gain) as [StatKey, number][]).map(([k, n]) => [k, n * 2])) } : undefined;
+  else { v.bet = undefined; if (who.status === 'alive' && !who.traits.includes('frail') && rand(s) < 0.25) { who.traits.push('frail'); last.hurt = who.id; last.text += ` ${who.name} ${who.sex === 'm' ? 'ранен' : 'ранена'}.`; } }
+  return s;
+}
+/** The three ways lie in a new order every time, so none of the places in the row means anything. */
+export function choiceOrder(v: Visit, findId: string): number[] { let h = v.seed; for (const c of findId) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]][(h >>> 7) % 6]; }
+export function nameIdeas(s: GameState, sex: 'm' | 'f'): string[] { const used = new Set(Object.values(s.characters).map((c) => c.name)); return NAMES[s.era][sex].filter((n) => !used.has(n)); }
+/** The player's own name for a person; things signed by them follow. */
+export function rename(prev: GameState, id: string, name: string): GameState {
+  const to = name.trim().replace(/\s+/g, ' ').slice(0, 14); const c = prev.characters[id]; if (!c || !to || to === c.name) return prev;
+  const s = structuredClone(prev); const was = c.name; s.characters[id].name = to;
+  for (const x of [...s.heirlooms, ...(s.inventions ?? [])]) if (x.by === was) x.by = to;
+  for (const e of s.echoes ?? []) if (e.who === was) e.who = to;
   return s;
 }
 export function endVisit(prev: GameState): GameState {
