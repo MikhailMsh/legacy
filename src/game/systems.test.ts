@@ -396,6 +396,7 @@ describe('места за пределами дома', () => {
       expect(E.canAdvance(s)).toBe(false);
       const spots = E.PLACES[s.era].spots;
       s = E.visitSpot(s, spots[0].id, 1);
+      if (s.visit!.picks === 0) { expect(s.visit!.log[0].text).toMatch(/некому/i); continue; } // the whole party fell at the first spot
       s = E.visitSpot(s, spots[1].id, 0);
       expect(s.visit!.picks).toBe(0);
       expect(E.visitSpot(s, spots[2].id, 0)).toBe(s);
