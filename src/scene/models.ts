@@ -9,7 +9,7 @@ export type ModelName = 'barbarian' | 'rogue' | 'rogue_hooded' | 'mage' | 'knigh
 /** Adventurers 2.0 (light rig, no clips of its own) — animated with the 1.0 clips, which drive the same bone names. */
 export const V2: ModelName[] = ['barbarian2', 'rogue2', 'rogue_hooded2', 'mage2', 'knight2', 'ranger'];
 export const ALL_MODELS: ModelName[] = ['barbarian', 'rogue', 'rogue_hooded', 'mage', 'knight', ...V2];
-const MODEL_URLS = import.meta.glob('../../public/models/*.glb', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const MODEL_URLS = import.meta.glob('../assets/models/*.glb', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const urlFor = (n: ModelName) => Object.entries(MODEL_URLS).find(([k]) => k.endsWith(`/${n}.glb`))?.[1] ?? `${import.meta.env.BASE_URL}models/${n}.glb`;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<ModelName, Promise<GLTF>>();
@@ -214,7 +214,7 @@ export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'>, age: n
 }
 
 // ── static props (KayKit Halloween Bits, CC0) ──
-const PROP_URLS = import.meta.glob('../../public/props/*.glb', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const PROP_URLS = import.meta.glob('../assets/props/*.glb', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const propCache = new Map<string, Promise<GLTF>>();
 export function loadProp(name: string): Promise<GLTF> {
   if (!propCache.has(name)) {

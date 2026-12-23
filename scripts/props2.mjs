@@ -20,7 +20,7 @@ for (const [root, names] of SETS) {
     const b = getBounds(doc.getRoot().listScenes()[0]);
     sizes[n] = [+(b.max[0] - b.min[0]).toFixed(3), +(b.max[1] - b.min[1]).toFixed(3), +(b.max[2] - b.min[2]).toFixed(3)];
     await doc.transform(prune(), dedup(), quantize(), meshopt({ encoder: MeshoptEncoder }));
-    await io.write(`public/props/${n}.glb`, doc);
+    await io.write(`src/assets/props/${n}.glb`, doc);
   }
 }
 fs.writeFileSync('src/assets/prop-sizes.json', JSON.stringify(sizes));

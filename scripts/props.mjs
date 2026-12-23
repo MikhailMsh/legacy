@@ -29,7 +29,7 @@ for (const [root, names] of PACKS) {
     const b = getBounds(doc.getRoot().listScenes()[0]);
     sizes[n] = [+(b.max[0] - b.min[0]).toFixed(3), +(b.max[1] - b.min[1]).toFixed(3), +(b.max[2] - b.min[2]).toFixed(3)];
     await doc.transform(prune(), dedup(), quantize(), meshopt({ encoder: MeshoptEncoder }));
-    await io.write(`public/props/${n}.glb`, doc);
+    await io.write(`src/assets/props/${n}.glb`, doc);
   }
 }
 const V4 = '/home/claude/vendor4';
@@ -46,7 +46,7 @@ for (const [dir, names] of PACKS4) {
     const key = n.replace('_Color1', '').toLowerCase();
     sizes[key] = [+(b.max[0] - b.min[0]).toFixed(3), +(b.max[1] - b.min[1]).toFixed(3), +(b.max[2] - b.min[2]).toFixed(3)];
     await doc.transform(prune(), dedup(), quantize(), meshopt({ encoder: MeshoptEncoder }));
-    await io.write(`public/props/${key}.glb`, doc);
+    await io.write(`src/assets/props/${key}.glb`, doc);
   }
 }
 const NATURE = ['tree_single_A', 'tree_single_B', 'trees_A_medium', 'trees_B_medium', 'rock_single_A', 'rock_single_B', 'rock_single_C', 'rock_single_E', 'building_well_yellow'];
@@ -63,7 +63,7 @@ for (const [dir, names, ext] of SETS) {
     const b = getBounds(doc.getRoot().listScenes()[0]);
     sizes[n] = [+(b.max[0] - b.min[0]).toFixed(3), +(b.max[1] - b.min[1]).toFixed(3), +(b.max[2] - b.min[2]).toFixed(3)];
     await doc.transform(prune(), dedup(), quantize(), meshopt({ encoder: MeshoptEncoder }));
-    await io.write(`public/props/${n}.glb`, doc);
+    await io.write(`src/assets/props/${n}.glb`, doc);
   }
 }
 fs.writeFileSync('src/assets/prop-sizes.json', JSON.stringify(sizes));
