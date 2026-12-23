@@ -397,7 +397,7 @@ export function PlaceHud() {
   const land = E.LANDS[v.era][v.land]; const w = E.WEATHER[v.weather];
   const f = spot ? E.findOf(v, spot) : undefined;
   const last = outcome >= 0 ? v.log[outcome] : undefined;
-  const dash = E.lastDash(g); const nobody = !v.party.length;
+  const nobody = !v.party.length;
   const left = v.finds.filter((x) => E.spotOpen(g, x)).length;
   const fresh = greeted !== v.seed && v.log.length === 0 && !f && !veil;
   const lead = g.characters[v.lead];
@@ -422,7 +422,6 @@ export function PlaceHud() {
           <div className="panel find-card">
             <button className="x" onClick={() => setSpot(null)} aria-label="Отойти"><Icon name="close" size={16} /></button>
             <div className="find-top"><PropIcon name={f.parts[0][0]} size={64} /><div><b className="find-name">{f.name}</b><p>{f.text}</p></div></div>
-            {dash && <p className="dash">Сил нет. Последний рывок: риск вдвое выше.</p>}
             <div className="find-choices">
               {E.choiceOrder(v, f.id).map((i) => {
                 const c = f.choices[i];
@@ -455,7 +454,7 @@ export function PlaceHud() {
             </div>
             <div className="strength" data-tip={v.why || 'Каждая находка отнимает одну силу'}>
               <span className="pips">{Array.from({ length: v.max }, (_, i) => <i key={i} className={i < v.picks ? 'on' : ''} />)}</span>
-              <em>{nobody ? 'Идти некому' : v.picks > 0 && left ? `Силы: ${v.picks}. Ведёт ${lead?.name}` : dash && left ? 'Сил нет. Можно рискнуть ещё раз' : 'Пора домой'}</em>
+              <em>{nobody ? 'Идти некому' : v.picks > 0 && left ? `Силы: ${v.picks}. Ведёт ${lead?.name}` : 'Пора домой'}</em>
             </div>
             <button className={'btn' + (v.picks === 0 || nobody || !left ? ' primary' : '')} onClick={goHome}>Домой</button>
           </div>
@@ -478,29 +477,6 @@ export function Veil() {
   );
 }
 
-
-/** The parting: who leaves, what stays, and how long it takes. */
-export function Depart() {
-  const g = useStore((s) => s.game);
-  const depart = useStore((s) => s.depart);
-  const setOverlay = useStore((s) => s.setOverlay);
-  if (!g || g.deed !== 'explore') return null;
-  const party = E.explorersFor(g); const stay = E.living(g).length - party.length; const names = party.map((c) => c.name);
-  return (
-    <div className="modal-wrap dim" onClick={(e) => e.target === e.currentTarget && setOverlay(null)}>
-      <div className="modal depart" role="dialog" aria-label="Отправиться в поход?">
-        <h2>Отправиться в поход?</h2>
-        <div className="depart-party">{party.map((c) => (
-          <figure key={c.id}><Portrait c={c} age={E.ageOf(g, c)} era={g.era} size={84} /><figcaption><b>{c.name}{c.nick ? ` ${c.nick}` : ''}</b><q>{farewell(g, c)}</q></figcaption></figure>))}</div>
-        <p className="story">{HOME[g.era]} без {names.length > 1 ? 'них' : party[0]?.sex === 'm' ? 'него' : 'неё'} пройдёт 10 лет.{stay > 0 ? ` Дома останется: ${stay}.` : ' Очаг опустеет.'}</p>
-        <div className="row-center">
-          <button className="btn ghost big" onClick={() => setOverlay(null)}>Ещё подумать</button>
-          <button className="btn primary big" autoFocus onClick={depart}>В путь</button>
-        </div>
-      </div>
-    </div>
-  );
-}
 
 /** A child is born: the player gives the name, or takes the one the family chose. */
 export function NameCard() {
@@ -533,6 +509,7 @@ export function Outfit() {
   const g = useStore((s) => s.game);
   const apply = useStore((s) => s.apply);
   const setOverlay = useStore((s) => s.setOverlay);
+  const depart = useStore((s) => s.depart);
   if (!g || g.deed !== 'explore') return null;
   const plan = g.deedPlan;
   const party = new Set(E.explorersFor(g).map((c) => c.id));
@@ -546,6 +523,8 @@ export function Outfit() {
     <div className="modal-wrap dim">
       <div className="modal outfit" data-outfit>
         <div className="modal-kicker">{E.deedStatus(g, 'explore').name}</div>
+        <h2 className="ask">Отправиться в поход?</h2>
+        <p className="story">{HOME[g.era]} без них пройдёт 10 лет.{E.living(g).length > party.size ? '' : ' Очаг опустеет.'}</p>
         <h2>Кто идёт</h2>
         <div className="outfit-party">
           {opts.map(({ c, ok, why }) => {
@@ -558,6 +537,7 @@ export function Outfit() {
                 <Portrait c={c} age={a} era={g.era} size={48} />
                 <b>{c.name}</b>
                 <span>{a} {ageWord(a)}{c.nick ? ` · ${c.nick}` : c.id === g.headId ? ' · глава' : ''}</span>
+                {on && <q>{farewell(g, c)}</q>}
                 {!ok && <em>{why}</em>}
               </button>
             );
@@ -579,7 +559,7 @@ export function Outfit() {
         <div className="outfit-strength"><span className="pips">{Array.from({ length: str.n }, (_, i) => <i key={i} className="on" />)}</span><b>Сил на {str.n} из 5 находок</b><small>Дома работа −{home}%{party.has(g.headId) ? ', единство −5' : ''}</small></div>
         <div className="row-end">
           <button className="btn ghost" onClick={() => { apply((s) => E.chooseDeed(s, 'explore'), 'click'); setOverlay(null); }}>Остаться дома</button>
-          <button className="btn primary" onClick={() => setOverlay('depart')}>Собрались{spent ? ` (−${spent})` : ''}</button>
+          <button className="btn primary" onClick={depart}>В путь{spent ? ` (−${spent})` : ''}</button>
         </div>
       </div>
     </div>

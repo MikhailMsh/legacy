@@ -44,7 +44,7 @@ function statStory(keys: StatKey[]) {
 }
 
 export type Screen = 'menu' | 'newgame' | 'game';
-export type Overlay = null | 'tree' | 'chronicle' | 'pause' | 'settings' | 'intro' | 'about' | 'runs' | 'credits' | 'outfit' | 'depart';
+export type Overlay = null | 'tree' | 'chronicle' | 'pause' | 'settings' | 'intro' | 'about' | 'runs' | 'credits' | 'outfit';
 
 interface Store {
   screen: Screen;
@@ -230,7 +230,7 @@ export const useStore = create<Store>((set, get) => ({
     const g = get().game; if (!g || !E.canAdvance(g) || get().trip) return;
     set({ inv: false, shop: false, shelf: false, relic: null, selectedId: null });
     // nobody leaves by accident: the parting is asked for first
-    if (!sure && g.deed === 'explore' && E.deedStatus(g, 'explore').ok) { get().setOverlay('depart'); return; }
+    if (!sure && g.deed === 'explore' && E.deedStatus(g, 'explore').ok) { get().setOverlay('outfit'); return; }
     // a journey: the party walks out of the house first, then the decade passes while they are on the road
     if (g.deed === 'explore' && E.deedStatus(g, 'explore').ok) {
       set({ trip: { phase: 'out', ids: E.explorersFor(g).map((c) => c.id), name: E.deedStatus(g, 'explore').name, era: g.era } });

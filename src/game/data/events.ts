@@ -1,3 +1,4 @@
+import { CASUS } from './casus';
 import type { Effect, GameEventDef, StatKey, TraitId, HeirloomId, TraditionId } from '../types';
 
 // Small helpers for concise data
@@ -1065,6 +1066,8 @@ export const EVENTS: GameEventDef[] = [
       { label: 'Справимся сами', effects: [{ t: 'birth' }, U(3)], result: 'Ребёнок родился на рассвете.' },
     ],
   },
+  // ───────────── Казусы всех эпох ─────────────
+  ...CASUS,
 ];
 
 // Any outcome that speaks of offence, quarrel or resentment must cost Unity: the text and the numbers agree.

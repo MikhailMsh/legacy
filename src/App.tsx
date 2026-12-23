@@ -3,7 +3,7 @@ import { useStore } from './store';
 import { World } from './scene/World';
 import { TitleScene } from './scene/Title';
 import { Hud, MuteButton } from './ui/Hud';
-import { LossCard, QueueModal, StoryCard, TimeWarp, TipCard, TravelCard, PlaceHud, Veil, Outfit, Depart, NameCard } from './ui/Modals';
+import { LossCard, QueueModal, StoryCard, TimeWarp, TipCard, TravelCard, PlaceHud, Veil, Outfit, NameCard } from './ui/Modals';
 import { About, Chronicle, Ending, FamilyTree, Intro, MainMenu, NewGame, Pause, Settings, Runs, Credits } from './ui/Screens';
 import { FOCUS_ORDER } from './game/data/core';
 import { audio } from './audio/audio';
@@ -90,7 +90,6 @@ export default function App() {
       {overlay === 'runs' && <Runs />}
       {overlay === 'credits' && <Credits />}
       {overlay === 'outfit' && inGame && <Outfit />}
-      {overlay === 'depart' && inGame && <Depart />}
       <TravelCard />
       {inGame && <PlaceHud />}
       <Veil />

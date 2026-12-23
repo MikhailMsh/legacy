@@ -1,3 +1,4 @@
+import { FUNNY_DEATHS } from './data/casus';
 import { DARE, JACKPOT, MEAGRE, NICK, TWIST } from './data/heroes';
 import type {
   Candidate, Character, Choice, Effect, FocusKind, GameEventDef, GameState, HeirloomId,
@@ -459,7 +460,7 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
     if (s.phase !== 'play') break;
     if (rand(s) < deathChance(s, c)) {
       const kid = ageOf(s, c) < 14;
-      const cause = kid ? pick(s, c.sex === 'm' ? CHILD_CAUSES : CHILD_CAUSES_F) : c.sex === 'm' ? pick(s, DEATH_CAUSES) : pick(s, DEATH_CAUSES_F);
+      const cause = kid ? pick(s, c.sex === 'm' ? CHILD_CAUSES : CHILD_CAUSES_F) : rand(s) < 0.45 ? fillText(s, pick(s, FUNNY_DEATHS[s.era]), c.id) : c.sex === 'm' ? pick(s, DEATH_CAUSES) : pick(s, DEATH_CAUSES_F);
       lines.push(`${c.name} ${cause} (${ageOf(s, c)}).`);
       killCharacter(s, c, cause);
     }
@@ -689,7 +690,7 @@ function applyEffects(s: GameState, effects: Effect[], actorId?: string, heirloo
         if (e.who === 'actor') victim = actor;
         else if (e.who === 'head') victim = head(s);
         else { const pool = living(s).filter((c) => c.id !== s.headId); victim = pool.length ? pick(s, pool) : s.year > 20 && !(diff(s).mercy && livingBlood(s).length <= 1) ? head(s) : undefined; }
-        if (victim) { s.lastVictim = victim.name; killCharacter(s, victim, e.cause); }
+        if (victim) { s.lastVictim = victim.name; killCharacter(s, victim, fillText(s, e.cause, victim.id)); }
         break;
       }
       case 'leave': if (actor) makeLeave(s, actor, 'Покинул' + (actor.sex === 'm' ? '' : 'а') + ' дом и основал' + (actor.sex === 'm' ? '' : 'а') + ' новую ветвь.'); break;
@@ -1864,7 +1865,7 @@ export const findOf = (v: Visit, id: string): Find | undefined => FIND.get(`${v.
 /** How many finds the party can manage, and why: the traits of those who went decide. */
 export function strengthOf(party: Character[], weather: Weather, sup?: { food: boolean }): { n: number; why: string } {
   const has = (t: TraitId) => party.find((c) => c.traits.includes(t));
-  let n = 3; const why: string[] = [];
+  let n = 2; const why: string[] = [];
   const c = has('curious'), r = has('restless'), st = has('strong'), fr = has('frail');
   const f = (x: Character, m: string, w: string) => (x.sex === 'm' ? m : w);
   if (c) { n++; why.push(`${c.name} ${f(c, 'любознателен', 'любознательна')}: +1`); }
@@ -1873,8 +1874,8 @@ export function strengthOf(party: Character[], weather: Weather, sup?: { food: b
   if (fr) { n--; why.push(`${fr.name} ${f(fr, 'слаб', 'слаба')} здоровьем: −1`); }
   if (party.length === 1) { n--; why.push('в одиночку тяжело: −1'); }
   if (WEATHER[weather].steps) { n += WEATHER[weather].steps; why.push(`${WEATHER[weather].name.toLowerCase()}: ${WEATHER[weather].steps > 0 ? '+1' : '−1'}`); }
-  if (sup?.food && n < 4) { n++; why.push('еда с собой: +1'); }
-  return { n: clamp(n, 1, 5), why: why.join(' · ') };
+  if (sup?.food && n < 3) { n++; why.push('еда с собой: +1'); }
+  return { n: clamp(n, 1, 3), why: why.join(' · ') };
 }
 function newVisit(s: GameState, party: Character[], sup: { food: boolean; arms: boolean; gifts: boolean }): Visit {
   const lands = LANDS[s.era];
@@ -1894,9 +1895,7 @@ function newVisit(s: GameState, party: Character[], sup: { food: boolean; arms: 
   const { n, why } = strengthOf(party, weather, sup);
   return { era: s.era, land, weather, finds: all, done: [], party: party.map((x) => x.id), lead: party[0].id, supplies: sup, picks: n, max: n, why, pushed: false, seed: Math.floor(rand(s) * 1e6), log: [] };
 }
-export function spotOpen(s: GameState, id: string) { const v = s.visit; return !!v && v.finds.includes(id) && !v.done.includes(id) && (v.picks > 0 || !v.pushed) && v.party.some((x) => s.characters[x]?.status === 'alive'); }
-/** Strength is gone, but the party may still make one last dash at double risk. */
-export const lastDash = (s: GameState) => !!s.visit && s.visit.picks <= 0 && !s.visit.pushed;
+export function spotOpen(s: GameState, id: string) { const v = s.visit; return !!v && v.finds.includes(id) && !v.done.includes(id) && v.picks > 0 && v.party.some((x) => s.characters[x]?.status === 'alive'); }
 export function setLead(prev: GameState, id: string): GameState {
   if (!prev.visit || !prev.visit.party.includes(id) || prev.characters[id]?.status !== 'alive' || prev.visit.lead === id) return prev;
   return { ...prev, visit: { ...prev.visit, lead: id } };
@@ -1928,7 +1927,6 @@ export function findOdds(s: GameState, ch: FindChoice, leadId = s.visit?.lead): 
     if ((h === 'death' || h === 'wound') && c?.traits.includes('brave')) { p *= 0.7; helps.push(`${TRAITS.brave.name}: риск ниже`); }
     if ((h === 'death' || h === 'wound') && c?.traits.includes('frail')) { p *= 1.35; helps.push(`${TRAITS.frail.name}: риск выше`); }
     if ((h === 'loss' || h === 'shame') && c?.traits.includes('wise')) { p *= 0.7; helps.push(`${TRAITS.wise.name}: риск ниже`); }
-    if (lastDash(s)) p *= 2;
     p = clamp(p, 0.04, 0.9);
   }
   return { eff: scale(ch.eff), raw: scale(ch.eff, false, true), cost: scale(ch.cost, true), p, helps: [...new Set(helps)] };
@@ -1975,7 +1973,7 @@ export function visitSpot(prev: GameState, findId: string, i: number): GameState
     }
     if (ch.echo) (s.echoes ??= []).push({ due: s.turn + 2 + Math.floor(rand(s) * 3), year: s.year, who: who.name, title: f.name, label: ch.label, text: ch.echo.text, eff: Object.fromEntries((Object.entries(ch.echo.eff) as [StatKey, number][]).map(([k, n]) => [k, Math.round(n * (k === 'wealth' || k === 'knowledge' ? GAIN_BY_ERA[v.era] : 1))])) });
   }
-  if (v.picks > 0) v.picks -= 1; else v.pushed = true;
+  v.picks -= 1; if (v.picks <= 0) v.pushed = true; // every place costs a strength, and there is nothing after the last one
   v.done.push(findId);
   if (!v.party.some((id) => s.characters[id]?.status === 'alive')) { v.picks = 0; v.pushed = true; text += ' Больше некому идти дальше.'; }
   else if (died) v.lead = v.party[0];

@@ -1,3 +1,4 @@
+import { FUNNY_DEATHS } from './data/casus';
 import SIZES from '../assets/prop-sizes.json';
 import { thought } from './data/heroes';
 import { describe, expect, it } from 'vitest';
@@ -18,13 +19,13 @@ function begin(seed: number): GameState {
 const clear = (s: GameState) => { let g = s; let n = 0; while (g.queue.length && n++ < 50) { const q = g.queue[0]; g = q.kind === 'event' ? E.resolveEvent(g, 0) : q.kind === 'marriage' ? E.resolveMarriage(g, 0) : q.kind === 'succession' ? E.resolveSuccession(g, E.successionCandidates(g)[0].id, 'equal') : q.kind === 'era' ? E.declineEra(g) : E.resolveFinale(g, 'ai'); } return g; };
 
 /** A family in the stone age that has everything needed for the next era. */
-function readyForEra(): GameState {
-  let s = begin(11);
+function readyForEra(seed = 11): GameState {
+  let s = begin(seed);
   s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 200, wealth: 60 }, world: { known: [KEY_INVENTION(0).id], news: [] } };
   s = { ...s, stats: { ...s.stats, knowledge: 400, wealth: 100 } };
   for (const id of ['knife', 'bow', 'pot', 'needle', 'farming']) s = inv(s, id);
   for (let i = 0; i < 6 && s.phase === 'play'; i++) { s = clear(s); s = { ...s, stats: { ...s.stats, wealth: 80, unity: 70 } }; s = E.advanceTurn(s, 'craft'); }
-  return clear(s);
+  s = clear(s); return s.phase === 'play' && s.eraReady ? s : readyForEra(seed + 1); // a line that died out is no use here
 }
 
 describe('изобретения становятся реликвиями', () => {
@@ -410,26 +411,19 @@ describe('походы', () => {
     expect(b.visit!.finds.filter((x) => a.visit!.finds.includes(x)).length).toBe(0); // a fresh five the second time
     expect(b.visit!.land).not.toBe(a.visit!.land);
   });
-  it('силы кончаются, остаётся один рывок с двойным риском, потом только домой', () => {
-    let s = E.advanceTurn(E.chooseDeed(trip(2), 'explore'));
-    s = { ...s, difficulty: 'easy', visit: { ...s.visit!, picks: 1, supplies: { food: true, arms: true, gifts: true } } };
-    const f = s.visit!.finds;
-    const risky = E.findOf(s.visit!, f[1])!.choices.find((c) => c.risk) ?? E.FINDS[0][0].choices[0];
-    const p0 = E.findOdds(s, risky).p;
-    s = E.visitSpot(s, f[0], 1);
-    if (!s.visit!.party.length) return;
-    expect(E.lastDash(s)).toBe(true);
-    expect(E.findOdds(s, risky).p).toBeGreaterThan(p0 * 1.5);
-    s = E.visitSpot(s, f[1], 1);
-    expect(E.lastDash(s)).toBe(false);
-    expect(E.visitSpot(s, f[2], 0)).toBe(s);
-    expect(E.endVisit(s).visit).toBeUndefined();
+  it('мест можно пройти не больше, чем есть сил, и не больше трёх', () => {
+    for (let seed = 1; seed <= 40; seed++) {
+      let s = E.advanceTurn(E.chooseDeed(trip(seed), 'explore')); if (!s.visit) continue;
+      const max = s.visit.max; expect(max).toBeLessThanOrEqual(3); let n = 0;
+      for (const id of s.visit.finds) { const x = E.visitSpot(s, id, 0); const y = x === s ? E.visitSpot(s, id, 1) : x; if (y !== s) { n++; s = y; } }
+      expect(n).toBeLessThanOrEqual(max); if (s.visit!.party.length && n === max) expect(s.visit!.finds.some((f) => E.spotOpen(s, f))).toBe(false);
+    }
   });
   it('силы зависят от людей: любознательный даёт ещё одну, одиночка теряет', () => {
     const s = trip(3); const [a, b] = [s.characters.p0, s.characters.p1];
-    expect(E.strengthOf([a, b], 'clear').n).toBe(3);
-    expect(E.strengthOf([{ ...a, traits: ['curious'] }, b], 'clear').n).toBe(4);
-    expect(E.strengthOf([a], 'clear').n).toBe(2);
+    expect(E.strengthOf([a, b], 'clear').n).toBe(2);
+    expect(E.strengthOf([{ ...a, traits: ['curious'] }, b], 'clear').n).toBe(3);
+    expect(E.strengthOf([a], 'clear').n).toBe(1);
     expect(E.strengthOf([{ ...a, traits: ['curious'] }, b], 'clear').why).toContain('любознател');
   });
   it('чем раньше эпоха и чем меньше людей, тем опаснее', () => {
@@ -617,4 +611,9 @@ describe('герои и азарт', () => {
     const s = begin(9); const c = s.characters[s.headId]; const all = new Set(Array.from({ length: 12 }, (_, t) => thought({ ...s, turn: t }, c))); expect(all.size).toBeGreaterThan(3); for (const x of all) expect(x.length).toBeLessThanOrEqual(50);
   });
   it('земля под ногами на нуле: верх плитки, фигуры и люди на одной высоте', () => { const h = (SIZES as Record<string, number[]>).hex_grass; expect(h[4] + h[1]).toBeCloseTo(0, 3); });
+  it('у каждой эпохи есть смешные концы и казусы, и все слова подставлены', () => {
+    const s = begin(4); const id = s.headId;
+    FUNNY_DEATHS.forEach((l) => { expect(l.length).toBeGreaterThanOrEqual(5); for (const x of l) for (const sex of ['m', 'f'] as const) { const t = E.fillText({ ...s, characters: { ...s.characters, [id]: { ...s.characters[id], sex } } }, x, id); expect(t).not.toMatch(/[{}|]/); } });
+    for (let era = 0; era < 7; era++) expect(EVENTS.filter((e) => e.id.startsWith('fun_') && e.eras?.includes(era)).length).toBeGreaterThanOrEqual(4);
+  });
 });
