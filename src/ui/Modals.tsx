@@ -439,3 +439,61 @@ export function Veil() {
     </div>
   );
 }
+
+
+/** Outfitting a journey: who goes and what they take. */
+export function Outfit() {
+  const g = useStore((s) => s.game);
+  const apply = useStore((s) => s.apply);
+  const setOverlay = useStore((s) => s.setOverlay);
+  if (!g || g.deed !== 'explore') return null;
+  const plan = g.deedPlan;
+  const party = new Set(E.explorersFor(g).map((c) => c.id));
+  const opts = E.partyOptions(g);
+  const full = party.size >= 3;
+  const supplies = ['food', 'arms', 'gifts'] as E.Supply[];
+  const spent = supplies.filter((k) => plan?.[k]).reduce((a, k) => a + E.supplyCost(g, k), 0);
+  const home = Math.round(15 * party.size);
+  return (
+    <div className="modal-wrap dim">
+      <div className="modal outfit" data-outfit>
+        <div className="modal-kicker">{E.deedStatus(g, 'explore').name}</div>
+        <h2>Кто идёт</h2>
+        <div className="outfit-party">
+          {opts.map(({ c, ok, why }) => {
+            const on = party.has(c.id);
+            const a = E.ageOf(g, c);
+            const off = !on && (!ok || full);
+            return (
+              <button key={c.id} className={'outfit-who' + (on ? ' on' : '')} disabled={off || (on && party.size <= 1)} onClick={() => apply((s) => E.setPlan(s, { who: c.id }), 'click')}
+                data-tip={!ok ? why : full && !on ? 'В путь — не больше троих' : undefined}>
+                <Portrait c={c} age={a} era={g.era} size={48} />
+                <b>{c.name}</b>
+                <span>{a} {ageWord(a)}{c.id === g.headId ? ' · глава' : ''}</span>
+                {!ok && <em>{why}</em>}
+              </button>
+            );
+          })}
+        </div>
+        <h2>Что взять</h2>
+        <div className="outfit-supplies">
+          {supplies.map((k) => {
+            const cost = E.supplyCost(g, k);
+            const on = !!plan?.[k];
+            const cant = !on && spent + cost > g.stats.wealth;
+            return (
+              <button key={k} className={'outfit-sup' + (on ? ' on' : '')} disabled={cant} onClick={() => apply((s) => E.setPlan(s, { supply: k }), 'click')}>
+                <b>{E.SUPPLY[k].name}</b><span>{E.SUPPLY[k].desc}</span><em>{cant ? 'Не хватает достатка' : `−${cost} достатка`}</em>
+              </button>
+            );
+          })}
+        </div>
+        <p className="muted small">Дома работа слабее на {home}%. {party.has(g.headId) ? 'Глава уходит: единство −5.' : ''}</p>
+        <div className="row-end">
+          <button className="btn ghost" onClick={() => { apply((s) => E.chooseDeed(s, 'explore'), 'click'); setOverlay(null); }}>Остаться дома</button>
+          <button className="btn primary" onClick={() => setOverlay(null)}>В путь{spent ? ` (−${spent})` : ''}</button>
+        </div>
+      </div>
+    </div>
+  );
+}

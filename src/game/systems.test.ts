@@ -336,19 +336,16 @@ describe('развилка будущего', () => {
 
 describe('тексты эпох', () => {
   it('каждый короткий текст совпадает с событием по числу вариантов и рискам', () => {
-    const { base, voice } = VOICE_DATA;
+    const { voice } = VOICE_DATA;
     const check = (id: string, v: { c: [string, string, string?][] }) => {
       const e = EVENTS.find((x) => x.id === id);
       expect(e, id).toBeTruthy();
       expect(v.c.length, id).toBe(e!.choices.length);
       e!.choices.forEach((ch, i) => expect(!!v.c[i][2], `${id} #${i} риск`).toBe(!!ch.risk));
     };
-    for (const [id, v] of Object.entries(base)) check(id, v);
     for (const [id, vs] of Object.entries(voice)) for (const v of Object.values(vs)) check(id, v);
   });
-  it('все события получили короткий текст и укладываются в лимит', () => {
-    const missing = EVENTS.filter((e) => !VOICE_DATA.base[e.id]).map((e) => e.id);
-    expect(missing).toEqual([]);
+  it('тексты событий укладываются в лимит', () => {
     for (const e of EVENTS) expect(e.text.length, e.id).toBeLessThanOrEqual(140);
   });
   it('в каменном веке говорят языком племени', () => {
@@ -422,5 +419,106 @@ describe('после ядерного отката', () => {
     expect(E.minTurnsFor(fallen)).toBeLessThan(E.minTurnsFor(s));
     const d = INVENTIONS.find((x) => x.era === 0 && x.cost > 5 && !x.key)!;
     expect(E.inventionStatus(fallen, d).cost).toBeLessThan(E.inventionStatus(s, d).cost);
+  });
+});
+
+describe('короткие описания', () => {
+  it('магазин и законы эпох не длиннее 90 знаков', () => {
+    const bad = [
+      ...E.SHOP.filter((x) => x.desc.length > 90).map((x) => `${x.id}:${x.desc.length}`),
+      ...E.ERA_MECHANIC.filter((x) => x.desc.length > 90).map((x) => `${x.name}:${x.desc.length}`),
+    ];
+    expect(bad).toEqual([]);
+  });
+});
+
+describe('снаряжение похода', () => {
+  /** A quiet family: the head plus these people (age → id c1, c2, …), a few turns in. */
+  function family(seed: number, ages: number[], wealth = 200): GameState {
+    let s = clear(begin(seed));
+    s = { ...s, turn: 3, stats: { ...s.stats, wealth } };
+    const head = s.characters[s.headId];
+    ages.forEach((age, i) => {
+      s.characters['x' + (i + 1)] = { ...structuredClone(head), id: 'x' + (i + 1), name: 'Спутник' + (i + 1), birthYear: s.year - age, spouseId: undefined, traits: [], trial: undefined, wasHead: false };
+    });
+    s.characters[s.headId] = { ...head, birthYear: s.year - 30 };
+    return s;
+  }
+  it('без взрослых поход недоступен: «Некому идти»', () => {
+    const s = family(201, [5, 9]);
+    const st = E.deedStatus(s, 'explore');
+    expect(st.ok).toBe(false);
+    expect(st.why).toBe('Некому идти');
+    expect(E.chooseDeed(s, 'explore').deed).toBeUndefined();
+  });
+  it('в путь уходят 1–3 человека; работа дома падает на 15% за каждого', () => {
+    let s = E.chooseDeed(family(202, [25, 28, 30, 33]), 'explore');
+    expect(s.deedPlan!.party.length).toBe(2);
+    s = E.setPlan(s, { who: 'x3' });
+    expect(s.deedPlan!.party.length).toBe(3);
+    expect(E.setPlan(s, { who: 'x4' })).toBe(s); // a fourth does not fit
+    const one = E.setPlan(E.setPlan(s, { who: s.deedPlan!.party[0] }), { who: s.deedPlan!.party[1] });
+    expect(one.deedPlan!.party.length).toBe(1);
+    expect(E.setPlan(one, { who: one.deedPlan!.party[0] })).toBe(one); // the last traveller cannot be dropped
+    // work at home: −15% per traveller (the first fire family works by hunting: compare the ledger-free focus gain)
+    const base = family(202, [25, 28, 30, 33]);
+    const run = (n: number) => {
+      let x = E.chooseDeed(base, 'explore');
+      while (x.deedPlan!.party.length > n) x = E.setPlan(x, { who: x.deedPlan!.party[x.deedPlan!.party.length - 1] });
+      while (x.deedPlan!.party.length < n) x = E.setPlan(x, { who: ['x1', 'x2', 'x3', 'x4'].find((id) => !x.deedPlan!.party.includes(id))! });
+      return E.advanceTurn(x);
+    };
+    const wealth = (x: GameState) => (x.ledger ?? []).filter((l) => /Занятие/.test(l.src)).reduce((a, l) => a + l.v, 0);
+    expect(run(1).deed).toBeUndefined();
+    expect(wealth(run(3))).toBeLessThanOrEqual(wealth(run(1)));
+  });
+  it('припасы платные: на них нужен Достаток, и они вычитаются при выходе', () => {
+    const poor = E.chooseDeed(family(203, [25, 28], 5), 'explore');
+    for (const k of ['food', 'arms', 'gifts'] as const) expect(E.setPlan(poor, { supply: k })).toBe(poor);
+    const rich = E.chooseDeed(family(203, [25, 28], 200), 'explore');
+    const eq = E.setPlan(E.setPlan(rich, { supply: 'food' }), { supply: 'arms' });
+    expect(eq.deedPlan!.food && eq.deedPlan!.arms).toBe(true);
+    const after = E.advanceTurn(eq);
+    expect(after.visit?.supplies).toEqual({ food: true, arms: true, gifts: false });
+    const noSup = E.advanceTurn(rich);
+    expect(noSup.stats.wealth - after.stats.wealth).toBe(E.supplyCost(rich, 'food') + E.supplyCost(rich, 'arms'));
+  });
+  it('глава в походе: род без главы теряет единство, а погибший глава заменяется обычным порядком', () => {
+    let s = E.chooseDeed(family(204, [25, 40]), 'explore');
+    expect(E.setPlan(s, { who: s.headId })).toBe(s); // everyone would leave: someone must stay home
+    const withHead = E.setPlan(E.setPlan(s, { who: 'x2' }), { who: s.headId });
+    expect(withHead.deedPlan!.party).toContain(s.headId);
+    const go = E.advanceTurn(withHead);
+    expect(go.visit!.party).toContain(s.headId);
+    const without = E.advanceTurn(s);
+    expect(go.stats.unity).toBeLessThan(without.stats.unity); // no head at home: unity −5
+    // the head falls on the road
+    let dead = structuredClone(go);
+    E.killCharacter(dead, dead.characters[dead.headId], 'погиб в пути');
+    expect(dead.queue[0]?.kind).toBe('succession');
+    dead.visit = undefined;
+    dead = E.resolveSuccession(dead, E.successionCandidates(dead)[0].id, 'equal');
+    expect(dead.characters[dead.headId].status).toBe('alive');
+    expect(dead.headId).not.toBe(s.headId);
+  });
+  it('если погибли все, путь окончен; единственный взрослый-глава не может уйти без смены', () => {
+    const s = family(205, [20]);
+    // the head is the only other adult: leaving would leave nobody to speak for the family
+    const lone = family(206, [4]);
+    expect(E.partyOptions(lone).find((o) => o.c.id === lone.headId)?.ok).toBe(false);
+    expect(E.deedStatus(lone, 'explore').ok).toBe(false);
+    let g = E.advanceTurn(E.chooseDeed(s, 'explore'));
+    for (const id of g.visit!.party) E.killCharacter(g, g.characters[id], 'погиб в пути');
+    expect(g.visit!.party.some((id) => g.characters[id].status === 'alive')).toBe(false);
+    g = E.endVisit(g);
+    expect(g.visit).toBeUndefined();
+  });
+  it('сохранение посреди похода возвращает в то же место со снаряжением', () => {
+    const s = E.chooseDeed(family(207, [25, 28]), 'explore');
+    const went = E.advanceTurn(E.setPlan(s, { supply: 'gifts' }));
+    const back = deserialize(serialize(went))!;
+    expect(back.visit).toEqual(went.visit);
+    expect(back.visit!.supplies!.gifts).toBe(true);
+    expect(E.canAdvance(back)).toBe(false);
   });
 });

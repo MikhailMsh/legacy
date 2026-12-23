@@ -24,6 +24,7 @@ export function MainMenu() {
           {loadRuns().length > 0 && <button className="btn" onClick={() => { audio.init(); s.setOverlay('runs'); }}>Летопись родов</button>}
           <button className="btn" onClick={() => { audio.init(); s.setOverlay('settings'); }}>Настройки</button>
           <button className="btn" onClick={() => { audio.init(); s.setOverlay('about'); }}>Об игре</button>
+          <button className="btn" onClick={() => { audio.init(); s.setOverlay('credits'); }}>Авторы</button>
         </div>
         <div className="menu-foot">Проведите семью от каменного века до звёзд</div>
       </div>
@@ -250,6 +251,7 @@ export function Pause() {
           <button className="btn" onClick={() => s.setOverlay('settings')}>Настройки</button>
           {s.game && <button className="btn" onClick={() => { s.apply(E.restartTour, 'click'); s.setOverlay(null); }}>Пройти обучение заново</button>}
           <button className="btn" onClick={() => s.setOverlay('runs')}>Летопись родов</button>
+          <button className="btn" onClick={() => s.setOverlay('credits')}>Авторы</button>
           {!confirm ? <button className="btn ghost" onClick={() => setConfirm(true)}>Выйти в главное меню</button>
             : <button className="btn danger" onClick={() => { s.manualSave(); s.toMenu(); }}>Сохранить и выйти</button>}
         </div>
@@ -297,12 +299,36 @@ export function About() {
         <p className="story">LEGACY — игра о роде, проходящем через семь эпох: каменный век, первые поселения, древний мир, средневековье, индустриальную эпоху, новое время и будущее.</p>
         <h3>Управление</h3>
         <ul className="controls">
-          <li><b>ЛКМ</b> — выбрать персонажа, реликвию или место занятия; перетаскивание — повернуть камеру</li>
-          <li><b>ПКМ</b> — сдвинуть камеру · <b>колесо</b> — приблизить</li>
+          <li><b>ЛКМ</b> — выбрать персонажа, реликвию или место занятия</li>
+          <li><b>ПКМ</b> — сдвинуть обзор · <b>колесо</b> — приблизить</li>
           <li><b>Пробел</b> — прожить 10 лет · <b>1–4</b> — занятие рода</li>
           <li><b>T</b> — древо · <b>L</b> — летопись · <b>Esc</b> — меню</li>
         </ul>
         <div className="row-end"><button className="btn primary" onClick={() => s.setOverlay(null)}>Закрыть</button></div>
+      </div>
+    </div>
+  );
+}
+
+export const CREDITS: { who: string; what: string }[] = [
+  { who: 'Kay Lousberg (KayKit)', what: 'Герои, мебель, лес и камни. Лицензия CC0.' },
+  { who: 'Шрифты интерфейса', what: 'Onest, Forum, Ruslan Display (OFL).' },
+  { who: 'Шрифты эпох', what: 'Orientir, 00361, Bushbaby, ST-Nauchfilm, Univermag. Бесплатны для коммерческого использования.' },
+  { who: 'Музыка', what: 'Автор игры.' },
+];
+
+// ───────── Credits ─────────
+export function Credits() {
+  const s = useStore();
+  const back = () => s.setOverlay(s.screen === 'game' ? 'pause' : null);
+  return (
+    <div className="modal-wrap dim">
+      <div className="modal">
+        <h2>Авторы</h2>
+        <ul className="controls credits">
+          {CREDITS.map((c) => <li key={c.who}><b>{c.who}</b> — {c.what}</li>)}
+        </ul>
+        <div className="row-end"><button className="btn primary" onClick={back}>Закрыть</button></div>
       </div>
     </div>
   );

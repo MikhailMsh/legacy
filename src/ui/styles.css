@@ -546,3 +546,13 @@ body.in-place .panel.actions, body.in-place .deed-bar, body.in-place .turn-repor
 .veil-text::after { content: '…'; }
 @keyframes veilpulse { to { opacity: .55; } }
 .spot-card .effects { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; } .spot-card .effects em { font-style: normal; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: rgba(120,180,90,.16); color: #bfe3a5; } .spot-card .effects em.neg { background: rgba(200,80,60,.16); color: #f0b0a0; } .spot-card .choice { display: flex; flex-direction: column; align-items: flex-start; }
+
+.outfit { max-width: 560px; }
+.outfit h2 { font-size: 15px; margin: 10px 0 6px; }
+.outfit-party, .outfit-supplies { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+.outfit-who, .outfit-sup { display: grid; gap: 2px; justify-items: start; text-align: left; background: rgba(0,0,0,.25); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--ink); cursor: pointer; transition: all .2s; }
+.outfit-who span, .outfit-sup span { font-size: 12px; color: var(--ink-dim); }
+.outfit-who em, .outfit-sup em { font-size: 12px; font-style: normal; color: var(--gold-dim); }
+.outfit-who:hover:not(:disabled), .outfit-sup:hover:not(:disabled) { border-color: var(--gold-dim); }
+.outfit-who.on, .outfit-sup.on { border-color: var(--gold); background: rgba(240,190,90,.16); }
+.outfit-who:disabled:not(.on), .outfit-sup:disabled:not(.on) { opacity: .45; cursor: default; }

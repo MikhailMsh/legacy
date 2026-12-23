@@ -120,7 +120,8 @@ export interface GameState {
   deed?: 'explore' | 'build' | 'teach';
   lastDeed?: { kind: 'explore' | 'build' | 'teach'; name: string; text: string; ok: boolean; ids: string[]; year: number };
   house?: Record<number, number>;
-  visit?: { era: number; party: string[]; picks: number; log: { spot: string; label: string; text: string; ok: boolean }[] };
+  deedPlan?: { party: string[]; food: boolean; arms: boolean; gifts: boolean };
+  visit?: { era: number; party: string[]; supplies?: { food: boolean; arms: boolean; gifts: boolean }; picks: number; log: { spot: string; label: string; text: string; ok: boolean }[] };
   placesSeen?: Record<number, string[]>;
   decisions?: { year: number; era: number; title: string; label: string; d: Partial<Record<StatKey, number>>; lost?: number }[];
   tips?: string[];   // explanations already shown

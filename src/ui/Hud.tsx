@@ -489,6 +489,7 @@ export function MuteButton({ floating = false }: { floating?: boolean }) {
 function DeedBar() {
   const g = useStore((s) => s.game);
   const apply = useStore((s) => s.apply);
+  const setOverlay = useStore((s) => s.setOverlay);
   if (!g || g.turn < 1) return null;
   const kinds: E.DeedKind[] = ['explore', 'build', 'teach'];
   return (
@@ -499,7 +500,7 @@ function DeedBar() {
         const on = g.deed === k;
         return (
           <button key={k} className={'deed' + (on ? ' on' : '') + (!st.ok ? ' off' : '')} disabled={!st.ok && !on}
-            onClick={() => apply((s) => E.chooseDeed(s, k), 'click')} data-tip={`${E.DEED_DESC[k]}${st.why ? ` — ${st.why}` : ''}`}>
+            onClick={() => { if (k === 'explore') { if (!on) apply((s) => E.chooseDeed(s, k), 'click'); setOverlay('outfit'); } else apply((s) => E.chooseDeed(s, k), 'click'); }} data-tip={`${E.DEED_DESC[k]}${st.why ? ` — ${st.why}` : ''}`}>
             <b>{st.name}</b><span>{st.ok ? st.cost : st.why}</span>
           </button>
         );

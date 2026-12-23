@@ -417,9 +417,10 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   const g = focusGain(s, s.focus);
   const deed = s.deed && deedStatus(prev, s.deed).ok ? s.deed : undefined;
   s.deed = undefined; s.lastDeed = undefined;
-  if (deed === 'explore') g.amount = Math.max(1, Math.round(g.amount * 0.75)); // two pairs of hands are on the road
+  const plan = s.deedPlan; s.deedPlan = undefined;
+  if (deed === 'explore') g.amount = Math.max(1, Math.round(g.amount * (1 - 0.15 * explorers(prev).length))); // every pair of hands on the road is missing at home
   addStat(s, g.stat, g.amount, `Занятие: ${ERAS[s.era].focusNames[s.focus]}`);
-  if (deed) doDeed(s, deed, lines);
+  if (deed) doDeed(s, deed, lines, plan);
   if (unlockedFocus(s).lore) addStat(s, 'knowledge', 1); // once the family records things, time itself teaches a little
   addStat(s, 'wealth', -upkeep(s), `Пропитание (${living(s).length} чел.)`);
   withSrc('Традиции', () => applyTraditions(s));
@@ -1228,14 +1229,14 @@ const all = undefined;
 /** What wealth and fame can buy changes with the times. Every item has a real effect, applied in buy(). */
 export const SHOP: ShopItem[] = [
   // Stone age
-  { id: 'cache', eras: [0], stat: 'wealth', cost: 12, name: 'Тайник на зиму', desc: 'Следующая лютая зима не съест запасы.', eff: { winterStore: true }, text: 'Мясо и коренья спрятали в холодной пещере.', need: (s) => (s.boons?.winterStore ? 'Тайник уже полон' : null) },
-  { id: 'hunt_feast', eras: [0], stat: 'wealth', cost: 15, name: 'Пир после охоты', desc: '+Единство: вся семья у одного огня.', eff: { unity: 10, loyalty: 8 }, text: 'Мясо жарили до утра, пели и плясали у костра.' },
-  { id: 'shaman', eras: [0, 1], stat: 'honor', cost: 12, name: 'Позвать шамана', desc: 'Следующие 10 лет смертей вдвое меньше.', eff: { healer: true }, text: 'Шаман окурил пещеру травами и обошёл всех больных.' },
-  { id: 'gifts', eras: [0, 1], stat: 'honor', cost: 15, name: 'Обмен дарами с племенем', desc: '+Достаток: соседи платят за дружбу.', eff: { wealth: 18 }, text: 'Племя у реки прислало шкуры и кремень в ответ на дары.' },
+  { id: 'cache', eras: [0], stat: 'wealth', cost: 12, name: 'Тайник на зиму', desc: 'Мясо в холодной яме. Лютая зима не съесть запасы.', eff: { winterStore: true }, text: 'Племя прятать мясо и коренья в яму.', need: (s) => (s.boons?.winterStore ? 'Тайник уже полон' : null) },
+  { id: 'hunt_feast', eras: [0], stat: 'wealth', cost: 15, name: 'Пир после охоты', desc: 'Все у одного огня. Родня ближе.', eff: { unity: 10, loyalty: 8 }, text: 'Мясо жарить до утра. Петь, плясать у огня.' },
+  { id: 'shaman', eras: [0, 1], stat: 'honor', cost: 12, name: 'Позвать шамана', desc: 'Шаман лечить. Десять лет смертей вдвое меньше.', eff: { healer: true }, text: 'Шаман жечь травы, обходить больных.' },
+  { id: 'gifts', eras: [0, 1], stat: 'honor', cost: 15, name: 'Дары соседям', desc: 'Соседи дать шкуры и кремень в ответ.', eff: { wealth: 18 }, text: 'Племя у реки принести шкуры и кремень.' },
   // First settlements
-  { id: 'granary_build', eras: [1], stat: 'wealth', cost: 20, name: 'Построить амбар', desc: 'Запас на тощий год (сработает при голоде).', eff: { flag: 'granary' }, text: 'Амбар на сваях встал у дома.', need: (s) => (s.flags.granary ? 'Амбар уже есть' : null) },
-  { id: 'harvest_fest', eras: [1, 2], stat: 'wealth', cost: 18, name: 'Праздник урожая', desc: '+Единство и тёплые чувства родни.', eff: { unity: 12, loyalty: 10 }, text: 'Вся деревня плясала на поле рода.' },
-  { id: 'council', eras: [1, 2], stat: 'honor', cost: 15, name: 'Слово на совете', desc: 'Обиды забыты: доверие родни +25.', eff: { loyalty: 25, unity: 4 }, text: 'Совет рассудил споры в пользу мира.' },
+  { id: 'granary_build', eras: [1], stat: 'wealth', cost: 20, name: 'Построить амбар', desc: 'Зерно про запас. Голод не страшен.', eff: { flag: 'granary' }, text: 'Амбар на столбах стоять у дома.', need: (s) => (s.flags.granary ? 'Амбар уже есть' : null) },
+  { id: 'harvest_fest', eras: [1, 2], stat: 'wealth', cost: 18, name: 'Праздник урожая', desc: 'Вся деревня пляшет. Родня ближе.', eff: { unity: 12, loyalty: 10 }, text: 'Вся деревня плясала на поле рода.' },
+  { id: 'council', eras: [1, 2], stat: 'honor', cost: 15, name: 'Слово на совете', desc: 'Старейшины мирят. Обиды забыты.', eff: { loyalty: 25, unity: 4 }, text: 'Совет рассудил споры в пользу мира.' },
   // Ancient world
   { id: 'scribe', eras: [2], stat: 'wealth', cost: 28, name: 'Нанять писца-учителя', desc: '+Знания: дети учатся письму.', eff: { knowledge: 14 }, text: 'Писец учил детей выводить знаки на табличках.' },
   { id: 'bribe', eras: [2], stat: 'wealth', cost: 15, name: 'Задобрить сборщика податей', desc: 'Следующую подать не платить.', eff: { taxFree: true }, text: 'Сборщик ушёл довольный и забыл дорогу к дому.', need: (s) => (s.boons?.taxFree ? 'Уже договорились' : null) },
@@ -1430,12 +1431,12 @@ export function wage(prev: GameState, id: WarOption['id']): GameState {
 // ───────── Every era has its own rule of life ─────────
 export const ERA_MECHANIC: { name: string; desc: string }[] = [
   { name: 'Суровые зимы', desc: 'Каждая третья декада — лютая зима: пропитание вдвое дороже. Горшок и игла смягчают её.' },
-  { name: 'Урожайные годы', desc: 'Доход от поля зависит от погоды: бывает щедрый год, бывает тощий. Орошение сглаживает разброс.' },
-  { name: 'Подати', desc: 'Правитель берёт десятину с достатка. Род со Славой 40+ получает привилегии и платит половину.' },
-  { name: 'Моровые поветрия', desc: 'Время от времени по стране идёт мор: в такие годы смертность вдвое выше. Травник и водопровод защищают.' },
-  { name: 'Фабрики и кабаки', desc: 'Работа тяжела, а вино дёшево: кто-то в семье может спиться. Пьющий не работает и болеет; Единство помогает вернуть его.' },
-  { name: 'Рынок', desc: 'Экономика ходит циклами: подъём удваивает доход от дела, кризис его съедает. Страхование смягчает спад.' },
-  { name: 'Автоматизация', desc: 'Машины делают работу за людей: ремесло даёт меньше, знания — больше. Семьи живут порознь, Единство тает быстрее.' },
+  { name: 'Урожайные годы', desc: 'Доход поля зависит от погоды: щедрый год, тощий год. Орошение выравнивает.' },
+  { name: 'Подати', desc: 'Правитель берёт десятину. Слава 40+ — платите вполовину.' },
+  { name: 'Моровые поветрия', desc: 'Иногда приходит мор: смертность вдвое выше. Травник и водопровод спасают.' },
+  { name: 'Фабрики и кабаки', desc: 'Вино дёшево: кто-то спивается и не работает. Единство возвращает его.' },
+  { name: 'Рынок', desc: 'Подъём удваивает доход от дела, кризис съедает. Страховка смягчает спад.' },
+  { name: 'Автоматизация', desc: 'Машины работают за людей: ремесло слабее, знания сильнее. Единство тает.' },
 ];
 
 function eraMechanic(s: GameState, lines: string[]) {
@@ -1680,9 +1681,8 @@ export const DEED_NAMES: Record<DeedKind, string[]> = {
   build: ['Утеплить пещеру', 'Новые стены', 'Перестроить дом', 'Расширить дом', 'Провести водопровод', 'Ремонт', 'Умный дом'],
   teach: ['Учить охоте', 'Учить знакам', 'Отдать в учение', 'Учить грамоте', 'Учитель на дому', 'Репетиторы', 'Нейрообучение'],
 };
-export const DEED_ICON: Record<DeedKind, string> = { explore: '🧭', build: '🔨', teach: '📜' };
 export const DEED_DESC: Record<DeedKind, string> = {
-  explore: 'Двое уходят на 10 лет. Работа −25%. Вернутся с находкой — или не вернутся.',
+  explore: 'Уходят 1–3 человека на 10 лет. Каждый ушедший — работа дома −15%. Можно взять припасы.',
   build: 'Дом крепче: пропитание −8% навсегда, +Единство. До 3 раз за эпоху.',
   teach: 'Подросток получает черту и любовь к роду.',
 };
@@ -1690,11 +1690,70 @@ export function houseLevel(s: GameState) { return s.house?.[s.era] ?? 0; }
 const deedCost = (s: GameState, k: DeedKind): { stat?: StatKey; n: number } =>
   k === 'build' ? { stat: 'wealth', n: Math.round((14 + 10 * houseLevel(s)) * (1 + s.era * 0.25)) }
   : k === 'teach' ? { stat: 'knowledge', n: 6 + s.era * 3 } : { n: 0 };
+export type Supply = 'food' | 'arms' | 'gifts';
+export const SUPPLY: Record<Supply, { name: string; base: number; desc: string }> = {
+  food: { name: 'Еда', base: 8, desc: 'Раны и болезни в пути вдвое реже' },
+  arms: { name: 'Оружие', base: 10, desc: 'Гибель в пути вдвое реже' },
+  gifts: { name: 'Подарки', base: 12, desc: '+50% Славы там, где есть люди' },
+};
+export const supplyCost = (s: GameState, k: Supply) => Math.round(SUPPLY[k].base * (1 + s.era * 0.25));
+const MAX_PARTY = 3;
+const isAdult = (s: GameState, c: Character) => ageOf(s, c) >= 16 && ageOf(s, c) < 55 && !c.trial;
+/** Who may go: adults 16–54. The head too, if an adult stays behind to speak for the family. */
+export function partyOptions(s: GameState): { c: Character; ok: boolean; why?: string }[] {
+  const alive = living(s);
+  return alive.filter((c) => isAdult(s, c)).map((c) => {
+    if (c.id === s.headId && !alive.some((x) => x.id !== c.id && ageOf(s, x) >= 16 && !x.trial)) return { c, ok: false, why: 'Некому остаться за главу' };
+    return { c, ok: true };
+  });
+}
+const wild = (c: Character) => (c.traits.includes('restless') || c.traits.includes('brave') ? 1 : 0);
+/** The usual party when the owner does not choose: two adults who are not the head. */
+export function defaultParty(s: GameState): Character[] {
+  const pool = partyOptions(s).filter((o) => o.ok && o.c.id !== s.headId).map((o) => o.c);
+  return pool.sort((a, b) => wild(b) - wild(a) || ageOf(s, a) - ageOf(s, b)).slice(0, 2);
+}
+/** Whether a chosen party can still leave: 1–3 people, all able to go, and someone stays home. */
+function validParty(s: GameState, ids: string[]): Character[] {
+  const ok = new Set(partyOptions(s).filter((o) => o.ok).map((o) => o.c.id));
+  const party = [...new Set(ids)].filter((id) => ok.has(id)).slice(0, MAX_PARTY).map((id) => s.characters[id]);
+  return party.length && living(s).length - party.length >= 1 ? party : [];
+}
 export function explorersFor(s: GameState) { return explorers(s); }
-function explorers(s: GameState) {
-  const adults = living(s).filter((c) => ageOf(s, c) >= 16 && ageOf(s, c) < 55 && !c.trial);
-  const pool = adults.filter((c) => c.id !== s.headId);
-  return (pool.length ? pool : []).sort((a, b) => (b.traits.includes('restless') || b.traits.includes('brave') ? 1 : 0) - (a.traits.includes('restless') || a.traits.includes('brave') ? 1 : 0) || ageOf(s, a) - ageOf(s, b)).slice(0, 2);
+function explorers(s: GameState, plan = s.deedPlan): Character[] {
+  const chosen = plan ? validParty(s, plan.party) : [];
+  return chosen.length ? chosen : defaultParty(s);
+}
+/** Supplies the plan pays for: only what the family can afford together. */
+function plannedSupplies(s: GameState, plan?: GameState['deedPlan']): Supply[] {
+  const out: Supply[] = []; let left = s.stats.wealth;
+  for (const k of ['food', 'arms', 'gifts'] as Supply[]) if (plan?.[k] && supplyCost(s, k) <= left) { out.push(k); left -= supplyCost(s, k); }
+  return out;
+}
+/** Outfit the journey: add or drop a traveller, or switch a supply. Impossible choices change nothing. */
+export function setPlan(prev: GameState, ch: { who?: string; supply?: Supply }): GameState {
+  if (prev.deed !== 'explore') return prev;
+  const s = structuredClone(prev);
+  const plan = s.deedPlan ?? { party: defaultParty(s).map((c) => c.id), food: false, arms: false, gifts: false };
+  if (ch.who) {
+    const has = plan.party.includes(ch.who);
+    if (has) { if (plan.party.length <= 1) return prev; plan.party = plan.party.filter((id) => id !== ch.who); }
+    else {
+      if (plan.party.length >= MAX_PARTY) return prev;
+      if (!validParty(s, [...plan.party, ch.who]).some((c) => c.id === ch.who)) return prev;
+      plan.party = [...plan.party, ch.who];
+    }
+  }
+  if (ch.supply) {
+    if (plan[ch.supply]) plan[ch.supply] = false;
+    else {
+      const spent = (['food', 'arms', 'gifts'] as Supply[]).filter((k) => plan[k]).reduce((a, k) => a + supplyCost(s, k), 0);
+      if (spent + supplyCost(s, ch.supply) > s.stats.wealth) return prev;
+      plan[ch.supply] = true;
+    }
+  }
+  s.deedPlan = plan;
+  return s;
 }
 const pupil = (s: GameState) => living(s).filter((c) => c.blood && ageOf(s, c) >= 6 && ageOf(s, c) < 16).sort((a, b) => ageOf(s, b) - ageOf(s, a))[0];
 export function deedStatus(s: GameState, k: DeedKind): { ok: boolean; why?: string; cost: string; name: string } {
@@ -1703,16 +1762,17 @@ export function deedStatus(s: GameState, k: DeedKind): { ok: boolean; why?: stri
   const name = DEED_NAMES[k][s.era];
   const u = unlockedStats(s);
   let why: string | undefined;
-  if (k === 'explore') { if (s.turn < 1) why = 'Сначала обжиться'; else if (!explorers(s).length) why = 'Некому идти'; else if (s.flags.explored_last) why = 'Ходоки ещё отдыхают'; }
+  if (k === 'explore') { if (s.turn < 1) why = 'Сначала обжиться'; else if (!defaultParty(s).length && !partyOptions(s).some((o) => o.ok)) why = 'Некому идти'; else if (s.flags.explored_last) why = 'Ходоки ещё отдыхают'; }
   if (k === 'build') { if (!u.wealth) why = 'Откроется с Достатком'; else if (houseLevel(s) >= 3) why = 'Дом уже лучший в эпохе'; else if (s.stats.wealth < c.n) why = `Нужно ${c.n} достатка`; }
   if (k === 'teach') { if (!u.knowledge) why = 'Откроется со Знаниями'; else if (!pupil(s)) why = 'Нет подростка 6–15 лет'; else if (s.stats.knowledge < c.n) why = `Нужно ${c.n} знаний`; }
   return { ok: !why, why, cost, name };
 }
 export function chooseDeed(prev: GameState, k: DeedKind | undefined): GameState {
   if (k && !deedStatus(prev, k).ok) return prev;
-  return { ...prev, deed: prev.deed === k ? undefined : k };
+  const on = prev.deed !== k;
+  return { ...prev, deed: on ? k : undefined, deedPlan: on && k === 'explore' ? { party: defaultParty(prev).map((c) => c.id), food: false, arms: false, gifts: false } : undefined };
 }
-function doDeed(s: GameState, k: DeedKind, lines: string[]) {
+function doDeed(s: GameState, k: DeedKind, lines: string[], plan?: GameState['deedPlan']) {
   const name = DEED_NAMES[k][s.era];
   const c = deedCost(s, k);
   if (c.stat) addStat(s, c.stat, -c.n, `Дело: ${name}`);
@@ -1741,23 +1801,34 @@ function doDeed(s: GameState, k: DeedKind, lines: string[]) {
     return;
   }
   // explore: a journey with an uncertain end
-  const party = explorers(s);
+  const party = explorers(s, plan);
   const names = party.map((x) => x.name).join(' и ');
+  const bought = plannedSupplies(s, plan);
+  for (const k of bought) addStat(s, 'wealth', -supplyCost(s, k), `Припасы: ${SUPPLY[k].name.toLowerCase()}`);
+  const sup = { food: bought.includes('food'), arms: bought.includes('arms'), gifts: bought.includes('gifts') };
+  if (party.some((x) => x.id === s.headId)) {
+    const stay = living(s).filter((x) => !party.includes(x) && ageOf(s, x) >= 16 && !x.trial).sort((x, y) => ageOf(s, y) - ageOf(s, x))[0];
+    addStat(s, 'unity', -5);
+    lines.push(`Глава ушёл в путь. За старшего остался${stay ? ` ${stay.name}` : ' кто-то из родни'}: род без главы, единство −5.`);
+  }
   const place = PLACES[s.era];
   const seen = s.placesSeen?.[s.era] ?? [];
   if (place && seen.length < place.spots.length) {
-    s.visit = { era: s.era, party: party.map((x) => x.id), picks: Math.min(2, place.spots.length - seen.length), log: [] };
+    s.visit = { era: s.era, party: party.map((x) => x.id), supplies: sup, picks: Math.min(2, place.spots.length - seen.length), log: [] };
     const text = `${names} дошли до места «${place.name}».`;
     lines.push(`${name}: ${text}`);
     s.lastDeed = { kind: k, name, text, ok: true, ids: party.map((x) => x.id), year: s.year };
     return;
   }
   const r = rand(s);
-  const danger = 0.12 * diff(s).risk;
+  const base = 0.12 * diff(s).risk;
+  const pDeath = base * (s.era >= 5 ? 1 : 0.5) * (sup.arms ? 0.5 : 1);
+  const pIll = s.era >= 5 ? 0 : base * 0.5 * (sup.food ? 0.5 : 1);
+  const danger = pDeath + pIll;
   let text: string; let ok = true;
   if (r < danger) {
     const v = pick(s, party);
-    if (rand(s) < 0.5 || s.era >= 5) { text = `${v.name} не вернул${v.sex === 'm' ? 'ся' : 'ась'} из пути.`; killCharacter(s, v, 'погиб' + (v.sex === 'm' ? '' : 'ла') + ' в пути'); }
+    if (r < pDeath) { text = `${v.name} не вернул${v.sex === 'm' ? 'ся' : 'ась'} из пути.`; killCharacter(s, v, 'погиб' + (v.sex === 'm' ? '' : 'ла') + ' в пути'); }
     else { if (!v.traits.includes('frail')) v.traits.push('frail'); text = `${v.name} вернул${v.sex === 'm' ? 'ся' : 'ась'} больн${v.sex === 'm' ? 'ым' : 'ой'}: дорога забрала здоровье.`; }
     ok = false;
   } else if (r < danger + 0.28) { const n = Math.round((12 + rand(s) * 12) * mul); addStat(s, 'wealth', n, `Дело: ${name}`); text = `Нашли богатые места: +${n} достатка.`; }
@@ -1784,7 +1855,9 @@ export function visitSpot(prev: GameState, spotId: string, i: number): GameState
   for (const [k, n] of Object.entries(ch.cost ?? {}) as [StatKey, number][]) addStat(s, k, -n, `Поход: ${spot.name}`);
   const party = v.party.map((id) => s.characters[id]).filter((c) => c && c.status === 'alive');
   let text = ch.result;
-  const hit = ch.risk && rand(s) < ch.risk.p * diff(s).risk;
+  const sup = v.supplies;
+  const cut = ch.risk?.harm === 'wound' && sup?.food ? 0.5 : ch.risk?.harm === 'death' && sup?.arms ? 0.5 : 1;
+  const hit = ch.risk && rand(s) < ch.risk.p * diff(s).risk * cut;
   if (hit && ch.risk) {
     text = ch.risk.result;
     const who = party.length ? pick(s, party) : undefined;
@@ -1792,7 +1865,7 @@ export function visitSpot(prev: GameState, spotId: string, i: number): GameState
     if (ch.risk.harm === 'wound' && who) { if (!who.traits.includes('frail')) who.traits.push('frail'); text += ` ${who.name} вернул${who.sex === 'm' ? 'ся' : 'ась'} с раной.`; }
     if (ch.risk.harm === 'death' && who) { text += ` ${who.name} не вернул${who.sex === 'm' ? 'ся' : 'ась'}.`; killCharacter(s, who, 'погиб' + (who.sex === 'm' ? '' : 'ла') + ` в пути: ${spot.name}`); v.party = v.party.filter((id) => id !== who.id); }
   } else {
-    for (const [k, n] of Object.entries(ch.eff ?? {}) as [StatKey, number][]) addStat(s, k, n, `Поход: ${spot.name}`);
+    for (const [k, n] of Object.entries(ch.eff ?? {}) as [StatKey, number][]) addStat(s, k, k === 'honor' && n > 0 && sup?.gifts ? Math.round(n * 1.5) : n, `Поход: ${spot.name}`);
     if (ch.relic) {
       const free = unownedRelics(s);
       if (free.length) { const rid = pick(s, free); s.heirlooms.push({ id: rid, year: s.year, era: s.era, by: party[0]?.name ?? 'род' }); text += ` («${HEIRLOOMS[rid].name}»)`; }

@@ -6,3 +6,4 @@ dist-single
 *.log
 tests/shots
 .DS_Store
+legacy-itch.zip
