@@ -265,7 +265,7 @@ export function Pause() {
 export function Settings() {
   const s = useStore();
   const st = s.settings;
-  const back = () => s.setOverlay(s.screen === 'game' ? 'pause' : null);
+  const back = () => s.setOverlay(null);
   return (
     <div className="modal-wrap dim">
       <div className="modal small-modal">
@@ -315,6 +315,7 @@ export function About() {
 export const CREDITS: { who: string; what: string }[] = [
   { who: 'Kay Lousberg (KayKit)', what: 'Герои, движения, мебель, дома, лес и земля. Лицензия CC0.' },
   { who: 'vinish.dev', what: '3D-модели зверей, лодок, техники и утвари (https://vinish.dev/free-3d-models/), CC BY 4.0. Упрощены и перекрашены.' },
+  { who: 'game-icons.net', what: 'След босой ноги (Lorc, Delapouite и соавторы), CC BY 3.0.' },
   { who: 'Шрифты интерфейса', what: 'Onest, Forum, Ruslan Display (OFL).' },
   { who: 'Шрифты эпох', what: 'Orientir, 00361, Bushbaby, ST-Nauchfilm, Univermag. Бесплатны для коммерческого использования.' },
   { who: 'Музыка', what: 'Автор игры.' },
@@ -323,7 +324,7 @@ export const CREDITS: { who: string; what: string }[] = [
 // ───────── Credits ─────────
 export function Credits() {
   const s = useStore();
-  const back = () => s.setOverlay(s.screen === 'game' ? 'pause' : null);
+  const back = () => s.setOverlay(null);
   return (
     <div className="modal-wrap dim">
       <div className="modal">
@@ -387,7 +388,7 @@ export function Runs() {
   const [runs, setRuns] = useState(loadRuns);
   const [open, setOpen] = useState<string | null>(runs[0]?.key ?? null);
   const [sure, setSure] = useState(false);
-  const back = () => s.setOverlay(s.screen === 'game' ? 'pause' : null);
+  const back = () => s.setOverlay(null);
   return (
     <div className="modal-wrap dim">
       <div className="modal runs-modal">

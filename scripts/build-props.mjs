@@ -9,6 +9,7 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { quantize, meshopt, prune, dedup, getBounds, weld, simplify, flatten, join, unpartition } from '@gltf-transform/functions';
 import { MeshoptEncoder, MeshoptDecoder, MeshoptSimplifier } from 'meshoptimizer';
 import sharp from 'sharp';
+import { bakeColours, bakeShade, reduce, ground, triangles } from './bake.mjs';
 import fs from 'fs';
 await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
@@ -28,7 +29,7 @@ for (const r of roots) for (const f of fs.readdirSync(`${H}/${r}`, { recursive: 
 }
 const sizesPath = 'src/assets/prop-sizes.json';
 const sizes = only.size ? JSON.parse(fs.readFileSync(sizesPath, 'utf8')) : {};
-const size = (doc) => { const b = getBounds(doc.getRoot().listScenes()[0]); return [0, 1, 2].map((i) => +(b.max[i] - b.min[i]).toFixed(3)); };
+const size = (doc) => { const b = getBounds(doc.getRoot().listScenes()[0]); return [...[0, 1, 2].map((i) => +(b.max[i] - b.min[i]).toFixed(3)), ...b.min.map((v) => +v.toFixed(3))]; }; // width, height, depth, then the lowest corner
 const atlases = new Set();
 let bytes = 0;
 const write = async (name, doc) => { await io.write(`${OUT}/${name}.glb`, doc); bytes += fs.statSync(`${OUT}/${name}.glb`).size; };
@@ -51,7 +52,6 @@ async function kaykit(name) {
   await write(name, doc);
 }
 
-const lin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 async function vinish(name, id, target) {
   const file = `${CACHE}/${id.replace('/', '_')}.glb`;
   if (!fs.existsSync(file)) {
@@ -61,43 +61,18 @@ async function vinish(name, id, target) {
   }
   const doc = await io.read(file);
   for (const a of doc.getRoot().listAnimations()) a.dispose();
-  const avg = new Map();
-  for (const t of doc.getRoot().listTextures()) {
-    try { const { data, info } = await sharp(Buffer.from(t.getImage())).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
-      let r = 0, g = 0, b = 0, n = 0; for (let i = 0; i < data.length; i += info.channels) { if (data[i + 3] < 60) continue; r += lin(data[i] / 255); g += lin(data[i + 1] / 255); b += lin(data[i + 2] / 255); n++; }
-      avg.set(t, n ? [r / n, g / n, b / n] : [1, 1, 1]); } catch { avg.set(t, [1, 1, 1]); }
-  }
-  const flat = doc.createMaterial('vcolor').setRoughnessFactor(0.85).setMetallicFactor(0);
-  const buf = doc.getRoot().listBuffers()[0];
-  for (const mesh of doc.getRoot().listMeshes()) for (const p of mesh.listPrimitives()) {
-    const m = p.getMaterial();
-    const f = m ? m.getBaseColorFactor() : [0.8, 0.8, 0.8, 1];
-    const a = (m && m.getBaseColorTexture() && avg.get(m.getBaseColorTexture())) || [1, 1, 1];
-    const e = m ? m.getEmissiveFactor() : [0, 0, 0];
-    // glass stays readable as a dark tint; alpha cards (wisps) are dropped
-    if (m && m.getAlphaMode() !== 'OPAQUE' && m.getBaseColorTexture()) { p.dispose(); continue; }
-    const lift = 1.12;
-    const c = [0, 1, 2].map((i) => Math.min(1, f[i] * a[i] * lift + e[i] * 0.4));
-    const own = p.getAttribute('COLOR_0');
-    const n = p.getAttribute('POSITION').getCount();
-    const col = new Uint8Array(n * 4);
-    const el = [1, 1, 1, 1];
-    for (let i = 0; i < n; i++) { if (own) own.getElement(i, el); for (let k = 0; k < 3; k++) col[i * 4 + k] = Math.round(255 * Math.min(1, c[k] * (own ? el[k] : 1))); col[i * 4 + 3] = 255; }
-    for (const s of p.listSemantics()) if (s !== 'POSITION' && s !== 'NORMAL') p.setAttribute(s, null);
-    p.setAttribute('COLOR_0', doc.createAccessor().setType('VEC4').setArray(col).setNormalized(true).setBuffer(buf));
-    p.setMaterial(flat);
-  }
-  for (const t of doc.getRoot().listTextures()) t.dispose();
+  await bakeColours(doc);
   await doc.transform(prune(), flatten(), join({ keepNamed: false, keepMeshes: false }), weld());
-  const tris = () => doc.getRoot().listMeshes().reduce((s, m) => s + m.listPrimitives().reduce((q, p) => q + (p.getIndices()?.getCount() ?? p.getAttribute('POSITION').getCount()) / 3, 0), 0);
-  const before = tris();
-  const goal = target ?? 1800;
-  for (let e = 0.004; tris() > goal * 1.15 && e < 0.09; e *= 1.9) await doc.transform(simplify({ simplifier: MeshoptSimplifier, ratio: goal / tris(), error: e }));
-  await doc.transform(dedup(), prune(), unpartition());
+  const before = triangles(doc);
+  reduce(doc, MeshoptSimplifier, Math.round((target ?? 1800) * 1.15), 0.72);
+  await doc.transform(prune());
+  bakeShade(doc, 0.8, 40);
+  ground(doc, getBounds);
+  await doc.transform(flatten(), dedup(), prune(), unpartition());
   sizes[name] = size(doc);
-  await doc.transform(quantize({ quantizeColor: 8 }), meshopt({ encoder: MeshoptEncoder }));
+  await doc.transform(quantize({ quantizeColor: 8, quantizePosition: 12, quantizeNormal: 8 }), meshopt({ encoder: MeshoptEncoder }));
   await write(name, doc);
-  console.log(name, before | 0, '→', tris() | 0, fs.statSync(`${OUT}/${name}.glb`).size);
+  console.log(name, before | 0, '→', triangles(doc) | 0, fs.statSync(`${OUT}/${name}.glb`).size);
 }
 
 if (!only.size) for (const f of fs.readdirSync(OUT)) if (f.endsWith('.glb')) fs.unlinkSync(`${OUT}/${f}`);

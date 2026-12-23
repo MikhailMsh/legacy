@@ -895,6 +895,7 @@ export function inventionStatus(s: GameState, d: InventionDef): InventionStatus 
   else if (!unlockedFocus(s).lore && d.cost > 0) why = 'Род ещё не научился копить знания';
   else if (d.needs?.some((n) => !hasInv(s, n))) why = 'Сначала нужно: ' + d.needs.filter((n) => !hasInv(s, n)).map((n) => INV[n].name).join(', ');
   else if (s.phase !== 'play' || s.queue.length) why = 'Сначала завершите текущее событие';
+  else if (s.inventedTurn === s.turn && !(s.collapses ?? 0)) why = 'Одно открытие за десять лет. Следующее — после хода';
   else if (remaining > 0) why = `Не хватает ${remaining} знаний`;
   else if (s.stats.wealth < wealth) why = `Нужно ${wealth} достатка на материалы`;
   // knowledge can always be put aside for an invention, even when there is not enough yet
@@ -902,7 +903,7 @@ export function inventionStatus(s: GameState, d: InventionDef): InventionStatus 
   return { cost, full, paid, wealth, adopted, ok: !why, why, remaining, canPut };
 }
 /** Prices climb with every era: later discoveries take more of a family's life. */
-export const KNOWLEDGE_PRICE = [1.05, 1.15, 1.3, 1.5, 1.75, 2.1, 2.4];
+export const KNOWLEDGE_PRICE = [1.35, 1.5, 1.65, 1.85, 2.1, 2.45, 2.75];
 export const WEALTH_PRICE = [1, 1.05, 1.15, 1.25, 1.35, 1.5, 1.7];
 /** Put every spare bit of knowledge into one invention; it waits there until the rest is found. */
 export function putKnowledge(prev: GameState, id: string): GameState {
@@ -941,6 +942,7 @@ export function invent(prev: GameState, id: string): GameState {
   const by = inventor(s);
   addInvention(s, id, by);
   if (s.research) delete s.research[id];
+  s.inventedTurn = s.turn;
   s.lastResult = { title: `Изобретение: ${d.name}`, text: `${by.name} ${by.sex === 'm' ? 'завершил' : 'завершила'} работу. ${d.desc} «${d.name}» навсегда встаёт на полку реликвий рода.` };
   const fin = d.effects.find((e) => e.t === 'finale') as Extract<InventionEffect, { t: 'finale' }> | undefined;
   if (fin && !fin.ending) s.queue.push({ kind: 'finale' });
@@ -1883,8 +1885,11 @@ function newVisit(s: GameState, party: Character[], sup: { food: boolean; arms: 
   const weather: Weather = w < 0.5 ? 'clear' : w < 0.67 ? 'fog' : w < 0.83 ? 'storm' : 'fair';
   // finds not seen yet come first; the rest fill in when the era's dozen runs out
   const seen = s.placesSeen?.[s.era] ?? [];
-  const all = FINDS[s.era].map((f) => ({ id: f.id, k: rand(s) + (seen.includes(f.id) ? 1 : 0) })).sort((a, b) => a.k - b.k).slice(0, 5).map((x) => x.id);
-  s.placesSeen = { ...(s.placesSeen ?? {}), [s.era]: [...seen, ...all].slice(-9) };
+  const order = FINDS[s.era].filter((f) => !f.live || !s.flags.nolive).map((f) => ({ id: f.id, live: !!f.live, k: rand(s) + (seen.includes(f.id) ? 1 : 0) })).sort((a, b) => a.k - b.k);
+  // one or two moving finds in every land, the rest from the ordinary ones
+  const moving = order.filter((x) => x.live).slice(0, rand(s) < 0.5 ? 1 : 2);
+  const all = [...moving, ...order.filter((x) => !x.live).slice(0, 5 - moving.length)].sort((a, b) => a.k * 7 % 1 - b.k * 7 % 1).map((x) => x.id);
+  s.placesSeen = { ...(s.placesSeen ?? {}), [s.era]: [...seen, ...all].slice(-12) };
   const { n, why } = strengthOf(party, weather, sup);
   return { era: s.era, land, weather, finds: all, done: [], party: party.map((x) => x.id), lead: party[0].id, supplies: sup, picks: n, max: n, why, pushed: false, seed: Math.floor(rand(s) * 1e6), log: [] };
 }
@@ -1898,17 +1903,18 @@ export function setLead(prev: GameState, id: string): GameState {
 const GAIN_BY_ERA = [1, 1.3, 1.7, 2.1, 2.7, 3.4, 4.2];
 const PLUS: Partial<Record<TraitId, StatKey>> = { skilled: 'wealth', wise: 'knowledge', curious: 'knowledge', kind: 'honor', strong: 'wealth' };
 /** What a choice will really bring to this family, with this person sent and these supplies. */
-export function findOdds(s: GameState, ch: FindChoice, leadId = s.visit?.lead): { eff: Partial<Record<StatKey, number>>; cost: Partial<Record<StatKey, number>>; p: number; helps: string[] } {
+export function findOdds(s: GameState, ch: FindChoice, leadId = s.visit?.lead): { eff: Partial<Record<StatKey, number>>; raw: Partial<Record<StatKey, number>>; cost: Partial<Record<StatKey, number>>; p: number; helps: string[] } {
   const v = s.visit!; const c = s.characters[leadId ?? ''];
   const k = GAIN_BY_ERA[v.era]; const helps: string[] = [];
-  const scale = (o: Partial<Record<StatKey, number>> | undefined, cost = false) => Object.fromEntries((Object.entries(o ?? {}) as [StatKey, number][]).map(([st, n]) => {
-    let x = n * (st === 'wealth' || st === 'knowledge' ? k : st === 'honor' ? 1 + v.era * 0.12 : 1);
+  const scale = (o: Partial<Record<StatKey, number>> | undefined, cost = false, raw = false) => Object.fromEntries((Object.entries(o ?? {}) as [StatKey, number][]).map(([st, n]) => {
+    let x = n * (st === 'wealth' ? k : st === 'knowledge' ? (cost ? k : k * 0.65) : st === 'honor' ? 1 + v.era * 0.12 : 1);
     if (!cost && n > 0) {
       const t = c?.traits.find((q) => PLUS[q] === st);
       if (t) { x *= 1.3; helps.push(`${TRAITS[t].name}: больше`); }
       if (st === 'honor' && v.supplies?.gifts) { x *= 1.5; helps.push('Подарки: славы больше'); }
     }
-    return [st, Math.round(x)];
+    // the card promises exactly what will be received
+    return [st, cost || raw ? Math.round(x) : Math.round(damp(s, st, Math.round(x)))];
   })) as Partial<Record<StatKey, number>>;
   let p = 0;
   if (ch.risk) {
@@ -1924,9 +1930,9 @@ export function findOdds(s: GameState, ch: FindChoice, leadId = s.visit?.lead): 
     if (lastDash(s)) p *= 2;
     p = clamp(p, 0.04, 0.9);
   }
-  return { eff: scale(ch.eff), cost: scale(ch.cost, true), p, helps: [...new Set(helps)] };
+  return { eff: scale(ch.eff), raw: scale(ch.eff, false, true), cost: scale(ch.cost, true), p, helps: [...new Set(helps)] };
 }
-/** The chosen person walks up to a find and does one of its two things. */
+/** The chosen person walks up to a find and does one of its three things. */
 export function visitSpot(prev: GameState, findId: string, i: number): GameState {
   if (!spotOpen(prev, findId)) return prev;
   const f = findOf(prev.visit!, findId); const ch = f?.choices[i]; if (!f || !ch) return prev;
@@ -1955,7 +1961,7 @@ export function visitSpot(prev: GameState, findId: string, i: number): GameState
     if (died) { hurt = who.id; text += ` ${who.name} не ${m ? 'вернётся' : 'вернётся'} домой.`; v.party = v.party.filter((id) => id !== who.id); killCharacter(s, who, `погиб${m ? '' : 'ла'} в пути: ${f.name.toLowerCase()}`); }
   } else {
     if (ch.stake) { const n = Math.round(s.stats.wealth * (ch.stake - 1)); s.stats.wealth += n; (s.ledger ??= []).push({ src: `${src}: ставка сыграла`, v: n }); }
-    for (const [k, n] of Object.entries(odds.eff) as [StatKey, number][]) addStat(s, k, n, src);
+    for (const [k, n] of Object.entries(odds.raw) as [StatKey, number][]) addStat(s, k, n, src);
     if (ch.relic) {
       const free = unownedRelics(s);
       if (free.length) { const rid = pick(s, free); s.heirlooms.push({ id: rid, year: s.year, era: s.era, by: who.name }); text += ` На полку рода: «${HEIRLOOMS[rid].name}».`; }

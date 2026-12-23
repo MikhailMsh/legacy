@@ -81,7 +81,8 @@ src/store.ts   Zustand-хранилище, связывает движок, UI �
 ## Ассеты
 
 - Персонажи: **KayKit Character Pack: Adventurers** — Kay Lousberg, лицензия CC0 (`public/models`). Анимации и одежда перекрашиваются под эпоху, портреты рендерятся из тех же моделей.
-- Модели зверей, лодок, техники и утвари: **vinish.dev**, CC BY 4.0 (https://vinish.dev/free-3d-models/), упрощены и перекрашены.
+- Модели зверей, лодок, техники и утвари: **vinish.dev**, CC BY 4.0 (https://vinish.dev/free-3d-models/), упрощены и перекрашены. Движущиеся звери и машины походов: их же премиум-наборы, CC BY 4.0 (`scripts/build-live.mjs` → `public/pack`).
+- След босой ноги на экране загрузки: **game-icons.net**, CC BY 3.0.
 - Рисованные текстуры и тотем — сгенерированы в Figma AI.
 - Музыка — треки эпох предоставлены автором проекта (`public/music`).
 - Шрифты: Onest и Cormorant Garamond (OFL).

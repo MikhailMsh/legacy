@@ -40,15 +40,15 @@ export const LAYOUTS: EraLayout[] = [
       lore: { pos: [-2.4, -4.2], spots: [[-2.4, -3.1], [-1.4, -3.2], [-3.2, -3.0]], labelY: 3.0 },
       community: { pos: [4.0, 2.8], spots: [[3.0, 2.2], [3.1, 3.5], [2.4, 2.9]], labelY: 2.8 },
     },
-    wander: COMMON_WANDER, elderSpots: [[-1.6, 1.6], [1.3, 1.4]],
+    wander: COMMON_WANDER.map((p) => (p[0] === 1.8 ? [2.5, 2.2] as XZ : p)), elderSpots: [[-1.6, 1.6], [1.3, 1.4]],
   },
   // 3 Medieval
   {
     stations: {
       hearth: { pos: [0, -4.2], spots: [[-0.9, -3.2], [0.9, -3.2], [0, -2.8]], labelY: 3.4 },
       craft: { pos: [-2.5, 3.4], spots: [[-1.6, 3.0], [-2.0, 2.4], [-1.4, 3.8]], labelY: 1.9 },
-      lore: { pos: [-3.6, -4.1], spots: [[-3.0, -3.0], [-2.2, -3.3], [-3.6, -2.6]], labelY: 3.6 },
-      community: { pos: [3.4, -4.7], spots: [[3.3, -3.7], [2.5, -3.6], [3.9, -3.3]], labelY: 3.2 },
+      lore: { pos: [-3.6, -4.1], spots: [[-3.0, -3.0], [-1.7, -3.1], [-3.6, -2.6]], labelY: 3.6 },
+      community: { pos: [3.4, -4.7], spots: [[3.3, -3.7], [2.5, -3.6], [3.4, -3.0]], labelY: 3.2 },
     },
     wander: [[1.8, 2.6], [-0.8, 2.4], [-2.4, -1.2], [2.2, -1.6], [0.6, 3.6], [-0.2, -2.2], [1.9, 3.9], [-2.6, 1.0], [2.4, -0.4]],
     elderSpots: [[-1.4, 0.6], [1.6, 0.4]],
@@ -58,10 +58,10 @@ export const LAYOUTS: EraLayout[] = [
     stations: {
       hearth: { pos: [0.2, -4.3], spots: [[-0.6, -3.1], [1.0, -3.1], [0.2, -2.7]], labelY: 3.0 },
       craft: { pos: [3.4, -3.4], spots: [[2.6, -2.4], [3.6, -2.2], [2.2, -3.2]], labelY: 2.2 },
-      lore: { pos: [-3.6, -4.1], spots: [[-3.0, -3.0], [-2.2, -3.2], [-3.6, -2.6]], labelY: 3.6 },
+      lore: { pos: [-3.6, -4.1], spots: [[-3.5, -2.3], [-1.8, -2.4], [-4.0, -3.4]], labelY: 3.6 },
       community: { pos: [3.8, 2.6], spots: [[3.0, 2.0], [3.0, 3.3], [2.4, 2.6]], labelY: 2.4 },
     },
-    wander: COMMON_WANDER, elderSpots: [[-1.2, 0.8], [1.0, 0.6]],
+    wander: COMMON_WANDER, elderSpots: [[-1.2, 0.8], [1.5, 0.9]],
   },
   // 5 Modern
   {
@@ -79,8 +79,8 @@ export const LAYOUTS: EraLayout[] = [
     stations: {
       hearth: { pos: [0, 0.4], spots: ring([0, 0.4], 1.5, 5), labelY: 2.8 },
       craft: { pos: [3.3, -3.6], spots: [[2.5, -2.5], [3.6, -2.3], [2.0, -3.2]], labelY: 2.8 },
-      lore: { pos: [-2.4, -3.2], spots: [[-1.3, -2.6], [-2.4, -2.0], [-3.3, -2.4]], labelY: 2.8 },
-      community: { pos: [4.0, 2.6], spots: [[3.0, 2.0], [3.0, 3.3], [2.4, 2.6]], labelY: 3.2 },
+      lore: { pos: [-2.4, -3.2], spots: [[-1.3, -2.6], [-2.4, -2.0], [-0.8, -3.2]], labelY: 2.8 },
+      community: { pos: [4.0, 2.6], spots: [[2.2, 1.4], [3.0, 3.3], [2.4, 2.6]], labelY: 3.2 },
     },
     wander: COMMON_WANDER, elderSpots: [[-1.4, 1.4], [1.4, 1.4]],
   },

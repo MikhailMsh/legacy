@@ -5,6 +5,8 @@ import { EVENTS, VOICE_DATA, eventDef } from './data/events';
 import { serialize, deserialize } from './save';
 import type { GameState } from './types';
 
+/** An invention without waiting for the next decade. */
+const inv = (s: GameState, id: string) => E.invent({ ...s, inventedTurn: undefined }, id);
 function begin(seed: number): GameState {
   let s = E.createGame(seed);
   s = E.chooseFounder(s, Object.keys(s.characters)[0]);
@@ -18,7 +20,7 @@ function readyForEra(): GameState {
   let s = begin(11);
   s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 200, wealth: 60 }, world: { known: [KEY_INVENTION(0).id], news: [] } };
   s = { ...s, stats: { ...s.stats, knowledge: 400, wealth: 100 } };
-  for (const id of ['knife', 'bow', 'pot', 'needle', 'farming']) s = E.invent(s, id);
+  for (const id of ['knife', 'bow', 'pot', 'needle', 'farming']) s = inv(s, id);
   for (let i = 0; i < 6 && s.phase === 'play'; i++) { s = clear(s); s = { ...s, stats: { ...s.stats, wealth: 80, unity: 70 } }; s = E.advanceTurn(s, 'craft'); }
   return clear(s);
 }
@@ -32,7 +34,7 @@ describe('изобретения становятся реликвиями', () 
     let s = begin(5);
     s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 50 } };
     const cost = E.inventionStatus(s, INVENTIONS.find((d) => d.id === 'knife')!).cost;
-    const s2 = E.invent(s, 'knife');
+    const s2 = inv(s, 'knife');
     expect(s2.stats.knowledge).toBe(50 - cost);
     expect(E.invent(s2, 'knife')).toBe(s2);
     expect(s2.inventions!.filter((i) => i.id === 'knife')).toHaveLength(1);
@@ -49,10 +51,10 @@ describe('изобретения становятся реликвиями', () 
     let s = begin(5);
     s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 50 } };
     const before = E.focusGain(s, 'craft').amount;
-    const after = E.focusGain(E.invent(s, 'knife'), 'craft').amount;
+    const after = E.focusGain(inv(s, 'knife'), 'craft').amount;
     expect(after).toBeGreaterThan(before);
     const up0 = E.upkeep(s);
-    expect(E.upkeep(E.invent(s, 'pot'))).toBeLessThanOrEqual(up0);
+    expect(E.upkeep(inv(s, 'pot'))).toBeLessThanOrEqual(up0);
   });
   it('реликвии переживают смерть создателя, смену эпохи и сохранение', () => {
     let s = readyForEra();
@@ -95,13 +97,13 @@ describe('эпохи не наступают сами', () => {
     let s = begin(11);
     s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 400, wealth: 100 } };
     expect(E.inventionStatus(s, INVENTIONS.find((d) => d.id === 'farming')!).ok).toBe(false);
-    for (const id of ['knife', 'bow', 'pot', 'needle']) s = E.invent(s, id);
-    expect(E.inventionStatus(s, INVENTIONS.find((d) => d.id === 'farming')!).ok).toBe(true);
+    for (const id of ['knife', 'bow', 'pot', 'needle']) s = inv(s, id);
+    expect(E.inventionStatus({ ...s, inventedTurn: undefined }, INVENTIONS.find((d) => d.id === 'farming')!).ok).toBe(true);
   });
   it('без ключевого открытия в мире эпоха не открывается', () => {
     let s = begin(11);
     s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 200, wealth: 60 } };
-    s = E.invent(s, 'knife'); s = E.invent(s, 'pot');
+    s = inv(s, 'knife'); s = inv(s, 'pot');
     s = { ...s, turnsInEra: 10, world: { known: [], news: [] } };
     expect(E.eraStatus(s).ready).toBe(false);
     expect(E.proposeEra(s)).toBe(s);
@@ -295,6 +297,11 @@ describe('последствия и концовки', () => {
     for (let i = 0; i < 4 && s.phase === 'play'; i++) { s = clear(s); s = { ...s, stats: { ...s.stats, unity: 0, wealth: 60 } }; s = E.advanceTurn(s, 'craft'); }
     expect(s.ending?.kind).toBe('scattered');
   });
+  it('за десять лет — одно открытие', () => {
+    let s = begin(77); s = { ...s, queue: [], flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 500, wealth: 500 } };
+    const a = E.invent(s, 'knife'); expect(a).not.toBe(s); expect(E.invent(a, 'pot')).toBe(a);
+    expect(E.invent({ ...a, turn: a.turn + 1 }, 'pot')).not.toBe(a);
+  });
   it('покупки в каждой эпохе свои', () => {
     const ids = (era: number) => E.SHOP.filter((it) => !it.eras || it.eras.includes(era)).map((it) => it.id).sort().join();
     expect(ids(0)).not.toBe(ids(4));
@@ -306,7 +313,7 @@ describe('развилка будущего', () => {
   function atAI(seed: number): GameState {
     let s = begin(seed);
     s = { ...s, era: 6, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 2000, wealth: 500 } };
-    for (const id of ['fusion', 'neuro', 'ai']) s = E.invent(s, id);
+    for (const id of ['fusion', 'neuro', 'ai']) s = inv(s, id);
     return s;
   }
   it('изобретение ИИ ставит выбор: запустить или нет', () => {
@@ -318,12 +325,12 @@ describe('развилка будущего', () => {
   it('отказ от ИИ открывает другие технологии будущего, машина времени возвращает в Новое время', () => {
     let s = E.resolveFinale(atAI(52), 'refuse');
     expect(s.phase).toBe('play');
-    expect(E.inventionStatus(s, INVENTIONS.find((d) => d.id === 'ark')!).ok).toBe(true);
-    s = E.invent(s, 'timegate');
+    expect(E.inventionStatus({ ...s, inventedTurn: undefined }, INVENTIONS.find((d) => d.id === 'ark')!).ok).toBe(true);
+    s = inv(s, 'timegate');
     expect(s.era).toBe(5);
     expect(s.loops).toBe(1);
     expect(E.relics(s).some((r) => r.id === 'ai')).toBe(true);
-    const ark = E.invent({ ...s, era: 6 }, 'ark');
+    const ark = inv({ ...s, era: 6 }, 'ark');
     expect(ark.ending?.choice).toBe('stars');
     expect(E.endingId(ark)).toBe('loop');
   });
@@ -388,11 +395,11 @@ describe('походы', () => {
     ages.forEach((a, i) => { s.characters['p' + i] = { ...structuredClone(head), id: 'p' + i, name: 'Ход' + i, birthYear: s.year - a, traits: [], spouseId: undefined, trial: undefined, wasHead: false }; });
     return s;
   };
-  it('в каждой эпохе по 12 находок и 3 земли; пять находок на поход, и они меняются', () => {
+  it('в каждой эпохе не меньше 14 находок и 3 земли; пять находок на поход, и они меняются', () => {
     for (let e = 0; e < 7; e++) {
-      expect(E.LANDS[e].length).toBe(3); expect(E.FINDS[e].length).toBe(12);
-      for (const f of E.FINDS[e]) { expect(f.choices.length).toBe(2); expect(f.text.length, f.id).toBeLessThanOrEqual(110); }
-      expect(new Set(E.FINDS[e].map((f) => f.parts[0][0])).size, `эпоха ${e}: разные модели`).toBeGreaterThanOrEqual(10);
+      expect(E.LANDS[e].length).toBe(3); expect(E.FINDS[e].length).toBeGreaterThanOrEqual(14);
+      for (const f of E.FINDS[e]) { expect(f.choices.length, f.id).toBe(3); expect(f.choices.every((c) => c.label && c.label.length <= 34), f.id).toBe(true); expect(f.text.length, f.id).toBeLessThanOrEqual(110); }
+      expect(new Set(E.FINDS[e].map((f) => f.parts[0][0])).size, `эпоха ${e}: разные модели`).toBeGreaterThanOrEqual(12);
     }
     const a = E.advanceTurn(E.chooseDeed(trip(1), 'explore'));
     expect(a.visit!.finds.length).toBe(5); expect(E.canAdvance(a)).toBe(false);
@@ -458,7 +465,7 @@ describe('знания и цены', () => {
     s = E.putKnowledge(s, 'knife');
     expect(s.stats.knowledge).toBe(0);
     expect(E.inventionStatus(s, d).cost).toBe(full - 5);
-    s = E.invent({ ...s, stats: { ...s.stats, knowledge: full - 5 } }, 'knife');
+    s = inv({ ...s, stats: { ...s.stats, knowledge: full - 5 } }, 'knife');
     expect(E.hasInv(s, 'knife')).toBe(true); expect(s.stats.knowledge).toBe(0);
   });
   it('чем позже эпоха, тем дороже изобретения и покупки', () => {

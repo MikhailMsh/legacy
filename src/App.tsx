@@ -49,7 +49,14 @@ export default function App() {
       const s = useStore.getState();
       if ((e.target as HTMLElement)?.tagName === 'INPUT') return;
       if (s.screen !== 'game' || !s.game) return;
-      if (e.key === 'Escape') { s.setOverlay(s.overlay ? null : 'pause'); if (!s.overlay) s.select(null); return; }
+      if (e.key === 'Escape') {
+        // Esc always takes one step out to the game itself, never back through a chain of windows
+        if (s.story) s.closeStory(); else if (s.losses.length) s.closeLosses(); else if (s.overlay) s.setOverlay(null);
+        else if (s.inv || s.shop || s.shelf || s.relic || s.selectedId) s.closeAll();
+        else if (!s.spot && s.outcome < 0) s.setOverlay('pause');
+        return;
+      }
+      if (e.code === 'Space' && (s.story || s.losses.length)) { e.preventDefault(); if (s.story) s.closeStory(); else s.closeLosses(); return; }
       if (s.overlay || s.game.phase !== 'play') return;
       if (e.code === 'Space') { e.preventDefault(); s.advance(); }
       else if (e.key === 't' || e.key === 'T' || e.key === 'е' || e.key === 'Е') s.setOverlay('tree');

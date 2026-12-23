@@ -30,6 +30,8 @@ import * as E from './game/engine';
 import { clearSave, loadGame, loadSettings, saveGame, saveSettings, type Settings } from './game/save';
 import { audio } from './audio/audio';
 import { preloadProps } from './scene/models';
+import { hasPack, isLive, loadLive, loadPack } from './scene/live';
+import { LIVE_TWIN } from './game/data/places-live';
 import { STAT_DESC, STAT_NAMES } from './game/data/core';
 import type { StatKey } from './game/types';
 
@@ -53,6 +55,10 @@ interface Store {
   selectedId: string | null;
   relic: RelicRef | null;
   inv: boolean;
+  shelf: boolean;
+  setShelf: (v: boolean) => void;
+  /** One gesture out of everything: whatever is open on the side closes at once. */
+  closeAll: () => void;
   losses: Loss[];
   closeLosses: () => void;
   setInv: (v: boolean) => void;
@@ -105,6 +111,7 @@ interface Store {
   updateSettings: (p: Partial<Settings>) => void;
 }
 
+const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
 export const useStore = create<Store>((set, get) => ({
@@ -117,11 +124,14 @@ export const useStore = create<Store>((set, get) => ({
   relic: null,
   shop: false,
   inv: false,
+  shelf: false,
+  setShelf: (v) => { audio.sfx('click'); set({ shelf: v, inv: false, shop: false, relic: null, selectedId: null }); },
+  closeAll: () => { const s = get(); if (s.inv || s.shop || s.shelf || s.relic || s.selectedId) audio.sfx('click'); set({ inv: false, shop: false, shelf: false, relic: null, selectedId: null, focusPicker: null }); },
   losses: [],
   closeLosses: () => set({ losses: [] }),
-  setInv: (v) => { audio.sfx('click'); set({ inv: v, shop: false, relic: null, selectedId: null }); },
+  setInv: (v) => { audio.sfx('click'); set({ inv: v, shop: false, shelf: false, relic: null, selectedId: null }); },
   act: (fn, sfx = 'chime') => { const before = get().game; get().apply(fn, sfx); const g = get().game; if (g && g !== before && g.lastResult && g.lastResult !== before?.lastResult) get().showToast(g.lastResult.text); },
-  setShop: (v) => { audio.sfx('click'); set({ shop: v, inv: false, relic: null, selectedId: null }); },
+  setShop: (v) => { audio.sfx('click'); set({ shop: v, inv: false, shelf: false, relic: null, selectedId: null }); },
   buy: (id) => { get().apply((g) => E.buy(g, id), 'chime'); const r = get().game?.lastResult; if (r) get().showToast(r.text); },
   relicAct: (id, act) => { get().apply((g) => E.relicAction(g, id, act), act === 'honor' ? 'chime' : 'choice'); const r = get().game?.lastResult; if (r) get().showToast(r.text); if (act !== 'honor') set({ relic: null }); },
   focusPicker: null,
@@ -209,11 +219,15 @@ export const useStore = create<Store>((set, get) => ({
   },
   advance: (focus) => {
     const g = get().game; if (!g || !E.canAdvance(g) || get().trip) return;
+    set({ inv: false, shop: false, shelf: false, relic: null, selectedId: null });
     // a journey: the party walks out of the house first, then the decade passes while they are on the road
     if (g.deed === 'explore' && E.deedStatus(g, 'explore').ok) {
       set({ trip: { phase: 'out', ids: E.explorersFor(g).map((c) => c.id), name: E.deedStatus(g, 'explore').name, era: g.era } });
       audio.sfx('click');
-      setTimeout(() => {
+      // the era's moving models arrive while the party walks to the door; without them the journey does without them
+      Promise.race([Promise.all([wait(2200), loadPack(g.era).catch(() => null)]), wait(8000)]).then(() => {
+        const now = get().game; if (!now) return;
+        if (!!now.flags.nolive === hasPack(g.era)) set({ game: { ...now, flags: { ...now.flags, nolive: !hasPack(g.era) } } });
         get().advanceNow(focus);
         const n = get().game; const d = n?.lastDeed;
         const t = get().trip;
@@ -221,16 +235,16 @@ export const useStore = create<Store>((set, get) => ({
           set({ veil: true });
           const vis = n.visit;
           const land = E.LANDS[vis.era][vis.land];
-          const need = ['hex_grass', 'hex_river_A', 'hex_road_A', 'road_straight', 'cloud_big', 'cloud_small', ...land.far, ...land.trees, ...land.small, ...vis.finds.flatMap((id) => E.findOf(vis, id)?.parts.map((p) => p[0]) ?? [])];
+          const need = ['hex_grass', 'hex_river_A', 'hex_road_A', 'road_straight', 'cloud_big', 'cloud_small', ...land.far, ...land.trees, ...land.small, ...vis.finds.flatMap((id) => [...(E.findOf(vis, id)?.parts ?? []), ...(LIVE_TWIN[`${vis.era}:${id}`] ? [LIVE_TWIN[`${vis.era}:${id}`]] : [])].map((p) => p[0]))];
           const began = performance.now();
-          preloadProps(need).then(() => {
+          Promise.race([Promise.all([preloadProps(need.filter((x) => !isLive(x))), ...need.filter(isLive).map((x) => loadLive(x, vis.era).catch(() => null))]), wait(9000)]).then(() => {
             setTimeout(() => {
               set({ trip: { ...t, phase: 'place', text: d?.text, ok: d?.ok } });
               setTimeout(() => set({ veil: false, dive: performance.now() }), 700);
             }, Math.max(0, 900 - (performance.now() - began)));
           });
         } else if (t) set({ trip: { ...t, phase: 'away', text: d?.text, ok: d?.ok } });
-      }, 2200);
+      });
       return;
     }
     get().advanceNow(focus);
@@ -265,8 +279,8 @@ export const useStore = create<Store>((set, get) => ({
     setTimeout(() => { if (get().trip?.phase === 'back') set({ trip: null }); }, 4000);
   },
   setFocus: (f) => { audio.sfx('click'); get().apply((g) => E.setFocus(g, f)); },
-  select: (id) => { if (id) audio.sfx('click'); set({ selectedId: id, relic: null, shop: false, inv: false }); },
-  setRelic: (relic) => { if (relic) audio.sfx('click'); set({ relic, selectedId: null, shop: false, inv: false }); },
+  select: (id) => { if (id) audio.sfx('click'); set({ selectedId: id, relic: null, shop: false, inv: false, shelf: false }); },
+  setRelic: (relic) => { if (relic) audio.sfx('click'); set({ relic, selectedId: null, shop: false, inv: false, shelf: false }); },
   setFocusPicker: (focusPicker) => { if (focusPicker) audio.sfx('click'); set({ focusPicker }); },
   showToast: (t) => {
     if (toastTimer) clearTimeout(toastTimer);

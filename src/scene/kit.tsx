@@ -35,6 +35,8 @@ export function GltfProp({ name, p, r = [0, 0, 0], s, h }: { name: string; p: V3
     loadProp(name).then((g) => {
       if (!alive || !ref.current) return;
       const obj = g.scene.clone(true);
+      // whatever the model's own pivot is, it stands on its lowest point with its middle over the given place
+      if (size && size.length > 3) obj.position.add(new THREE.Vector3(-size[3] - size[0] / 2, -size[4], -size[5] - size[2] / 2));
       obj.traverse((o) => { if ((o as THREE.Mesh).isMesh) { o.castShadow = true; o.receiveShadow = true; } });
       ref.current.clear(); ref.current.add(obj);
     }).catch(() => {});

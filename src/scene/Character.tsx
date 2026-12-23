@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { Character, FocusKind } from '../game/types';
 import { mat } from './textures';
 import { GltfProp } from './kit';
+import { pushOut, solids } from './room-boxes';
 import { LAYOUTS, type XZ } from './layout';
 import { clipsFor, instantiate, loadModel, lookFor } from './models';
 
@@ -41,7 +42,9 @@ function steer(id: string, x: number, z: number, era: number, dt: number, moving
     if (d < r && d > 1e-4) { const f = (r - d) / r; px += (dx / d) * (f * 6 + 0.5); pz += (dz / d) * (f * 6 + 0.5); }
   }
   const gain = (moving ? 2.2 : 1.2) * dt;
-  return [x + px * gain, z + pz * gain];
+  let nx = x + px * gain, nz = z + pz * gain;
+  for (const b of solids(era)) { const o = pushOut(b, nx, nz, 0.24); if (o) { const k = Math.min(1, dt * 9); nx += o[0] * k; nz += o[1] * k; } }
+  return [nx, nz];
 }
 
 interface Props {

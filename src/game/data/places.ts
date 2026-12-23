@@ -1,8 +1,10 @@
 // Journeys (deed "explore"). Every trip builds a new scene: one of the era's lands, a weather, and five finds
-// drawn from the era's dozen. The party has only a few strengths, so it must choose what to approach.
+// drawn from the era's store. The party has only a few strengths, so it must choose what to approach.
 import type { StatKey } from '../types';
 import { OBJ_EARLY } from './places-early';
 import { OBJ_LATE } from './places-late';
+import { THIRD } from './places-third';
+import { OBJ_LIVE } from './places-live';
 
 type Stats = Partial<Record<StatKey, number>>;
 export type Harm = 'wound' | 'death' | 'loss' | 'shame';
@@ -20,7 +22,9 @@ export interface FindChoice {
 }
 /** [model, height, x, z, turn] around the find's own centre; the first part is the find itself. */
 export type Part = [string, number, number?, number?, number?];
-export interface Find { id: string; name: string; parts: Part[]; text: string; choices: [FindChoice, FindChoice] }
+export interface Find { id: string; name: string; parts: Part[]; text: string; choices: FindChoice[];
+  /** Uses an animated model from the era's pack; left out when the pack could not be loaded. */
+  live?: boolean }
 export interface Land { name: string; intro: string; ground: string; sky: [string, string]; sun: string; far: string[]; trees: string[]; small: string[]; way?: 'river' | 'road' | 'asphalt' }
 export type Weather = 'clear' | 'fog' | 'storm' | 'fair';
 
@@ -59,7 +63,7 @@ export const LANDS: Land[][] = [
     { name: 'Порт эмигрантов', intro: 'Тысячи чемоданов. Пароход отходит в полдень.', ground: '#8d9a86', sky: ['#a9c6d8', '#e6ebe0'], sun: '#f4efdc', far: ['building_A_withoutBase', 'watertower', 'building_E_withoutBase'], trees: ['tree_single_A', 'tree_1_b'], small: ['box_A', 'pallet', 'crate_open', 'rock_1_a'], way: 'river' },
   ],
   [
-    { name: 'Мегаполис', intro: 'Выходные в большом городе. Все вместе, без дел.', ground: '#7d9a62', sky: ['#a8d4f2', '#f2efe0'], sun: '#fff2d8', far: ['building_G_withoutBase', 'building_C_withoutBase', 'building_E_withoutBase', 'building_H_withoutBase'], trees: ['tree_1_b', 'tree_2_a', 'tree_2_c'], small: ['bush', 'firehydrant', 'bush_2_b', 'trash_B'], way: 'asphalt' },
+    { name: 'Мегаполис', intro: 'Выходные в большом городе. Все вместе, без дел.', ground: '#7d9a62', sky: ['#a8d4f2', '#f2efe0'], sun: '#fff2d8', far: ['building_G_withoutBase', 'building_C_withoutBase', 'building_E_withoutBase', 'building_H_withoutBase'], trees: ['tree_1_b', 'tree_2_a', 'tree_2_c'], small: ['bush', 'grass_2_d', 'bush_2_b', 'v_flowers'], way: 'asphalt' },
     { name: 'Побережье', intro: 'Билеты по скидке. Море, песок и сомнительный отель.', ground: '#e6cb8a', sky: ['#8fd4f0', '#fff0cf'], sun: '#fff0c8', far: ['mountain_A_grass_trees', 'building_F_withoutBase', 'hills_A_trees'], trees: ['tree_3_a', 'tree_3_c', 'tree_1_b'], small: ['rock_1_a', 'cactus_small_A', 'bush_3_a'], way: 'river' },
     { name: 'Глухая глубинка', intro: 'Связи нет. Навигатор сдался час назад.', ground: '#86a052', sky: ['#c4dcec', '#f0f0da'], sun: '#fff0d0', far: ['hills_A_trees', 'mountain_B_grass_trees', 'hills_C_trees'], trees: KAY_T, small: ['v_bale', 'grass_2_d', 'rock_2_h', 'v_flowers'], way: 'asphalt' },
   ],
@@ -70,7 +74,8 @@ export const LANDS: Land[][] = [
   ],
 ];
 
-export const FINDS: Find[][] = [...OBJ_EARLY, ...OBJ_LATE];
+/** Everything that can be met: the era's dozen and the moving finds, three ways each. */
+export const FINDS: Find[][] = [...OBJ_EARLY, ...OBJ_LATE].map((list, era) => [...list.map((f) => ({ ...f, choices: [...f.choices, THIRD[era][f.id]] })), ...OBJ_LIVE[era]]);
 export const FIND = new Map(FINDS.flatMap((list, era) => list.map((f) => [`${era}:${f.id}`, f] as const)));
 /** How dangerous the world is by era: the older, the wilder. */
 export const ERA_DANGER = [1.4, 1.3, 1.2, 1.15, 1.05, 0.85, 0.95];

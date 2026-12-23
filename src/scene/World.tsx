@@ -112,7 +112,7 @@ function PlaceLights({ era, land, weather, high }: { era: number; land: number; 
   const scene = useThree((s) => s.scene);
   useEffect(() => {
     // haze lies between the stage and the skyline; the camera stands DIST away
-    scene.fog = weather === 'fog' ? new THREE.Fog(L.sky[1], DIST - 5, DIST + 13) : new THREE.Fog(L.sky[1], DIST + 6, DIST + 30);
+    scene.fog = weather === 'fog' ? new THREE.Fog(L.sky[1], DIST - 2, DIST + 21) : new THREE.Fog(L.sky[1], DIST + 6, DIST + 30);
     return () => { scene.fog = null; };
   }, [scene, weather, L]);
   return (
@@ -259,7 +259,7 @@ export function World({ interactive }: { interactive: boolean }) {
     <div className={'world' + (visit ? ' outdoors weather-' + visit.weather : '')} style={{ background: sky }}>
       <Canvas orthographic shadows={high ? 'soft' : false} dpr={high ? Math.min(dpr, window.devicePixelRatio || 1) : 1} flat gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         camera={{ position: [18, 15, 18], zoom: 50, near: 0.1, far: 400 }}
-        onPointerMissed={() => interactive && useStore.getState().select(null)}>
+        onPointerMissed={() => interactive && useStore.getState().closeAll()}>
         <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(0.8, d - 0.25))} onIncline={() => setDpr((d) => Math.min(2, d + 0.25))} flipflops={3} />
         <Suspense fallback={null}>
           <CameraRig interactive={interactive} place={!!visit} />

@@ -39,3 +39,4 @@ if (import.meta.env.DEV) import('./game/engine').then((E) => { (window as unknow
 if (import.meta.env.DEV) import('./scene/models').then((M) => { (window as unknown as { __M: typeof M }).__M = M; });
 if (import.meta.env.DEV) import('./game/data/inventions').then((I) => { (window as unknown as { __INV: unknown }).__INV = I.INVENTIONS; });
 void preloadProps; void PROP_NAMES;
+if (import.meta.env.DEV) import('./scene/live').then((L) => { (window as unknown as { __pack: typeof L.loadPack }).__pack = L.loadPack; });

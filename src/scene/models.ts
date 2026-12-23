@@ -4,6 +4,7 @@ import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Character } from '../game/types';
+import { isLive, loadAnyLive } from './live';
 
 export type ModelName = 'barbarian' | 'rogue' | 'rogue_hooded' | 'mage' | 'knight' | 'barbarian2' | 'rogue2' | 'rogue_hooded2' | 'mage2' | 'knight2' | 'ranger';
 /** Adventurers 2.0 (light rig, no clips of its own) — animated with the 1.0 clips, which drive the same bone names. */
@@ -267,7 +268,7 @@ export function preloadProps(names: Iterable<string>, ms = 6000): Promise<void> 
 let ic: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.OrthographicCamera } | null = null;
 const iconCache = new Map<string, Promise<string>>();
 export function propIcon(name: string): Promise<string> {
-  if (!iconCache.has(name)) iconCache.set(name, loadProp(name).then((g) => {
+  if (!iconCache.has(name)) iconCache.set(name, (isLive(name) ? loadAnyLive(name) : loadProp(name)).then((g) => {
     if (!ic) {
       const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
       renderer.setSize(112, 112); renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -276,7 +277,7 @@ export function propIcon(name: string): Promise<string> {
       const d = new THREE.DirectionalLight('#fff0d0', 2.4); d.position.set(2, 3, 2.5); scene.add(d);
       ic = { renderer, scene, cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0.01, 100) };
     }
-    const o = g.scene.clone(true); ic.scene.add(o); o.updateMatrixWorld(true);
+    const o = isLive(name) ? skeletonClone(g.scene) : g.scene.clone(true); ic.scene.add(o); o.updateMatrixWorld(true);
     const s = new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere());
     const r = s.radius * 0.92;
     ic.cam.left = -r; ic.cam.right = r; ic.cam.top = r; ic.cam.bottom = -r; ic.cam.far = s.radius * 8; ic.cam.updateProjectionMatrix();

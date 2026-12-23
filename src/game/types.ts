@@ -123,6 +123,8 @@ export interface GameState {
   deedPlan?: { party: string[]; food: boolean; arms: boolean; gifts: boolean };
   visit?: { era: number; land: number; weather: 'clear' | 'fog' | 'storm' | 'fair'; finds: string[]; done: string[]; party: string[]; lead: string; supplies?: { food: boolean; arms: boolean; gifts: boolean }; picks: number; max: number; why: string; pushed: boolean; seed: number;
     log: { spot: string; label: string; text: string; ok: boolean; who: string; hurt?: string; died?: boolean; d: Partial<Record<StatKey, number>>; act?: string }[] };
+  /** The turn of the latest invention: one great discovery a decade. */
+  inventedTurn?: number;
   lastLand?: number;
   echoes?: { due: number; year: number; who: string; title: string; label: string; text: string; eff: Partial<Record<StatKey, number>> }[]; // decisions that will come back
   lastEcho?: { year: number; who: string; title: string; label: string; text: string; eff: Partial<Record<StatKey, number>>; turn: number };

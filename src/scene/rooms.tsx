@@ -25,8 +25,8 @@ export function St({ k, children }: { k: FocusKind; children: ReactNode }) {
 }
 
 // ───────── furniture as data: [model, height, x, z, turn, lift] ─────────
-type Item = [string, number, number, number, number?, number?];
-function Set3({ of }: { of: Item[] }) {
+export type Item = [string, number, number, number, number?, number?];
+export function Set3({ of }: { of: Item[] }) {
   return <>{of.map(([n, h, x, z, r, y], i) => <GltfProp key={n + i} name={n} p={[x, 0.06 + (y ?? 0), z]} h={h} r={[0, r ?? 0, 0]} />)}</>;
 }
 const L = Math.PI / 2;
@@ -57,10 +57,12 @@ export interface Progress { fire: boolean; turn: number; married: boolean; kids:
 const CAVE: Item[] = (() => {
   const big = ['rock_3_q', 'rock_3_m', 'rock_3_r', 'rock_3_p', 'rock_3_k'];
   const out: Item[] = [];
+  // a boulder sits almost half in the earth
+  const rock = (n: string, h: number, x: number, z: number, turn: number) => out.push([n, h, x, z, turn, -0.3 - h * 0.44]);
   // a wall of real boulders behind and at the left, shoulder to shoulder, higher towards the corner
-  [-4.6, -2.3, 0.1, 2.5, 4.7].forEach((x, i) => out.push([big[i % 5], 5.0 - i * 0.55, x, -6.5 - (i % 2) * 0.3, i * 1.7, -0.3]));
-  [-3.0, -0.7, 1.7, 4.0].forEach((z, i) => out.push([big[(i + 2) % 5], 4.9 - i * 0.6, -6.6 - (i % 2) * 0.3, z, i * 2.1 + 0.5, -0.3]));
-  out.push(['rock_3_r', 6.0, -7.2, -7.2, 0.6, -0.4], ['rock_3_g', 2.0, 6.3, -5.9, 0.4, -0.2], ['rock_3_j', 1.9, -5.9, 5.9, 1.2, -0.2]);
+  [-4.6, -2.3, 0.1, 2.5, 4.7].forEach((x, i) => rock(big[i % 5], 5.0 - i * 0.55, x, -7.0 - (i % 2) * 0.3, i * 1.7));
+  [-3.0, -0.7, 1.7, 4.0].forEach((z, i) => rock(big[(i + 2) % 5], 4.9 - i * 0.6, -7.2 - (i % 2) * 0.3, z, i * 2.1 + 0.5));
+  rock('rock_3_r', 6.0, -7.4, -7.4, 0.6); rock('rock_3_g', 2.0, 6.3, -5.9, 0.4); rock('rock_3_j', 1.9, -5.9, 5.9, 1.2);
   return out;
 })();
 function Cave({ pr }: { pr: Progress }) {
@@ -81,12 +83,12 @@ function Cave({ pr }: { pr: Progress }) {
         <Set3 of={pr.did.lore ? [['v_calabash', 0.28, -2.5, -4.0], ['v_calabash', 0.22, -2.05, -3.9, 1], ['rock_1_e', 0.4, -0.5, -4.1]] : [['rock_1_e', 0.5, -0.6, -4.1], ['rock_1_j', 0.4, -2.7, -4.1]]} />
       </St>
       <St k="community">
-        {pr.did.community ? <Set3 of={[['post_skull', 2.5, 4.0, 2.9, -0.6], ['v_tiki', 2.2, 4.4, 2.0], ['shield_round_barbarian', 0.75, 3.5, 3.5, 0.8]]} /> : <Set3 of={[['v_stump', 0.6, 3.9, 2.9]]} />}
+        {pr.did.community ? <Set3 of={[['post_skull', 2.5, 4.0, 2.9, -0.6], ['v_tiki', 2.2, 4.4, 2.0], ['shield_round_barbarian', 0.75, 3.2, 3.8, 0.8]]} /> : <Set3 of={[['v_stump', 0.6, 3.9, 2.9]]} />}
       </St>
       {pr.married && <Set3 of={[['bed_floor', 0.36, 0.9, -3.9, L]]} />}
-      {pr.kids && <Set3 of={[['v_mat', 0.18, -3.5, 2.4, 0.3], ['v_nest', 0.24, -3.6, 1.2]]} />}
-      <Set3 of={[['skull', 0.3, 4.4, -4.2, 0.4], ['bone_B', 0.34, -4.2, -3.9, 2.2], ['v_mushrooms', 0.4, -4.3, 5.0]]} />
-      {pr.fire && pr.turn >= 1 && <><Set3 of={[['torch', 0.95, -4.2, -2.6, 0]]} /><Fire p={[-4.2, 0.74, -2.6]} s={0.34} intensity={1.6} dist={5} /></>}
+      {pr.kids && <Set3 of={[['v_mat', 0.18, -3.5, 2.4, 0.3], ['v_nest', 0.24, -3.7, 0.5]]} />}
+      <Set3 of={[['skull', 0.3, 4.4, -4.2, 0.4], ['bone_B', 0.2, -4.2, -3.8, 2.2], ['v_mushrooms', 0.4, -2.6, 4.7]]} />
+      {pr.fire && pr.turn >= 1 && <><Set3 of={[['torch', 0.95, -3.6, -2.5, 0]]} /><Fire p={[-3.6, 0.92, -2.5]} s={0.34} intensity={1.6} dist={5} /></>}
     </group>
   );
 }
@@ -108,7 +110,7 @@ function Village(_: { pr: Progress }) {
         <mesh position={[-2.0, 1.85, -4.96]} material={mat('#ffffff', { map: 'caveart' })}><planeGeometry args={[2.0, 1.3]} /></mesh>
         <Set3 of={[['bench', 0.46, -2.0, -4.2], ['resource_stone', 0.3, -2.5, -4.2, 0.4, 0.46]]} />
       </St>
-      <St k="community"><Set3 of={[['banner_patternB_yellow', 2.0, 4.2, 2.6, -L * 0.6, 0.3], ['flag_red', 2.3, 4.5, 1.8, -0.6], ['shield_round', 0.8, 3.9, 3.4, -0.9]]} /></St>
+      <St k="community"><Set3 of={[['banner_patternB_yellow', 2.0, 4.2, 2.6, -L * 0.6, 0.3], ['flag_red', 2.2, 4.3, 1.2, -0.6], ['shield_round', 0.8, 3.9, 3.4, -0.9]]} /></St>
       <Set3 of={[['bed_floor', 0.4, -3.6, -2.5], ['v_basket', 0.5, -2.7, -3.4], ['pumpkin_orange', 0.35, -3.0, 4.5], ['pumpkin_yellow', 0.3, -2.5, 4.7, 1]]} />
       <Window p={[3.4, 2.2, -4.98]} w={0.7} h={0.6} frame="#5a3c26" glow="#ffd49a" ei={0.6} />
     </group>
@@ -129,10 +131,10 @@ function Ancient(_: { pr: Progress }) {
         <Fire p={[0, 0.72, 0.2]} s={0.7} intensity={5} dist={10} />
         <Set3 of={[['bench', 0.48, -1.7, 1.8, 0.8], ['table_small', 0.5, 1.7, 1.6], ['v_goblet', 0.3, 1.7, 1.6, 0, 0.5]]} />
       </St>
-      <St k="craft"><Set3 of={[['table_medium', 0.8, 3.4, -3.5], ['coin_stack_medium', 0.22, 2.95, -3.4, 0, 0.8], ['barrel_large', 0.9, 4.5, -2.6], ['v_pots', 0.8, 2.2, -4.3], ['crate_open', 0.6, 4.4, -4.5]]} /></St>
+      <St k="craft"><Set3 of={[['table_medium', 0.8, 3.4, -3.5], ['coin_stack_medium', 0.22, 2.95, -3.4, 0, 0.8], ['barrel_large', 0.8, 4.6, -2.3], ['v_pots', 0.75, 2.2, -4.35], ['crate_open', 0.55, 3.3, -4.65]]} /></St>
       <St k="lore"><Set3 of={[['v_bookshelf', 2.3, -3.4, -4.7], ['spellbook_closed', 0.3, -1.75, -3.6, 0.4, 0.66], ['table_small', 0.66, -1.6, -3.6], ['stool', 0.42, -1.6, -2.8]]} /></St>
       <St k="community"><Set3 of={[['shrine', 2.3, 4.1, 2.9, -0.8], ['candle_triple', 0.35, 3.5, 3.6], ['v_pots', 0.7, 4.4, 1.7, -0.8]]} /></St>
-      <Set3 of={[['column', 1.2, 4.75, -4.75], ['v_pots', 0.8, 4.75, -4.75, 0.4, 1.2], ['column', 1.2, -4.7, 4.75], ['v_goblet', 0.45, -4.7, 4.75, 0, 1.2], ['bed_frame', 0.75, 0.6, -3.9, L], ['banner_patternB_yellow', 1.8, 2.5, -4.92, 0, 1.5], ['v_planter', 0.6, -3.0, 4.6]]} />
+      <Set3 of={[['column', 1.2, 4.6, -4.6], ['v_pots', 0.45, 4.6, -4.6, 0.4, 1.2], ['column', 1.2, -4.7, 4.75], ['v_goblet', 0.45, -4.7, 4.75, 0, 1.2], ['bed_frame', 0.75, 0.6, -3.9, L], ['banner_patternB_yellow', 1.8, 2.5, -4.92, 0, 1.5], ['v_planter', 0.6, -3.0, 4.6]]} />
       <Window p={[3.9, 2.6, -4.98]} w={0.9} h={1.3} frame="#e9e1d0" glow="#bfe0ff" ei={0.5} />
       <Window p={[-4.98, 2.7, -3.2]} r={L} w={0.9} h={1.3} frame="#e9e1d0" glow="#bfe0ff" ei={0.5} />
     </group>
@@ -163,8 +165,8 @@ function Medieval(_: { pr: Progress }) {
         <Fire p={[0, 0.2, -4.3]} s={0.8} intensity={8} dist={13} />
       </St>
       <Set3 of={[['table_long_tablecloth_decorated_A', 1.35, 0.4, 0.9, L], ['chair', 0.9, -0.5, -0.3], ['chair', 0.9, 1.2, -0.3], ['stool', 0.45, -0.5, 2.1], ['stool', 0.45, 1.2, 2.1]]} />
-      <St k="craft"><Set3 of={[['table_medium', 0.75, -2.7, 3.6, L * 0.7], ['mallet', 0.3, -2.5, 3.4, 0.5, 0.75], ['saw', 0.22, -2.9, 3.8, 1, 0.75], ['grindstone', 0.85, -3.7, 2.9, 0.6], ['barrel_small', 0.7, -1.7, 4.5]]} /></St>
-      <St k="lore"><Set3 of={[['v_bookshelf', 2.6, -3.9, -4.75], ['table_small_decorated_A', 0.95, -2.6, -3.5], ['chair', 0.85, -2.6, -2.6, Math.PI]]} /></St>
+      <St k="craft"><Set3 of={[['table_medium', 0.75, -2.7, 3.6, L * 0.7], ['mallet', 0.3, -2.5, 3.4, 0.5, 0.75], ['saw', 0.22, -2.9, 3.8, 1, 0.75], ['grindstone', 0.85, -3.6, 1.5, 0.6], ['barrel_small', 0.7, -1.7, 4.5]]} /></St>
+      <St k="lore"><Set3 of={[['v_bookshelf', 2.6, -3.9, -4.75], ['table_small', 0.7, -2.6, -3.5], ['candle_lit', 0.26, -2.9, -3.65, 0, 0.7], ['chair', 0.85, -2.6, -2.6, Math.PI]]} /></St>
       <St k="community">
         <group position={[3.4, 0.06, -4.95]}>
           <B p={[0, 1.2, 0]} s={[1.3, 2.4, 0.15]} m={mat('#6b4226', { map: 'planks', rep: [0.3, 1] })} />
@@ -191,12 +193,12 @@ function Industrial(_: { pr: Progress }) {
       <B p={[-4.97, 0.65, 0.15]} s={[0.06, 1.2, 10.1]} m={mat('#6a4128', { map: 'planks', rep: [3, 0.4] })} />
       <Rug p={[0.4, 0.075, 0.2]} w={4.0} d={3.2} />
       <St k="hearth">
-        <Set3 of={[['v_stove', 1.25, 0.2, -4.5], ['v_kettle', 0.34, 0.4, -4.5, 0.5, 1.25], ['cabinet_medium', 1.0, -1.1, -4.55], ['armchair_pillows', 1.0, -1.0, -1.1, 2.5], ['armchair', 1.0, 1.5, -1.1, -2.5]]} />
+        <Set3 of={[['v_stove', 1.25, 0.4, -4.45], ['v_kettle', 0.34, 0.6, -4.45, 0.5, 1.25], ['cabinet_medium', 1.0, -1.0, -4.5], ['armchair_pillows', 1.0, -1.0, -1.1, 2.5], ['armchair', 1.0, 1.5, -1.1, -2.5]]} />
         <pointLight position={[0.2, 0.9, -3.6]} color="#ff9a4a" intensity={3.4} distance={7} decay={1.7} />
       </St>
-      <St k="craft"><Set3 of={[['table_medium_long', 0.85, 3.4, -3.6], ['v_typewriter', 0.34, 3.9, -3.5, 0.2, 0.86], ['handdrill', 0.24, 2.7, -3.6, 0.6, 0.86], ['crates_stacked', 1.0, 4.5, 0.2, 0.2], ['barrel_small_stack', 0.8, 2.1, -4.3]]} /></St>
-      <St k="lore"><Set3 of={[['v_bookshelf', 2.9, -3.9, -4.75], ['table_medium', 0.78, -2.5, -3.5], ['book_set', 0.28, -2.9, -3.5, 0.2, 0.78], ['lamp_table', 0.45, -2.1, -3.6, 0, 0.78], ['chair_A_wood', 0.95, -2.5, -2.5, Math.PI]]} /></St>
-      <St k="community"><Set3 of={[['table_small', 0.8, 3.9, 2.6], ['v_phone', 0.28, 3.9, 2.6, -0.9, 0.8], ['chair_stool_wood', 0.5, 3.1, 2.9], ['pictureframe_standing_A', 0.3, 4.15, 2.35, -0.8, 0.8]]} /></St>
+      <St k="craft"><Set3 of={[['table_medium_long', 0.85, 3.4, -3.6], ['v_typewriter', 0.34, 3.9, -3.5, 0.2, 0.86], ['handdrill', 0.24, 2.7, -3.6, 0.6, 0.86], ['crates_stacked', 1.0, 4.5, 0.2, 0.2], ['barrel_small_stack', 0.8, 1.75, -4.5]]} /></St>
+      <St k="lore"><Set3 of={[['v_bookshelf', 2.9, -3.9, -4.75], ['table_medium', 0.78, -2.65, -3.15], ['book_set', 0.28, -3.05, -3.25, 0.2, 0.78], ['lamp_table', 0.45, -2.25, -3.35, 0, 0.78], ['chair_A_wood', 0.95, -2.65, -2.25, Math.PI]]} /></St>
+      <St k="community"><Set3 of={[['table_small', 0.8, 3.9, 2.6], ['v_phone', 0.28, 3.9, 2.6, -0.9, 0.8], ['chair_stool_wood', 0.5, 3.1, 2.9], ['pictureframe_standing_A', 0.3, 4.2, 2.95, -0.8, 0.8]]} /></St>
       <Set3 of={[['table_low', 0.4, 0.3, 0.6], ['mug_full', 0.2, 0.0, 0.6, 0, 0.4], ['plate_stack', 0.12, 0.6, 0.6, 0, 0.4], ['couch', 0.95, 0.4, 2.6, Math.PI], ['pictureframe_large_B', 0.8, -4.92, -1.9, L, 2.6]]} />
       <Window p={[3.4, 2.6, -4.98]} w={1.0} h={1.6} frame="#3e2416" glow="#c4d4e2" ei={0.5} />
       <Window p={[-4.98, 2.7, -3.4]} r={L} w={0.9} h={1.5} frame="#3e2416" glow="#c4d4e2" ei={0.5} />
@@ -217,9 +219,9 @@ function Modern(_: { pr: Progress }) {
         <pointLight position={[0.2, 2.4, 0.6]} color="#ffd59a" intensity={3} distance={7} decay={1.6} />
       </St>
       <St k="craft"><Set3 of={[['v_desk', 0.78, -3.4, 3.5, L], ['v_officechair', 1.1, -2.4, 3.5, -L], ['lamp_table', 0.42, -3.5, 4.0, 0, 0.78], ['book_single', 0.24, -3.3, 3.1, 0.6, 0.78]]} /></St>
-      <St k="lore"><Set3 of={[['v_bookshelf', 2.5, -4.1, -4.75], ['v_desk', 0.78, -2.5, -4.35], ['book_set', 0.28, -2.95, -4.5, 0, 0.78], ['chair_A', 0.95, -2.5, -3.4, Math.PI]]} /></St>
-      <St k="community"><Set3 of={[['cabinet_medium', 0.6, 2.9, -4.5], ['v_tv', 0.95, 2.9, -4.5, 0, 0.6], ['couch_pillows', 0.95, 2.9, -1.7, Math.PI], ['table_low', 0.35, 2.9, -3.0]]} /></St>
-      <Set3 of={[['v_stove', 0.98, 0.2, -4.5], ['cabinet_medium', 0.95, 1.05, -4.5], ['v_kettle', 0.3, 1.0, -4.5, 0.4, 0.95], ['lamp_standing', 1.8, 4.5, -4.3], ['cactus_medium_B', 0.7, -4.4, -2.0]]} />
+      <St k="lore"><Set3 of={[['v_bookshelf', 2.5, -4.1, -4.75], ['v_desk', 0.78, -2.5, -4.35], ['book_set', 0.28, -3.1, -4.5, 0, 0.78], ['chair_A', 0.95, -2.5, -3.4, Math.PI]]} /></St>
+      <St k="community"><Set3 of={[['cabinet_medium', 0.6, 3.1, -4.5], ['v_tv', 0.95, 3.1, -4.5, 0, 0.6], ['couch_pillows', 0.95, 2.9, -1.7, Math.PI], ['table_low', 0.35, 2.9, -3.0]]} /></St>
+      <Set3 of={[['v_stove', 0.98, 0.2, -4.5], ['cabinet_medium', 0.95, 1.48, -4.45], ['v_kettle', 0.3, 1.65, -4.5, 0.4, 0.95], ['lamp_standing', 1.8, 4.5, -4.3], ['cactus_medium_B', 0.7, -4.4, -2.0]]} />
     </group>
   );
 }
@@ -238,10 +240,10 @@ function Future(_: { pr: Progress }) {
         <Set3 of={[['landingpad_large', 0.42, 0, 0.4], ['tree_2_e', 2.3, 0, 0.4, 0.4, 0.4], ['v_flowers', 0.4, 0.5, 0.9, 0, 0.4], ['v_flowers', 0.35, -0.5, 0.1, 2, 0.4]]} />
         <pointLight position={[0, 2.6, 1.2]} color="#d8f4ff" intensity={2.4} distance={7} decay={1.6} />
       </St>
-      <St k="craft"><Set3 of={[['v_robotarm', 1.8, 3.2, -3.9, 0.3], ['v_desk', 0.8, 4.3, -3.3, -L], ['cargo_A_stacked', 0.95, 2.2, -4.4]]} /></St>
-      <St k="lore"><Set3 of={[['v_pad', 1.9, -2.5, -3.9, 0.3], ['v_crystals', 0.6, -3.9, -4.3]]} /><pointLight position={[-2.5, 1.6, -3.0]} color="#5fe0ff" intensity={2.4} distance={5} /></St>
-      <St k="community"><Set3 of={[['v_ringgate', 2.7, 4.2, 2.7, -L * 0.6]]} /><pointLight position={[3.6, 1.4, 2.3]} color="#6fb8ff" intensity={2} distance={5} /></St>
-      <Set3 of={[['couch', 0.9, -1.0, 4.2, Math.PI * 0.95], ['bed_single_A', 0.75, -4.0, -2.0, L], ['lights', 1.7, -4.4, 4.6], ['cactus_medium_A', 0.7, 1.4, -4.5], ['table_low', 0.35, -1.2, 2.9]]} />
+      <St k="craft"><Set3 of={[['v_robotarm', 1.8, 3.2, -3.9, 0.3], ['v_desk', 0.8, 4.3, -3.3, -L], ['cargo_A_stacked', 0.95, 1.95, -4.45]]} /></St>
+      <St k="lore"><Set3 of={[['v_pad', 1.7, -2.3, -3.6, 0.3], ['v_crystals', 0.5, -4.3, -4.3]]} /><pointLight position={[-2.5, 1.6, -3.0]} color="#5fe0ff" intensity={2.4} distance={5} /></St>
+      <St k="community"><Set3 of={[['v_ringgate', 2.2, 3.7, 2.4, -L * 0.6]]} /><pointLight position={[3.6, 1.4, 2.3]} color="#6fb8ff" intensity={2} distance={5} /></St>
+      <Set3 of={[['couch', 0.9, -1.0, 4.2, Math.PI * 0.95], ['bed_single_A', 0.7, -3.75, -1.85, L], ['lights', 1.7, -4.4, 4.6], ['cactus_medium_A', 0.7, 4.6, 0.3], ['table_low', 0.35, -1.2, 2.9]]} />
     </group>
   );
 }
@@ -270,8 +272,9 @@ function EarnedDecor({ era }: { era: number }) {
   );
 }
 
+export const ROOMS = [Cave, Village, Ancient, Medieval, Industrial, Modern, Future];
 export function EraRoom({ era, pr }: { era: number; pr: Progress }) {
-  const R = [Cave, Village, Ancient, Medieval, Industrial, Modern, Future][era] ?? Cave;
+  const R = ROOMS[era] ?? Cave;
   return (
     <group>
       {era === 0 ? <Cave pr={pr} /> : <R pr={pr} />}

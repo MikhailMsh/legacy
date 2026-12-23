@@ -522,14 +522,10 @@ body { font-size: 14px; }
 /* Loading veil between the house and a place */
 .veil { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; backdrop-filter: blur(14px) saturate(.8); -webkit-backdrop-filter: blur(14px) saturate(.8); background: rgba(14, 10, 6, .45); animation: veilin .35s ease; }
 @keyframes veilin { from { opacity: 0; backdrop-filter: blur(0); } }
-.steps { position: relative; width: 300px; height: 70px; }
-.steps i { position: absolute; width: 16px; height: 26px; opacity: 0; animation: step 1.4s ease-in-out infinite; }
-.steps i::before { content: ''; position: absolute; inset: 6px 2px 0 2px; border-radius: 45% 45% 40% 40%; background: rgba(255, 226, 170, .85); }
-.steps i::after { content: ''; position: absolute; left: 3px; top: 0; width: 10px; height: 5px; border-radius: 50%; background: rgba(255, 226, 170, .85); }
-.steps i.l { top: 8px; } .steps i.r { top: 36px; }
-.steps i:nth-child(1) { left: 0; } .steps i:nth-child(2) { left: 50px; } .steps i:nth-child(3) { left: 100px; } .steps i:nth-child(4) { left: 150px; } .steps i:nth-child(5) { left: 200px; } .steps i:nth-child(6) { left: 250px; }
-.steps i { transform: rotate(90deg); }
-@keyframes step { 0% { opacity: 0; } 15% { opacity: 1; } 60% { opacity: .7; } 100% { opacity: 0; } }
+.steps { width: min(720px, 86vw); height: auto; overflow: visible; }
+.foot { fill: #ffe2aa; opacity: 0; animation: footfall 3.4s linear infinite; }
+/* each print is pressed in, stays, then the wind takes it; the next one is always further to the right */
+@keyframes footfall { 0% { opacity: 0; } 3% { opacity: .95; } 42% { opacity: .8; } 74%, 100% { opacity: 0; } }
 .veil-text { font-family: var(--serif); font-size: 30px; letter-spacing: .3em; color: var(--gold-2); text-transform: uppercase; animation: veilpulse 1.2s ease-in-out infinite alternate; }
 .veil-text::after { content: '…'; }
 @keyframes veilpulse { to { opacity: .55; } }
@@ -637,13 +633,13 @@ body.in-place .hud { display: none; }
 .walker:hover { border-color: var(--line); } .walker.on { border-color: var(--gold); background: rgba(224, 180, 90, .2); color: #fff3d2; }
 .strength { display: grid; gap: 5px; justify-items: center; min-width: 190px; } .strength em { font-style: normal; font-size: 13.5px; }
 .pips { display: flex; gap: 6px; } .pips i { width: 26px; height: 9px; border-radius: 5px; background: rgba(255, 255, 255, .14); transition: background .4s; } .pips i.on { background: linear-gradient(#ffd98a, #d99a3c); }
-.find-card { position: relative; width: min(640px, 94vw); padding: 14px 18px 16px; border-radius: 18px; animation: risein .22s ease; }
+.find-card { position: relative; width: min(840px, 94vw); padding: 14px 18px 16px; border-radius: 18px; animation: risein .22s ease; }
 .find-top { display: flex; gap: 14px; align-items: center; } .find-top p, .find-main p { margin: 3px 0 0; font-size: 15.5px; line-height: 1.38; }
 .find-name, .find-main > b { font-family: var(--serif); font-size: 21px; color: var(--gold-2); }
 .find-card.hello, .find-card.result { display: flex; gap: 18px; align-items: center; } .find-main { flex: 1; } .find-main .why { color: #ffdf9a; font-size: 14px; }
 .find-card.result.bad .find-main > b { color: #f2a088; } .find-card.result .gains { margin-top: 6px; }
 .dash { color: #f2b09a; font-size: 14px; margin: 6px 0 0; }
-.find-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.find-choices { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 12px; }
 .find-choice { display: grid; gap: 7px; align-content: start; text-align: left; padding: 11px 13px; border-radius: 13px; cursor: pointer; color: var(--ink); background: rgba(0, 0, 0, .3); border: 1px solid rgba(224, 180, 90, .28); transition: border-color .12s, background .12s, transform .12s; }
 .find-choice:hover:not(:disabled) { border-color: var(--gold-2); background: rgba(224, 180, 90, .15); transform: translateY(-2px); } .find-choice:disabled { opacity: .5; cursor: default; }
 .find-choice > b { font-size: 16px; } .find-choice small { font-size: 12px; color: #bfe3a5; }
@@ -686,3 +682,7 @@ body.in-place .hud { display: none; }
 .menu-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin-top: 18px; } .menu-links button { background: none; border: 0; cursor: pointer; color: #f3e3cd; font: 500 16px var(--sans); padding: 8px 12px; border-radius: 9px; text-shadow: 0 1px 6px #000; } .menu-links button:hover { color: #fff; background: rgba(255, 220, 160, .16); }
 .menu-card .loadbar { order: 3; margin: 0 0 14px; } .menu-card .menu-main { order: 4; } .menu-card .menu-links { order: 5; } .menu-card .menu-spacer { order: 2; } .menu-card .tagline { order: 1; }
 .newgame { background: none; }
+
+.find-card.hello, .find-card.result { width: min(640px, 94vw); }
+.back { display: block; margin: 0 0 8px; padding: 2px 0; font-size: 14px; }
+@media (max-width: 720px) { .find-card { max-height: 62vh; overflow-y: auto; } .find-choice { padding: 9px 12px; gap: 4px; } }

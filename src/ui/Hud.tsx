@@ -74,7 +74,8 @@ export function Hud() {
   const alive = E.living(g).sort((a, b) => (a.id === g.headId ? -1 : b.id === g.headId ? 1 : E.ageOf(g, b) - E.ageOf(g, a)));
   const adv = E.advice(g);
   const showToast = useStore((s) => s.showToast);
-  const [shelf, setShelf] = useState(false);
+  const shelf = useStore((s) => s.shelf);
+  const setShelf = useStore((s) => s.setShelf);
   const unl = E.unlockedFocus(g);
   const ust = E.unlockedStats(g);
   const gen = Math.max(...Object.values(g.characters).filter((c) => c.blood).map((c) => c.generation)) + 1;
@@ -114,7 +115,7 @@ export function Hud() {
           {!ust.wealth && <div className="stat muted small">Показатели появятся позже</div>}
         </div>
         <div className="top-buttons">
-          {shelfN > 0 && <button className={'icon-btn' + (shelf ? ' on' : '')} onClick={() => { setShelf(!shelf); if (!shelf) { select(null); } }} data-tour="shelf" data-tip="Полка рода: реликвии и изобретения"><Icon name="relic" /><small>{shelfN}</small></button>}
+          {shelfN > 0 && <button className={'icon-btn' + (shelf ? ' on' : '')} onClick={() => setShelf(!shelf)} data-tour="shelf" data-tip="Полка рода: реликвии и изобретения"><Icon name="relic" /><small>{shelfN}</small></button>}
           <button className="icon-btn" onClick={() => setOverlay('tree')} data-tour="tree" data-tip="Древо рода (T)"><Icon name="tree" /></button>
           <button className="icon-btn" onClick={() => setOverlay('pause')} data-tip="Меню и летопись (Esc)"><Icon name="menu" /></button>
           <MuteButton />
@@ -125,7 +126,7 @@ export function Hud() {
       <RelicPanel />
       <ShopPanel />
       <InventionPanel />
-      {shelf && !selectedId && !shopOpen && !invOpen && <RelicShelf onClose={() => setShelf(false)} />}
+      {shelf && <RelicShelf onClose={() => setShelf(false)} />}
       <TurnReport hidden={shelf} />
 
       <div className="hud-bottom">
@@ -167,6 +168,8 @@ function TurnReport({ hidden }: { hidden: boolean }) {
   const [open, setOpen] = useState(false);
   const key = `${g.turn}:${g.lastResult?.text ?? ''}`;
   const busy = useStore((s) => !!s.selectedId || s.shop || s.inv || !!s.relic);
+  // whoever opened something else has read the report: it does not come back to be closed again
+  useEffect(() => { if (busy || hidden) setHiddenKey(key); }, [busy, hidden]); // eslint-disable-line react-hooks/exhaustive-deps
   if (hidden || busy || hiddenKey === key || !g.lastSummary || g.queue.length || g.turn === 0 || trip) return null;
   const L = g.lastLedger;
   const sum = (xs: { v: number }[]) => xs.reduce((a, x) => a + x.v, 0);
@@ -304,6 +307,7 @@ function RelicPanel() {
   const r = useStore((s) => s.relic);
   const g = useStore((s) => s.game)!;
   const setRelic = useStore((s) => s.setRelic);
+  const setShelf = useStore((s) => s.setShelf);
   const act = useStore((s) => s.relicAct);
   const [confirm, setConfirm] = useState<null | 'sell' | 'gift'>(null);
   useEffect(() => setConfirm(null), [r?.id]);
@@ -316,6 +320,7 @@ function RelicPanel() {
   const inv = v.kind === 'invention';
   return (
     <Side onClose={() => setRelic(null)} className="relic-panel">
+      <button className="link back" onClick={() => setShelf(true)}>← Вся полка</button>
       <div className="modal-kicker">{inv ? 'Изобретение рода · реликвия' : 'Реликвия рода'}</div>
       <div className="relic-pic"><PropIcon name={RELIC_PROP[v.id] ?? 'chest'} size={96} /><h3>{v.name}</h3></div>
       <p>{v.desc}</p>

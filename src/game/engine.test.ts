@@ -191,7 +191,7 @@ describe('полное прохождение', () => {
       }
     }
     expect(kinds.complete).toBeGreaterThan(30); // random choices, random activities: most lines die out or scatter
-    expect(maxTurns).toBeLessThanOrEqual(ERAS.length * 40); // discoveries cost more now, and a purely random player spends three turns of four elsewhere
+    expect(maxTurns).toBeLessThanOrEqual(ERAS.length * 52); // one discovery a decade at a higher price, and a purely random player spends three turns of four elsewhere
   });
   it('бездействие в первой сцене убивает основателя и род угасает', () => {
     const s = resolveEvent(start(3), 2);

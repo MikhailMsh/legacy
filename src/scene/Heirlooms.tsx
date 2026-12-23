@@ -8,7 +8,7 @@ import { RELIC_PROP } from './relic-props';
 export interface ShelfItem { key: string; id: string; kind: 'heirloom' | 'invention'; name: string; year: number }
 const COLS = 6, Z0 = -0.75, STEP = 0.8, ROWS = [2.15, 1.1];
 /** Fits a model into its place: no wider than the step, no taller than the gap to the next board. */
-const fit = (n: string) => { const s = SIZE[n] ?? [1, 1, 1]; const w = Math.max(s[0], s[2]); return Math.min(0.62, (0.56 / w) * s[1]); };
+const fit = (n: string) => { const s = SIZE[n] ?? [1, 1, 1]; const w = Math.max(s[0], s[2]); return Math.min(0.62, (0.52 / w) * s[1]); };
 export const SHELF_PLACES = COLS * ROWS.length;
 
 export function FamilyShelf({ items, onPick }: { items: ShelfItem[]; onPick: (i: ShelfItem) => void }) {
@@ -21,12 +21,12 @@ export function FamilyShelf({ items, onPick }: { items: ShelfItem[]; onPick: (i:
   const rows = show.length > COLS ? ROWS : [ROWS[1]];
   return (
     <group>
-      {rows.map((y) => [0, 1].map((k) => <GltfProp key={y + '-' + k} name="shelf_A_big" p={[-4.72, y - 0.34, Z0 + STEP * (k ? 4 : 1)]} h={0.34} r={[0, Math.PI / 2, 0]} />))}
+      {rows.map((y) => [0, 1, 2].map((k) => <GltfProp key={y + '-' + k} name="shelf_A_big" p={[-4.76, y - 0.32, Z0 + STEP * (k * 2 + 0.5)]} h={0.32} r={[0, Math.PI / 2, 0]} />))}
       {show.map((it, i) => {
         const row = rows.length > 1 ? Math.floor(i / COLS) : 0; const col = i % COLS;
         const n = RELIC_PROP[it.id] ?? 'chest';
         return (
-          <group key={it.key} position={[-4.62, rows[row] + 0.01, Z0 + col * STEP]}
+          <group key={it.key} position={[-4.72, rows[row], Z0 + col * STEP]}
             onPointerOver={(e) => { e.stopPropagation(); setHover(it.key); document.body.style.cursor = 'pointer'; }}
             onPointerOut={() => { setHover(null); document.body.style.cursor = ''; }}
             onClick={(e) => { if (e.delta > 6) return; e.stopPropagation(); onPick(it); }}>

@@ -19,10 +19,15 @@ await page.evaluate(() => { const S = window.__legacy; const g = S.getState().ga
 await page.locator('[data-tour=inv]').click(); await page.locator('.side-body').evaluate((e) => e.scrollTo(0, 260)); await shot('inv');
 await page.getByText(/Отложить/).first().click(); await shot('inv2'); await page.locator('.side > .x').click();
 await page.locator('[data-tour=shop]').click(); await shot('shop'); await page.locator('.side > .x').click();
-await page.locator('[data-tour=shelf]').click(); await shot('shelf'); await page.locator('.side > .x').click();
+await page.locator('[data-tour=shelf]').click(); await shot('shelf'); await page.locator('.shelf-item').first().click(); await shot('relic'); await page.locator('.side > .x').click(); await page.waitForTimeout(500);
+console.log('после одного закрытия открыто окон:', await page.locator('.side, .report').count());
+await page.locator('[data-tour=inv]').click(); await page.keyboard.press('Escape'); await page.waitForTimeout(400); console.log('после Esc:', await page.locator('.side, .report, .modal').count());
+await page.locator('[data-tour=inv]').click(); await page.mouse.click(110, 600); await page.waitForTimeout(400); console.log('после щелчка мимо:', await page.locator('.side, .report').count());
 await page.locator('.party .fam').first().click(); await shot('char'); await page.locator('.side > .x').click();
 await page.locator('.slot.deed').first().click(); await shot('outfit');
 await page.locator('.outfit .btn.primary').click(); await page.locator('.advance').click(); await page.waitForTimeout(3200); await shot('veil');
 await page.waitForFunction(() => window.__legacy.getState().trip?.phase === 'place' && !window.__legacy.getState().veil, null, { timeout: 60000 }); await page.waitForTimeout(3500); await shot('place');
-await page.getByText('Осмотреться').click(); await page.getByText('Домой').click(); await page.waitForTimeout(3000); await shot('home');
+await page.getByText('Осмотреться').click(); await page.locator('.find-tag').nth(2).click(); await page.waitForFunction(() => window.__legacy.getState().spot, null, { timeout: 45000 }); await shot('card'); await page.locator('.find-choice:not(:disabled)').last().click(); await page.waitForTimeout(1200); await shot('act');
+await page.waitForFunction(() => window.__legacy.getState().outcome >= 0, null, { timeout: 20000 }); await shot('out'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+await page.getByText('Домой').click(); await page.waitForTimeout(3000); await shot('home');
 console.log(await page.evaluate(() => JSON.stringify([window.__legacy.getState().trip, !!window.__legacy.getState().game.visit])), errs.slice(0, 6)); await browser.close();

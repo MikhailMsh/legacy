@@ -197,7 +197,7 @@ export function StoryCard() {
   if (!story || !g || (trip && trip.phase !== 'back')) return null;
   const people = story.ids.map((id) => g.characters[id]).filter(Boolean);
   return (
-    <div className="modal-wrap dim">
+    <div className="modal-wrap dim" onClick={(e) => e.target === e.currentTarget && close()}>
       <div className="modal story-card" role="dialog" aria-label={story.title}>
         <div className="modal-kicker" style={{ justifyContent: 'center' }}>Летопись рода · год {g.year}</div>
         <h2>{story.title}</h2>
@@ -291,7 +291,7 @@ export function LossCard() {
   const left = people.length - dead;
   const title = dead && left ? 'Утраты рода' : dead ? (dead > 1 ? 'Род простился со своими' : `${people[0].c.name} ${people[0].c.sex === 'm' ? 'ушёл' : 'ушла'} из жизни`) : (left > 1 ? 'Они покинули дом' : `${people[0].c.name} ${people[0].c.sex === 'm' ? 'покинул' : 'покинула'} дом`);
   return (
-    <div className="modal-wrap dim loss-wrap">
+    <div className="modal-wrap dim loss-wrap" onClick={(e) => e.target === e.currentTarget && close()}>
       <div className="modal story-card loss-card" role="dialog" aria-label={title} style={{ zIndex: 60 }}>
         <div className="modal-kicker" style={{ justifyContent: 'center' }}>Летопись рода · год {g.year}</div>
         <h2>{title}</h2>
@@ -390,7 +390,7 @@ export function PlaceHud() {
     const key = (e: KeyboardEvent) => {
       const S = useStore.getState();
       if (S.outcome >= 0) { if (e.key === 'Enter' || e.code === 'Space') { e.preventDefault(); S.closeOutcome(); } return; }
-      if (S.spot && (e.key === '1' || e.key === '2')) S.decide(S.spot, +e.key - 1);
+      if (S.spot && ['1', '2', '3'].includes(e.key)) S.decide(S.spot, +e.key - 1);
       if (e.key === 'Escape' && S.spot) S.setSpot(null);
     };
     window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
@@ -468,12 +468,17 @@ export function PlaceHud() {
 }
 
 /** Between the house and a place: the screen blurs, footsteps cross it, «Загрузка». */
+// A real bare footprint (game-icons.net, CC BY 3.0), left foot; the right one is its mirror.
+const FOOT = 'M246.625 18.375c-11.817-.153-23.918 8.608-29.375 22.438c-6.716 17.02-.85 35.28 13.094 40.78c13.943 5.502 30.69-3.822 37.406-20.843c6.716-17.02.85-35.28-13.094-40.78a22.5 22.5 0 0 0-8.03-1.595zm74.75 15.938c-10.97.006-22.743 6.024-30.78 16.874c-12.25 16.534-11.2 38.06 2.342 48.094c13.544 10.035 34.44 4.754 46.688-11.78c12.25-16.534 11.2-38.06-2.344-48.094c-4.654-3.45-10.16-5.097-15.905-5.093zm67.25 37.53c-10.336-.127-21.542 4.263-30.47 12.907c-15.87 15.368-18.525 38.344-5.936 51.344c12.587 13 35.66 11.086 51.53-4.28c15.87-15.37 18.526-38.345 5.938-51.345c-5.508-5.69-13.024-8.527-21.063-8.626zm-156.438 32.063c-22.51-.28-44.378 6.893-63.5 24C107.65 182.513 48.192 261.012 28.28 386.97C5.023 534.1 186.257 507.523 168.313 428.936c-22.922-100.387 34.13-141.11 108-124.156c32.838 7.54 66.54-4.9 86-40.436c23.402-42.733-7.428-106.817-62.875-139.625c-21.61-12.79-44.74-20.534-67.25-20.814zM449.438 134c-10.52.022-21.654 2.82-32.093 8.625c-27.837 15.48-40.15 46.51-27.47 69.313c12.682 22.802 45.54 28.73 73.376 13.25s40.118-46.51 27.438-69.313c-7.926-14.252-23.717-21.91-41.25-21.875z';
+/** Someone walks across the screen from left to right, along a gently winding path. */
+const STEPS = Array.from({ length: 10 }, (_, i) => { const x = 50 + i * 69; const y = 65 + Math.sin(i * 0.75) * 9, slope = Math.cos(i * 0.75) * 6; return { x, y: y + (i % 2 ? 17 : -17), a: 90 + slope + (i % 2 ? 5 : -5), left: i % 2 === 0 }; });
 export function Veil() {
   const veil = useStore((s) => s.veil);
   if (!veil) return null;
   return (
     <div className="veil">
-      <div className="steps">{Array.from({ length: 6 }, (_, i) => <i key={i} className={i % 2 ? 'r' : 'l'} style={{ animationDelay: `${i * 0.22}s` }} />)}</div>
+      <svg className="steps" viewBox="0 0 720 130" aria-hidden>{STEPS.map((s, i) => (
+        <g key={i} transform={`translate(${s.x} ${s.y}) rotate(${s.a}) scale(${s.left ? 1 : -1} 1)`}><path className="foot" style={{ animationDelay: `${i * 0.26}s` }} d={FOOT} transform="scale(.1) rotate(-22) translate(-245 -270)" /></g>))}</svg>
       <div className="veil-text">Загрузка</div>
     </div>
   );

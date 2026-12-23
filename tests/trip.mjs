@@ -6,16 +6,18 @@ const page = await browser.newPage({ viewport: open ? { width: 1100, height: 620
 const errs = []; page.on('pageerror', (e) => errs.push(e.message)); page.on('console', (m) => /prop|Error/.test(m.text()) && errs.push(m.text().slice(0, 200)));
 for (const it of list.split(' ')) {
   await page.goto('http://127.0.0.1:5173/'); await page.waitForFunction(() => window.__legacy?.getState().loading >= 1 && window.__M, null, { timeout: 90000 });
-  const [era, land, weather] = it.split('.');
-  await page.evaluate(async ([era, land, weather]) => {
+  const [era, land, weather, finds] = it.split('.'); // optional 4th: ids joined by a comma
+  await page.evaluate(async ([era, land, weather, finds]) => {
     const S = window.__legacy, E = window.__E; let g = E.createGame(40 + era * 3 + land); g = E.chooseFounder(g, Object.keys(g.characters)[0]); g = E.resolveEvent(g, 0); g = { ...g, queue: [], year: 200, era, turn: 8, turnsInEra: 3, stats: { wealth: 160, knowledge: 60, honor: 50, unity: 70 }, tips: ['ask'], flags: { ...g.flags, noTutorial: true, lore: true, community: true } };
     const h = g.characters[g.headId]; h.birthYear = 165;
     [['Вера', 'f', 24, ['curious']], ['Ар', 'm', 30, ['brave']], ['Лада', 'f', 20, []]].forEach(([n, sex, a, tr], i) => { g.characters['t' + i] = { ...structuredClone(h), id: 't' + i, name: n, sex, birthYear: 200 - a, traits: tr, look: { ...h.look, hair: i, cloth: i + 1, style: i } }; });
     g = E.setPlan(E.chooseDeed(g, 'explore'), {}); g.deedPlan = { party: ['t0', 't1', 't2'], food: false, arms: false, gifts: false };
     g = E.advanceTurn(g); g = { ...g, queue: [], visit: { ...g.visit, land, weather, party: ['t0', 't1', 't2'].filter((x) => g.characters[x].status === 'alive'), lead: 't0' } };
+    if (finds) g.visit.finds = finds.split(',');
+    await window.__pack?.(era);
     const L = E.LANDS[era][land]; await window.__M.preloadProps([...L.far, ...L.trees, ...L.small, 'hex_grass', 'hex_river_A', 'hex_road_A', ...g.visit.finds.flatMap((id) => E.findOf(g.visit, id).parts.map((p) => p[0]))]);
     S.setState({ screen: 'game', overlay: null, story: null, losses: [], spot: null, walk: null, acting: null, outcome: -1, game: g, trip: { phase: 'place', ids: g.visit.party, name: '', era } });
-  }, [+era, +land, weather]);
+  }, [+era, +land, weather, finds]);
   await page.waitForTimeout(5000);
   await page.screenshot({ path: `tests/shots/${tag}${era}${land}.jpg`, quality: 84 }); console.log(it, await page.evaluate(() => JSON.stringify(window.__gl.info.render)));
   if (open) { await page.evaluate(() => window.__legacy.getState().updateSettings({ quality: 'low' }));
