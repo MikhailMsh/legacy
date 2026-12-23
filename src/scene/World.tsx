@@ -9,6 +9,7 @@ import { ERAS, FOCUS_STAT, STAT_NAMES } from '../game/data/core';
 import { ageOf, hasFire, livingBlood, lockHint, unlockedFocus } from '../game/engine';
 import type { FocusKind } from '../game/types';
 import { EraRoom, StationCtx, type StationApi } from './rooms';
+import { PlaceScene } from './places';
 import { LAYOUTS } from './layout';
 import { CharacterModel, releaseSpots } from './Character';
 import { Heirlooms, InventionShelf } from './Heirlooms';
@@ -53,7 +54,30 @@ function CameraRig({ interactive }: { interactive: boolean }) {
     window.addEventListener('keydown', d); window.addEventListener('keyup', u);
     return () => { window.removeEventListener('keydown', d); window.removeEventListener('keyup', u); };
   }, []);
+  const diveAt = useStore((s) => s.dive);
+  if (import.meta.env.DEV) (window as unknown as { __cam: THREE.Camera }).__cam = camera;
+  const diving = useRef(-1);
+  useEffect(() => { if (diveAt) diving.current = 0; }, [diveAt]);
   useFrame((_, dt) => {
+    // FPV dive: the camera falls from high above, swings round and settles on the stage with a small overshoot
+    if (diving.current >= 0) {
+      diving.current += Math.min(dt, 0.05);
+      const p = Math.min(1, diving.current / 1.7);
+      const e = 1 - Math.pow(1 - p, 3);
+      const pol = THREE.MathUtils.lerp(0.12, POLAR, e);
+      const az = AZ0 + (1 - e) * 1.4;
+      const tgt = controls.current?.target ?? new THREE.Vector3(0, 1, 0);
+      if (p < 0.02 && controls.current) controls.current.target.set(0, 1, 0);
+      camera.position.set(tgt.x + Math.sin(pol) * Math.sin(az) * DIST, tgt.y + Math.cos(pol) * DIST, tgt.z + Math.sin(pol) * Math.cos(az) * DIST);
+      camera.up.set(Math.sin((1 - e) * 0.5) * 0.6, 1, 0).normalize();
+      camera.lookAt(tgt);
+      const cam = camera as THREE.OrthographicCamera;
+      const back = 1 + 2.2 * Math.pow(p - 1, 3) + 1.2 * Math.pow(p - 1, 2);
+      cam.zoom = base.current * (0.3 + 0.7 * back);
+      cam.updateProjectionMatrix();
+      if (p >= 1) { diving.current = -1; camera.up.set(0, 1, 0); camera.lookAt(tgt); cam.zoom = base.current; cam.updateProjectionMatrix(); controls.current?.update(); }
+      return;
+    }
     if (interactive) {
       const c = controls.current; if (!c) return;
       const k = keys.current; const sp = dt * 6;
@@ -137,8 +161,11 @@ function Diorama({ interactive }: { interactive: boolean }) {
   const setRelic = useStore((s) => s.setRelic);
   const setFocus = useStore((s) => s.setFocus);
   const showToast = useStore((s) => s.showToast);
-  const era = game?.era ?? 0;
+  const inPlace = useStore((s) => s.trip?.phase === 'place' && !!s.game?.visit);
+  const era = (game?.era ?? 0) + (inPlace ? 100 : 0); // 100+ = the place beyond the house
   const [shown, setShown] = useState(era);
+  const place = shown >= 100;
+  const roomEra = shown % 100;
   const [leaving, setLeaving] = useState(false);
   const [hovered, setHovered] = useState<FocusKind | null>(null);
   const roomRef = useRef<THREE.Group>(null);
@@ -150,6 +177,7 @@ function Diorama({ interactive }: { interactive: boolean }) {
 
   useEffect(() => {
     if (era === shown) return;
+    if ((era >= 100) !== (shown >= 100) && era % 100 === shown % 100) { setShown(era); t.current = 99; return; } // house <-> place: swapped under the veil
     setLeaving(true); lt.current = 0; ringT.current = 0;
     const id = setTimeout(() => { setShown(era); setLeaving(false); t.current = 0; ringT.current = 0; }, 1400);
     return () => clearTimeout(id);
@@ -204,15 +232,16 @@ function Diorama({ interactive }: { interactive: boolean }) {
   return (
     <StationCtx.Provider value={api}>
       <group ref={roomRef}>
-        <EraRoom key={shown} era={shown} pr={{
+        {place && <PlaceScene key={shown} era={roomEra} />}
+        {!place && <EraRoom key={shown} era={shown} pr={{
           fire: game ? hasFire(game) : true,
           turn: game?.turn ?? 9,
           married: game ? Object.values(game.characters).some((c) => c.spouseId) : true,
           kids: game ? livingBlood(game).length > 1 : true,
           did: game && game.era === 0 && game.phase !== 'setup' ? { craft: !!game.flags.did_craft, lore: !!game.flags.lore, community: !!game.flags.community } : { craft: true, lore: true, community: true },
-        }} />
-        {game && <Heirlooms key={'h' + shown} owned={game.heirlooms} onPick={(h) => interactive && setRelic(h)} />}
-        {game && !leaving && <InventionShelf key={'i' + shown} items={relics(game).filter((r) => r.kind === 'invention')} onPick={(id) => interactive && setRelic({ kind: 'invention', id })} />}
+        }} />}
+        {game && !place && <Heirlooms key={'h' + shown} owned={game.heirlooms} onPick={(h) => interactive && setRelic(h)} />}
+        {game && !leaving && !place && <InventionShelf key={'i' + shown} items={relics(game).filter((r) => r.kind === 'invention')} onPick={(id) => interactive && setRelic({ kind: 'invention', id })} />}
       </group>
       {leaving && <Sparkles count={260} scale={[12, 8, 12]} position={[0, 3, 0]} size={8} speed={3.5} color="#ffe2a8" />}
       <mesh ref={ringRef} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.3, 0]} visible={false}>
@@ -220,11 +249,11 @@ function Diorama({ interactive }: { interactive: boolean }) {
         <meshBasicMaterial color="#ffd77a" transparent opacity={0} toneMapped={false} depthWrite={false} blending={THREE.AdditiveBlending} />
       </mesh>
 
-      {game && !leaving && chars.slice(0, 18).map((c) => (
-        <CharacterModel key={c.id} c={c} age={ageOf(game, c)} era={shown} focus={game.focus} isHead={c.id === game.headId}
+      {game && !leaving && (place ? chars.filter((c) => game.visit?.party.includes(c.id)) : chars.slice(0, 18)).map((c) => (
+        <CharacterModel key={c.id} c={c} age={ageOf(game, c)} era={roomEra} focus={game.focus} isHead={c.id === game.headId}
           selected={c.id === selectedId} onPick={(id) => interactive && select(id)} />
       ))}
-      {game && <StationRings era={shown} focus={game.focus} hovered={hovered} interactive={interactive && !leaving} />}
+      {game && !place && <StationRings era={shown} focus={game.focus} hovered={hovered} interactive={interactive && !leaving} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.7, 0]} onClick={() => interactive && select(null)} visible={false}><planeGeometry args={[80, 80]} /></mesh>
     </StationCtx.Provider>
   );

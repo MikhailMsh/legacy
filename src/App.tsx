@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from './store';
 import { World } from './scene/World';
 import { Hud, MuteButton } from './ui/Hud';
-import { LossCard, QueueModal, StoryCard, TimeWarp, TipCard, TravelCard } from './ui/Modals';
+import { LossCard, QueueModal, StoryCard, TimeWarp, TipCard, TravelCard, PlaceHud, Veil } from './ui/Modals';
 import { About, Chronicle, Ending, FamilyTree, Intro, MainMenu, NewGame, Pause, Settings, Runs } from './ui/Screens';
 import { FOCUS_ORDER } from './game/data/core';
 import { audio } from './audio/audio';
@@ -80,6 +80,8 @@ export default function App() {
       {overlay === 'about' && <About />}
       {overlay === 'runs' && <Runs />}
       <TravelCard />
+      {inGame && <PlaceHud />}
+      <Veil />
       {overlay === 'intro' && <Intro />}
       <TimeWarp />
       {!(inGame && !ended) && <MuteButton floating />}

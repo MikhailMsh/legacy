@@ -72,7 +72,7 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
   const height = 1.75 * look.scale;
 
   const glowing = useStore((x) => !!x.fx && x.fx.ids.includes(c.id));
-  const st = useRef({ trip: 'none' as 'none' | 'leaving' | 'gone' | 'returning', target: null as XZ | null, spot: '', wait: Math.random() * 2, phase: Math.random() * 10, face: 0, atStation: null as FocusKind | null, layoutEra: -1, focus });
+  const st = useRef({ trip: 'none' as 'none' | 'leaving' | 'gone' | 'returning', visited: false, target: null as XZ | null, spot: '', wait: Math.random() * 2, phase: Math.random() * 10, face: 0, atStation: null as FocusKind | null, layoutEra: -1, focus });
 
   useEffect(() => () => { positions.delete(c.id); }, [c.id]);
   // load & attach the rigged model
@@ -119,7 +119,9 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
     const onTrip = !!tr && tr.ids.includes(c.id);
     if (onTrip && tr!.phase === 'out' && s.trip === 'none') { s.trip = 'leaving'; s.target = DOOR; s.atStation = null; s.wait = 0; }
     if (onTrip && tr!.phase === 'away' && s.trip !== 'gone') { s.trip = 'gone'; g.visible = false; g.position.set(DOOR[0], 0, DOOR[1]); }
-    if (onTrip && tr!.phase === 'back' && s.trip !== 'returning' && s.trip !== 'none') {
+    if (onTrip && tr!.phase === 'place' && s.trip !== 'none') { s.trip = 'none'; s.visited = true; g.visible = true; g.position.set(L.wander[0][0], 0, L.wander[0][1] + Math.random()); s.target = null; }
+    if (onTrip && tr!.phase === 'back' && s.trip !== 'returning' && (s.trip !== 'none' || s.visited)) {
+      s.visited = false;
       s.trip = 'returning'; g.visible = true; g.position.set(DOOR[0], 0, DOOR[1]);
       s.target = L.wander[Math.floor(Math.random() * L.wander.length)]; s.atStation = null; s.wait = 0;
     }

@@ -7,6 +7,7 @@ import {
   MAX_TRADITIONS, MAX_TURNS_IN_ERA, MIN_TURNS_IN_ERA, NAMES, STAT_NAMES, TRADITIONS, TRAITS, YEARS_PER_TURN,
 } from './data/core';
 import { EVENTS, EVENT_MAP, eventDef } from './data/events';
+import { PLACES } from './data/places';
 import { needsMet } from './needs';
 import { INV, INVENTIONS, KEY_INVENTION, PREP_INVENTIONS, effectText, type InventionDef, type InventionEffect } from './data/inventions';
 
@@ -245,7 +246,8 @@ export function upkeep(s: GameState) {
   return Math.round(n * 1.2 * diff(s).upkeep * invMult(s, 'upkeep') * (1 - 0.08 * houseLevel(s)));
 }
 
-export function canAdvance(s: GameState) { return s.phase === 'play' && s.queue.length === 0; }
+export function canAdvance(s: GameState) {
+  if (s.visit) return false; return s.phase === 'play' && s.queue.length === 0; }
 
 function deathChance(s: GameState, c: Character): number {
   const a = ageOf(s, c);
@@ -1739,6 +1741,15 @@ function doDeed(s: GameState, k: DeedKind, lines: string[]) {
   // explore: a journey with an uncertain end
   const party = explorers(s);
   const names = party.map((x) => x.name).join(' и ');
+  const place = PLACES[s.era];
+  const seen = s.placesSeen?.[s.era] ?? [];
+  if (place && seen.length < place.spots.length) {
+    s.visit = { era: s.era, party: party.map((x) => x.id), picks: Math.min(2, place.spots.length - seen.length), log: [] };
+    const text = `${names} дошли до места «${place.name}».`;
+    lines.push(`${name}: ${text}`);
+    s.lastDeed = { kind: k, name, text, ok: true, ids: party.map((x) => x.id), year: s.year };
+    return;
+  }
   const r = rand(s);
   const danger = 0.12 * diff(s).risk;
   let text: string; let ok = true;
@@ -1754,4 +1765,50 @@ function doDeed(s: GameState, k: DeedKind, lines: string[]) {
   else { addStat(s, 'unity', 3); text = 'Вернулись ни с чем, но с рассказами на всю зиму: +3 единства.'; }
   lines.push(`${name}: ${names} — ${text}`);
   s.lastDeed = { kind: k, name, text: `${names}. ${text}`, ok, ids: party.map((x) => x.id), year: s.year };
+}
+
+
+// ───────── Places beyond the house ─────────
+export { PLACES };
+export function spotOpen(s: GameState, id: string) { return !!s.visit && s.visit.picks > 0 && !(s.placesSeen?.[s.visit.era] ?? []).includes(id); }
+/** The party looks at one spot of the place and makes one choice there. */
+export function visitSpot(prev: GameState, spotId: string, i: number): GameState {
+  if (!spotOpen(prev, spotId)) return prev;
+  const s = structuredClone(prev);
+  const v = s.visit!;
+  const spot = PLACES[v.era].spots.find((x) => x.id === spotId)!;
+  const ch = spot.choices[i]; if (!ch) return prev;
+  for (const [k, n] of Object.entries(ch.cost ?? {}) as [StatKey, number][]) if (s.stats[k] < n) return prev;
+  for (const [k, n] of Object.entries(ch.cost ?? {}) as [StatKey, number][]) addStat(s, k, -n, `Поход: ${spot.name}`);
+  const party = v.party.map((id) => s.characters[id]).filter((c) => c && c.status === 'alive');
+  let text = ch.result;
+  const hit = ch.risk && rand(s) < ch.risk.p * diff(s).risk;
+  if (hit && ch.risk) {
+    text = ch.risk.result;
+    const who = party.length ? pick(s, party) : undefined;
+    if (ch.risk.harm === 'fine' && ch.risk.fine) addStat(s, 'wealth', -Math.min(s.stats.wealth, ch.risk.fine), `Поход: ${spot.name}`);
+    if (ch.risk.harm === 'wound' && who) { if (!who.traits.includes('frail')) who.traits.push('frail'); text += ` ${who.name} вернул${who.sex === 'm' ? 'ся' : 'ась'} с раной.`; }
+    if (ch.risk.harm === 'death' && who) { text += ` ${who.name} не вернул${who.sex === 'm' ? 'ся' : 'ась'}.`; killCharacter(s, who, 'погиб' + (who.sex === 'm' ? '' : 'ла') + ` в пути: ${spot.name}`); v.party = v.party.filter((id) => id !== who.id); }
+  } else {
+    for (const [k, n] of Object.entries(ch.eff ?? {}) as [StatKey, number][]) addStat(s, k, n, `Поход: ${spot.name}`);
+    if (ch.relic) {
+      const free = unownedRelics(s);
+      if (free.length) { const rid = pick(s, free); s.heirlooms.push({ id: rid, year: s.year, era: s.era, by: party[0]?.name ?? 'род' }); text += ` («${HEIRLOOMS[rid].name}»)`; }
+      else { addStat(s, 'wealth', 10); text += ' Полка полна — продали за 10 достатка.'; }
+    }
+  }
+  s.placesSeen = { ...(s.placesSeen ?? {}), [v.era]: [...(s.placesSeen?.[v.era] ?? []), spotId] };
+  v.picks -= 1;
+  v.log.push({ spot: spot.name, label: ch.label, text, ok: !hit });
+  s.decisions = [...(s.decisions ?? []), { year: s.year, era: s.era, title: `${PLACES[v.era].name}: ${spot.name}`, label: ch.label, d: {} }].slice(-60);
+  log(s, `${PLACES[v.era].name}, ${spot.name}: ${text}`, 'event');
+  return s;
+}
+export function endVisit(prev: GameState): GameState {
+  if (!prev.visit) return prev;
+  const s = structuredClone(prev);
+  const v = s.visit!;
+  if (s.lastDeed) s.lastDeed = { ...s.lastDeed, text: v.log.length ? v.log.map((x) => `${x.spot}: ${x.text}`).join(' ') : `${s.lastDeed.text} Вернулись, ничего не тронув.` };
+  s.visit = undefined;
+  return s;
 }

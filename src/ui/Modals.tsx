@@ -4,7 +4,7 @@ import * as E from '../game/engine';
 import { INV, INVENTIONS } from '../game/data/inventions';
 import { eventDef } from '../game/data/events';
 import { ERAS, ERA_GOALS, FOCUS_STAT, HEIRLOOMS, STAT_NAMES, TRAITS } from '../game/data/core';
-import type { GameState, Pending } from '../game/types';
+import type { GameState, Pending, StatKey } from '../game/types';
 import { Portrait } from './icons';
 import { ageWord } from '../scene/Character';
 
@@ -358,6 +358,84 @@ export function TravelCard() {
           </div>
         </div>
       )}
+    </div>
+  );
+}
+
+const fx = (o?: Partial<Record<StatKey, number>>, sign = 1) => Object.entries(o ?? {}).map(([k, n]) => `${sign * (n as number) > 0 ? '+' : '−'}${Math.abs(n as number)} ${STAT_NAMES[k as StatKey].toLowerCase()}`);
+/** On the road: the place's banner, its spots and the way home. */
+export function PlaceHud() {
+  const g = useStore((s) => s.game);
+  const trip = useStore((s) => s.trip);
+  const spot = useStore((s) => s.spot);
+  const setSpot = useStore((s) => s.setSpot);
+  const apply = useStore((s) => s.apply);
+  const goHome = useStore((s) => s.goHome);
+  const [shown, setShown] = useState<number>(-1); // index in the visit log whose result is on screen
+  const v = g?.visit;
+  // a reload in the middle of a visit: bring the view back to the place
+  useEffect(() => {
+    if (v && !trip) useStore.setState({ trip: { phase: 'place', ids: v.party, name: E.DEED_NAMES.explore[v.era], era: v.era } });
+  }, [v, trip]);
+  useEffect(() => { document.body.classList.toggle('in-place', trip?.phase === 'place'); return () => document.body.classList.remove('in-place'); }, [trip?.phase]);
+  if (!g || !v || trip?.phase !== 'place') return null;
+  const place = E.PLACES[v.era];
+  const sp = spot ? place.spots.find((x) => x.id === spot) : undefined;
+  const last = shown >= 0 ? v.log[shown] : undefined;
+  return (
+    <>
+      <div className="place-banner panel">
+        <div className="modal-kicker">{E.DEED_NAMES.explore[v.era]}</div>
+        <h2 className="era-font" data-era={v.era}>{place.name}</h2>
+        <p>{place.intro}</p>
+        <div className="place-row">
+          <span>{v.picks > 0 ? `Можно осмотреть ещё: ${v.picks}` : 'Пора домой'}</span>
+          <button className={'btn' + (v.picks === 0 ? ' primary' : '')} onClick={goHome}>Вернуться домой</button>
+        </div>
+      </div>
+      {sp && !last && (
+        <div className="modal-wrap dim">
+          <div className="modal story-card spot-card">
+            <div className="modal-kicker">{place.name}</div>
+            <h2>{sp.icon} {sp.name}</h2>
+            <p className="story">{sp.text}</p>
+            <div className="choices">
+              {sp.choices.map((c, i) => {
+                const short = Object.entries(c.cost ?? {}).some(([k, n]) => g.stats[k as StatKey] < (n as number));
+                const tags = [...fx(c.cost, -1), ...fx(c.eff), ...(c.relic ? ['реликвия'] : []), ...(c.risk ? ['риск'] : [])];
+                return (
+                  <button key={i} className="choice" disabled={short} onClick={() => { apply((s) => E.visitSpot(s, sp.id, i), 'click'); setShown(v.log.length); }}>
+                    <b>{c.label}</b>
+                    <span className="effects">{tags.map((t) => <em key={t} className={t.startsWith('−') || t === 'риск' ? 'neg' : 'pos'}>{t}</em>)}{short && <em className="neg">не хватает</em>}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="modal-actions"><button className="btn ghost" onClick={() => setSpot(null)}>Не сейчас</button></div>
+          </div>
+        </div>
+      )}
+      {last && (
+        <div className="modal-wrap dim">
+          <div className="modal story-card spot-card">
+            <div className="modal-kicker">{last.spot} · {last.label}</div>
+            <p className={'story ' + (last.ok ? '' : 'bad')}>{last.text}</p>
+            <div className="modal-actions"><button className="btn primary" autoFocus onClick={() => { setShown(-1); setSpot(null); }}>Дальше</button></div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Between the house and a place: the screen blurs, footsteps cross it, «Загрузка». */
+export function Veil() {
+  const veil = useStore((s) => s.veil);
+  if (!veil) return null;
+  return (
+    <div className="veil">
+      <div className="steps">{Array.from({ length: 6 }, (_, i) => <i key={i} className={i % 2 ? 'r' : 'l'} style={{ animationDelay: `${i * 0.22}s` }} />)}</div>
+      <div className="veil-text">Загрузка</div>
     </div>
   );
 }

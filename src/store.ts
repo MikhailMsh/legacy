@@ -64,9 +64,14 @@ interface Store {
   toast: string | null;
   story: { title: string; text: string; ids: string[]; chips: { text: string; good: boolean }[] } | null;
   warp: { from: number; to: number; key: number } | null;
-  trip: { phase: 'out' | 'away' | 'back'; ids: string[]; name: string; text?: string; ok?: boolean; era: number } | null;
+  trip: { phase: 'out' | 'away' | 'place' | 'back'; ids: string[]; name: string; text?: string; ok?: boolean; era: number } | null;
   fx: { ids: string[]; kind: 'teach' | 'build'; until: number } | null;
   endTrip: () => void;
+  spot: string | null;
+  veil: boolean;
+  dive: number;
+  goHome: () => void;
+  setSpot: (id: string | null) => void;
   loading: number;
   closeStory: () => void;
   hasSave: boolean;
@@ -115,6 +120,16 @@ export const useStore = create<Store>((set, get) => ({
   warp: null,
   trip: null,
   fx: null,
+  spot: null,
+  veil: false,
+  dive: 0,
+  goHome: () => {
+    // blurred road with footsteps, then the house comes back with a dive of the camera
+    set({ veil: true, spot: null });
+    setTimeout(() => get().endTrip(), 500);
+    setTimeout(() => set({ veil: false, dive: performance.now() }), 1700);
+  },
+  setSpot: (id) => set({ spot: id }),
   loading: 0,
   closeStory: () => { audio.sfx('click'); set({ story: null }); },
   hasSave: !!loadGame(),
@@ -173,7 +188,11 @@ export const useStore = create<Store>((set, get) => ({
         get().advanceNow(focus);
         const n = get().game; const d = n?.lastDeed;
         const t = get().trip;
-        if (t) set({ trip: { ...t, phase: 'away', text: d?.text, ok: d?.ok } });
+        if (t && n?.visit) {
+          set({ veil: true });
+          setTimeout(() => set({ trip: { ...t, phase: 'place', text: d?.text, ok: d?.ok } }), 400);
+          setTimeout(() => set({ veil: false, dive: performance.now() }), 1800);
+        } else if (t) set({ trip: { ...t, phase: 'away', text: d?.text, ok: d?.ok } });
       }, 2600);
       return;
     }
@@ -198,6 +217,7 @@ export const useStore = create<Store>((set, get) => ({
   },
   endTrip: () => {
     const t = get().trip; if (!t) return;
+    if (get().game?.visit) set({ game: E.endVisit(get().game!) });
     const g = get().game;
     const back = t.ids.filter((id) => g?.characters[id]?.status === 'alive');
     set({ trip: { ...t, phase: 'back', ids: back } });

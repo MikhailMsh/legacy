@@ -518,3 +518,31 @@ body { font-size: 14px; }
 .travel-text { padding: 14px 20px 18px; text-align: center; }
 .travel-text p { min-height: 46px; font-size: 16px; line-height: 1.45; margin: 6px 0 14px; opacity: .6; transition: opacity .5s; }
 .travel-text p.show { opacity: 1; }
+
+/* The place beyond the house */
+body.in-place .panel.actions, body.in-place .deed-bar, body.in-place .turn-report, body.in-place .family-strip, body.in-place .relic-shelf { display: none !important; }
+.place-banner { position: fixed; left: 50%; top: 86px; z-index: 6; transform: translateX(-50%); width: min(520px, 92vw); text-align: center; padding: 12px 18px; animation: tvin .6s ease; }
+.place-banner h2 { margin: 2px 0 4px; font-size: 34px; color: var(--gold-2); }
+.place-banner p { margin: 0 0 10px; color: var(--ink-dim); }
+.place-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 14px; }
+.spot-tag { display: flex; align-items: center; gap: 6px; white-space: nowrap; background: rgba(27, 20, 12, .88); color: var(--ink); border: 1px solid var(--gold-dim); border-radius: 99px; padding: 4px 12px 4px 8px; font: 600 14px var(--sans, inherit); cursor: pointer; box-shadow: 0 4px 14px rgba(0,0,0,.45); transition: transform .2s; }
+.spot-tag:hover { transform: scale(1.08); border-color: var(--gold); }
+.spot-tag i { font-style: normal; font-size: 17px; }
+.spot-tag.done { opacity: .5; cursor: default; border-color: var(--line); }
+.spot-card .story.bad { color: #f0b0a0; }
+
+/* Loading veil between the house and a place */
+.veil { position: fixed; inset: 0; z-index: 80; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; backdrop-filter: blur(14px) saturate(.8); -webkit-backdrop-filter: blur(14px) saturate(.8); background: rgba(14, 10, 6, .45); animation: veilin .35s ease; }
+@keyframes veilin { from { opacity: 0; backdrop-filter: blur(0); } }
+.steps { position: relative; width: 300px; height: 70px; }
+.steps i { position: absolute; width: 16px; height: 26px; opacity: 0; animation: step 1.4s ease-in-out infinite; }
+.steps i::before { content: ''; position: absolute; inset: 6px 2px 0 2px; border-radius: 45% 45% 40% 40%; background: rgba(255, 226, 170, .85); }
+.steps i::after { content: ''; position: absolute; left: 3px; top: 0; width: 10px; height: 5px; border-radius: 50%; background: rgba(255, 226, 170, .85); }
+.steps i.l { top: 8px; } .steps i.r { top: 36px; }
+.steps i:nth-child(1) { left: 0; } .steps i:nth-child(2) { left: 50px; } .steps i:nth-child(3) { left: 100px; } .steps i:nth-child(4) { left: 150px; } .steps i:nth-child(5) { left: 200px; } .steps i:nth-child(6) { left: 250px; }
+.steps i { transform: rotate(90deg); }
+@keyframes step { 0% { opacity: 0; } 15% { opacity: 1; } 60% { opacity: .7; } 100% { opacity: 0; } }
+.veil-text { font-family: var(--serif); font-size: 30px; letter-spacing: .3em; color: var(--gold-2); text-transform: uppercase; animation: veilpulse 1.2s ease-in-out infinite alternate; }
+.veil-text::after { content: '…'; }
+@keyframes veilpulse { to { opacity: .55; } }
+.spot-card .effects { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; } .spot-card .effects em { font-style: normal; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: rgba(120,180,90,.16); color: #bfe3a5; } .spot-card .effects em.neg { background: rgba(200,80,60,.16); color: #f0b0a0; } .spot-card .choice { display: flex; flex-direction: column; align-items: flex-start; }

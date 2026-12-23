@@ -120,6 +120,8 @@ export interface GameState {
   deed?: 'explore' | 'build' | 'teach';
   lastDeed?: { kind: 'explore' | 'build' | 'teach'; name: string; text: string; ok: boolean; ids: string[]; year: number };
   house?: Record<number, number>;
+  visit?: { era: number; party: string[]; picks: number; log: { spot: string; label: string; text: string; ok: boolean }[] };
+  placesSeen?: Record<number, string[]>;
   decisions?: { year: number; era: number; title: string; label: string; d: Partial<Record<StatKey, number>>; lost?: number }[];
   tips?: string[];   // explanations already shown
   eraTurns: number[]; // turns spent in each era

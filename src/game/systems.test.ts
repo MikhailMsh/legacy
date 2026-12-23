@@ -382,3 +382,34 @@ describe('дела десятилетия', () => {
     expect(seen).toBeGreaterThan(0);
   });
 });
+
+describe('места за пределами дома', () => {
+  it('поход приводит в место эпохи: два осмотра, потом домой', () => {
+    let done = 0;
+    for (const seed of [81, 82, 83, 84, 85, 86]) {
+      let s = clear(begin(seed));
+      s = { ...s, turn: 3, stats: { ...s.stats, wealth: 200 } };
+      for (let i = 0; i < 6 && !E.deedStatus(s, 'explore').ok; i++) s = clear(E.advanceTurn(s));
+      if (!E.deedStatus(s, 'explore').ok) continue;
+      s = E.advanceTurn(E.chooseDeed(s, 'explore'));
+      expect(s.visit).toBeTruthy();
+      expect(E.canAdvance(s)).toBe(false);
+      const spots = E.PLACES[s.era].spots;
+      s = E.visitSpot(s, spots[0].id, 1);
+      s = E.visitSpot(s, spots[1].id, 0);
+      expect(s.visit!.picks).toBe(0);
+      expect(E.visitSpot(s, spots[2].id, 0)).toBe(s);
+      expect(s.visit!.log.length).toBe(2);
+      s = E.endVisit(s);
+      expect(s.visit).toBeUndefined();
+      expect(s.lastDeed!.text.length).toBeGreaterThan(10);
+      // the third spot is left for the next journey; after it the road gives ordinary finds
+      done++;
+    }
+    expect(done).toBeGreaterThan(0);
+  });
+  it('у каждой эпохи есть место с тремя точками по два выбора', () => {
+    expect(E.PLACES.length).toBe(7);
+    for (const p of E.PLACES) { expect(p.spots.length).toBe(3); for (const sp of p.spots) expect(sp.choices.length).toBe(2); }
+  });
+});
