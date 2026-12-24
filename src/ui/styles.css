@@ -710,3 +710,4 @@ body.in-place .hud { display: none; }
 .menu-buttons { width: 100%; } .menu-buttons .btn { width: 100%; } .modal:has(> .menu-buttons) > h2 { text-align: center; }
 .studio { text-align: center; padding: 6px 0 16px; border-bottom: 1px solid var(--line); margin-bottom: 14px; } .studio h3 { margin: 0; font-size: 30px; } .studio p { margin: 6px 0 0; }
 @media (hover: none) { .forecast { display: none; } }
+.studio a { color: var(--gold-2); font-weight: 600; } .studio h3 { font-size: 38px; }
