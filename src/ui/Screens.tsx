@@ -312,7 +312,7 @@ export function About() {
 }
 
 /** Who made the game. The Telegram line appears as soon as the name is filled in. */
-export const AUTHOR = { studio: 'Mishmesh', name: 'Mikhail Mesh', telegram: 'getitgotit' };
+export const AUTHOR = { studio: 'Productista Playground', name: 'Mikhail Mesh', telegram: 'getitgotit' };
 export const CREDITS: { who: string; what: string }[] = [
   { who: 'Kay Lousberg (KayKit)', what: 'Герои, движения, мебель, дома, лес и земля. Лицензия CC0.' },
   { who: 'vinish.dev', what: '3D-модели зверей, лодок, техники и утвари (https://vinish.dev/free-3d-models/), CC BY 4.0. Упрощены и перекрашены.' },
