@@ -1,4 +1,6 @@
 import { OMEN_NAME } from '../game/data/omens';
+import { HOMES } from '../game/data/homes';
+import { modText } from '../game/data/fate';
 import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { useStore } from '../store';
@@ -90,14 +92,13 @@ export function Hud() {
         <div className="left-col">
           <div className="panel crest" data-era={g.era} data-tour="crest" data-tip={lawTip}>
             <div className="crest-emblem"><Icon name="crown" size={20} /></div>
-            <div className="crest-main" data-tip={E.lawList(g).length ? `Законы рода: ${E.lawList(g).map((l) => `«${l.name}» (${l.text})`).join('; ')}` : undefined}>
+            <div className="crest-main" data-tip={E.lawList(g).length || g.home ? `${g.home ? `Живём ${HOMES[g.home].at}: ${modText(HOMES[g.home].mod)}. ` : ''}Законы рода: ${E.lawList(g).map((l) => `«${l.name}» (${l.text})`).join('; ')}` : undefined}>
               <FamilyName text={E.familyTitle(g)} era={g.era} />
-              <div className="crest-sub">{era.name} · год {g.year}{g.flags.plague && g.era === 3 ? ' · идёт мор' : ''}{g.era === 5 && g.market !== undefined ? ` · рынок: ${['обвал', 'спад', 'ровно', 'рост', 'бум'][g.market + 2]}` : ''}</div>
+              <div className="crest-sub">{era.name} · год {g.year}{g.home && g.era > 0 ? ` · ${HOMES[g.home].at}` : ''}{g.flags.plague && g.era === 3 ? ' · идёт мор' : ''}{g.era === 5 && g.market !== undefined ? ` · рынок: ${['обвал', 'спад', 'ровно', 'рост', 'бум'][g.market + 2]}` : ''}</div>
             </div>
           </div>
           <div className="goal" data-tour="goal" data-tip={`${prog.label}${g.era < 6 ? ` Дальше: «${ERAS[g.era + 1].name}».` : ''}`}>
             <div className="era-progress"><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? <>{es.keyBy === 'family' ? '✓ ' : ''}{es.keyName}<em>{es.turns < es.minTurns ? `ещё ${es.minTurns - es.turns} ход.` : es.keyBy === 'family' ? 'готово' : 'изобретите'}</em></> : g.flags.noAI ? 'Технология будущего' : 'Искусственный разум'}</span></div>
-            {g.omen && (() => { const need = E.omenNeed(g), ok = g.stats[g.omen.stat] >= need, left = Math.max(1, g.omen.at - g.turn); return <div data-tour="omen" className={'omen' + (ok ? ' ok' : '')} data-tip={`Надвигается: «${OMEN_NAME(g.omen.stat, g.era)}». Чтобы выстоять, нужно ${need} (${STAT_NAMES[g.omen.stat].toLowerCase()}), сейчас ${Math.round(g.stats[g.omen.stat])}. Не хватит — рисковать жизнью или терпеть.`}><StatIcon k={g.omen.stat} size={16} /><b>{OMEN_NAME(g.omen.stat, g.era)}</b><em>{Math.round(g.stats[g.omen.stat])}/{need}</em><span>{`через ${E.yearsText(left * E.stepOf(g))}`}</span></div>; })()}
             <Fate g={g} />
             {g.eraReady && <button data-tour="era" className="btn primary era-go" disabled={blocked} onClick={() => act(E.proposeEra, 'click')}>В новую эпоху</button>}
           </div>
@@ -135,25 +136,26 @@ export function Hud() {
       <div className="hud-bottom">
         {!adv.quiet && <div className="advice">{adv.text}</div>}
         <div className="panel hotbar">
+          <div className="slot-group"><small>Чем занят род {E.stepOf(g) === 1 ? 'весь год' : `все ${E.yearsText(E.stepOf(g))}`}</small>
           <div className="slots" data-tour="focus">
             {FOCUS_ORDER.map((k, i) => {
               const open = unl[k]; const on = g.focus === k; const v = open ? E.focusGain(g, k) : null;
               return (
-                <button key={k} className={'slot' + (on ? ' on' : '') + (!open ? ' locked' : '') + (open && adv.focus === k && !on ? ' hinted' : '')} onClick={() => (open ? setFocus(k) : showToast(E.lockHint(k)))} data-tip={open ? era.focusDesc[k] : E.lockHint(k)}>
+                <button key={k} className={'slot' + (on ? ' on' : '') + (!open ? ' locked' : '') + (open && adv.focus === k && !on ? ' hinted' : '')} onClick={() => (open ? setFocus(k) : showToast(E.lockHint(k)))} data-tip={open ? `${era.focusDesc[k]} ${E.gainWhy(g, k)}` : E.lockHint(k)}>
                   <FocusIcon k={k} size={26} /><kbd>{i + 1}</kbd>
                   <b>{open ? era.focusNames[k] : 'Скоро'}</b>
                   <span>{v ? `+${v.amount} ${STAT_SHORT[v.stat]}` : ' '}</span>
                 </button>
               );
             })}
-          </div>
+          </div></div>
           {g.turn >= 1 && <i className="bar-line" />}
-          <DeedBar />
+          {g.turn >= 1 ? <div className="slot-group"><small>Ещё одно дело, если хотите</small><DeedBar /></div> : <DeedBar />}
           <i className="bar-line" />
-          <div className="slots">
+          <div className="slot-group"><small>Потратить</small><div className="slots">
             <button className={'slot' + (invOpen ? ' on' : '') + (canInvent ? ' ping' : '')} onClick={() => setInv(!invOpen)} data-tour="inv" data-tip="Изобретения: на что род тратит Знания"><Icon name="bulb" size={26} /><b>Изобретения</b><span>{canInvent ? 'можно!' : ' '}</span></button>
             <button className={'slot' + (shopOpen ? ' on' : '') + (!g.flags.shopOpened && ust.wealth && E.SHOP.some((it) => !E.canBuy(g, it)) ? ' ping' : '')} onClick={() => { if (!g.flags.shopOpened) act((s) => ({ ...s, flags: { ...s.flags, shopOpened: true } }), 'click'); setShop(!shopOpen); }} data-tour="shop" data-tip="Влияние: потратить достаток и славу"><Icon name="coin" size={26} /><b>Влияние</b><span>{' '}</span></button>
-          </div>
+          </div></div>
           <div className="advance-wrap">
             <button className="btn primary advance" data-tour="advance" disabled={blocked} onClick={() => advance()} aria-label={`Прожить ${E.yearsText(E.stepOf(g))}`}><span>Прожить</span><strong>{E.yearsText(E.stepOf(g))}</strong></button>
             <Forecast g={g} />
@@ -163,13 +165,22 @@ export function Hud() {
     </div>
   );
 }
-/** What makes this decade special, and the promise that is still to be kept. */
+/** What is coming, what is special about this turn, and what was promised. Every plate says in words what to do; a click explains it in full. */
 function Fate({ g }: { g: GameState }) {
-  const s = E.signView(g), v = E.vowView(g);
+  const s = E.signView(g), v = E.vowView(g), o = g.omen;
+  const tell = (title: string, text: string, chips: { text: string; good: boolean }[]) => { audio.sfx('click'); useStore.setState({ story: { title, text, ids: [], chips } }); };
+  const turns = (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'ход' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'хода' : 'ходов'}`;
   return (
     <>
-      {s && <div data-tour="sign" className={'omen sign' + (s.good ? ' ok' : ' odd')} data-tip={`${s.say} Только на ближайший ход: ${s.text}.`}><Icon name="dice" size={16} /><b>{s.name}</b><em>1 ход</em><span>{s.hints.map((h) => h.text).join(' · ')}</span></div>}
-      {v && <div data-tour="vow" className={'omen vow' + (v.done ? ' ok' : '')} data-tip={`Клятва (${v.from}): ${v.goal}. Успеете — Единство, Слава и Достаток вырастут. Не успеете — Единство −10, Слава −8.`}><Icon name="scroll" size={16} /><b>Клятва</b><em>{v.have}/{v.need}</em><span>{v.goal} · {v.done ? 'готово' : v.left <= 1 ? 'последний ход' : `ходов: ${v.left}`}</span></div>}
+      {o && (() => {
+        const need = E.omenNeed(g), have = Math.round(g.stats[o.stat]), ok = have >= need, left = Math.max(1, o.at - g.turn), name = OMEN_NAME(o.stat, g.era), stat = STAT_NAMES[o.stat]; const by = g.era >= 0 ? ERAS[g.era].focusNames[({ wealth: 'craft', honor: 'community', unity: 'hearth' } as const)[o.stat]] : '';
+        return <button data-tour="omen" className={'fate-chip woe' + (ok ? ' ok' : '')} onClick={() => tell(`Идёт беда: ${name}`, `Она придёт через ${turns(left)} (${E.yearsText(left * E.stepOf(g))}).\n\nЧто делать: к этому сроку нужно ${need} (${stat.toLowerCase()}), сейчас ${have}. Быстрее всего помогает занятие «${by}».\n\nХватит — откупитесь почти без потерь. Не хватит — придётся рискнуть жизнью родича или многое потерять.`, [{ text: `${stat}: ${have} из ${need}`, good: ok }])}>
+          <StatIcon k={o.stat} size={18} /><small>Беда через {turns(left)}</small><b>{name}</b><span>{ok ? `Готовы: ${stat} ${have} из ${need}` : `Накопите: ${stat} ${have} из ${need}`}</span><i style={{ width: `${Math.min(100, (have / need) * 100)}%` }} /></button>;
+      })()}
+      {s && <button data-tour="sign" className={'fate-chip sign' + (s.good ? '' : ' odd')} onClick={() => tell(`Знамение: ${s.name}`, `${s.say}\n\nЧто это: ближайший ход не такой, как другие. После него всё станет как было.\n\nЧто делать: берите то, что сейчас выгоднее, и берегитесь того, что опаснее. Числа под занятиями и прогноз у кнопки «Прожить» уже это учитывают.`, s.hints)}>
+        <Icon name="dice" size={18} /><small>Знамение, только этот ход</small><b>{s.name}</b><span>{s.hints.map((h) => <em key={h.text} className={h.good ? 'up' : 'down'}>{h.text}</em>)}</span></button>}
+      {v && <button data-tour="vow" className={'fate-chip vow' + (v.done ? ' ok' : '')} onClick={() => tell('Клятва предку', `${v.from} на смертном ложе просил${Object.values(g.characters).find((c) => c.name === v.from)?.sex === 'f' ? 'а' : ''}: ${v.goal}. Вы поклялись.\n\nСколько осталось: ${turns(Math.max(1, v.left))}. Сделано: ${v.have} из ${v.need}.\n\nСдержите слово — вырастут Единство, Слава и Достаток. Нарушите — родным будет стыдно.`, [{ text: 'Сдержать: Единство +12, Слава +12', good: true }, { text: 'Нарушить: Единство −10, Слава −8', good: false }])}>
+        <Icon name="scroll" size={18} /><small>{v.done ? 'Клятва исполнена' : v.left <= 1 ? 'Клятва, последний ход' : `Клятва, осталось: ${turns(v.left)}`}</small><b>{v.goal[0].toUpperCase() + v.goal.slice(1)}</b><span>{v.done ? 'Награда придёт в конце хода' : `Сделано: ${v.have} из ${v.need}`}</span><i style={{ width: `${Math.min(100, (v.have / v.need) * 100)}%` }} /></button>}
     </>
   );
 }

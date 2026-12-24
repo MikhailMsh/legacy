@@ -27,10 +27,13 @@ export function TraitList({ ids }: { ids: string[] }) {
 function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event' }> }) {
   const apply = useStore((s) => s.apply);
   const def = eventDef(p.eventId, g.era);
+  // choosing a home: the land under the pointer appears round the house at once
+  const look = (ch: (typeof def.choices)[number]) => { const h = ch.effects.find((e) => e.t === 'home'); if (h && h.t === 'home') useStore.setState({ homePreview: h.id }); };
+  useEffect(() => () => useStore.setState({ homePreview: null }), [p.eventId]);
   const actor = p.actorId ? g.characters[p.actorId] : undefined;
   return (
     <div className={'modal event-modal' + (def.crisis ? ' crisis' : '')} role="dialog" aria-label={def.title}>
-      <div className="modal-kicker">{def.id.startsWith('law_') ? <span className="fun-tag">Навсегда</span> : def.id.startsWith('will_') ? <span className="fun-tag">Клятва</span> : def.id.startsWith('omen_') ? <span className="crisis-tag">Беда пришла</span> : def.crisis ? <span className="crisis-tag">Кризис</span> : def.id.startsWith('fun_') ? <span className="fun-tag">Казус</span> : null}{ERAS[g.era].name} · год рода {g.year}</div>
+      <div className="modal-kicker">{def.id === 'settle' || def.id.startsWith('law_') ? <span className="fun-tag">Навсегда</span> : def.id.startsWith('will_') ? <span className="fun-tag">Клятва</span> : def.id.startsWith('omen_') ? <span className="crisis-tag">Беда пришла</span> : def.crisis ? <span className="crisis-tag">Кризис</span> : def.id.startsWith('fun_') ? <span className="fun-tag">Казус</span> : null}{ERAS[g.era].name} · год рода {g.year}</div>
       <h2>{def.title}</h2>
       {actor && (
         <div className="actor-line">
@@ -44,7 +47,7 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
         {def.choices.map((ch, i) => {
           const av = E.choiceAvailable(g, ch, E.relaxed(g, def));
           return (
-            <button key={i} className="choice" disabled={!av.ok} onClick={() => apply((s) => E.resolveEvent(s, i), 'choice')}>
+            <button key={i} className="choice" disabled={!av.ok} onPointerEnter={() => look(ch)} onFocus={() => look(ch)} onClick={() => { useStore.setState({ homePreview: null }); apply((s) => E.resolveEvent(s, i), 'choice'); }}>
               <span className="choice-label">{E.fillText(g, ch.label, p.actorId, p.heirloom)}</span>
               <span className="hints">
                 {!av.ok && <em className="hint bad">{av.why}</em>}
@@ -375,7 +378,6 @@ export function PlaceHud() {
   const closeOutcome = useStore((s) => s.closeOutcome);
   const dare = useStore((s) => s.dare);
   const veil = useStore((s) => s.veil);
-  const [greeted, setGreeted] = useState(-1);
   const v = g?.visit;
   // a reload in the middle of a visit: bring the view back to the place
   useEffect(() => {
@@ -399,7 +401,6 @@ export function PlaceHud() {
   const last = outcome >= 0 ? v.log[outcome] : undefined;
   const nobody = !v.party.length;
   const left = v.finds.filter((x) => E.spotOpen(g, x)).length;
-  const fresh = greeted !== v.seed && v.log.length === 0 && !f && !veil;
   const lead = g.characters[v.lead];
   return (
     <>
@@ -409,15 +410,9 @@ export function PlaceHud() {
         {v.weather !== 'clear' && <span className="weather-tag" data-tip={w.desc}>{w.name}</span>}
       </div>
       <div className="place-foot">
-        {fresh && (
-          <div className="panel find-card hello">
-            <div className="find-main">
-              <b data-tip={v.why || undefined}>Сил на {v.max} из {v.finds.length} находок</b>
-              <p>Выберите, к чему подойти.</p>
-            </div>
-            <button className="btn primary" autoFocus onClick={() => setGreeted(v.seed)}>Осмотреться</button>
-          </div>
-        )}
+        <ol className="trip-steps" aria-label="Как проходит поход">
+          {['Выберите находку', 'Решите, как поступить', 'Заберите добычу или рискните ещё'].map((x, i) => { const now = last || acting ? 2 : f ? 1 : v.picks > 0 && left && !nobody ? 0 : 3; return <li key={x} className={i === now ? 'now' : i < now ? 'done' : ''}><b>{i + 1}</b>{x}</li>; })}
+        </ol>
         {f && !last && !acting && (
           <div className="panel find-card">
             <button className="x" onClick={() => setSpot(null)} aria-label="Отойти"><Icon name="close" size={16} /></button>
@@ -432,7 +427,7 @@ export function PlaceHud() {
                   <button key={i} className="find-choice" disabled={short} data-tip={o.helps.join(' · ') || undefined} onClick={() => decide(f.id, i)}>
                     <b>{c.label}</b>
                     <span className="gains">{chip(o.cost, -1)}{chip(o.eff)}{c.stake && <span className="gain up"><StatIcon k="wealth" size={15} />весь достаток ×{String(c.stake).replace('.', ',')}</span>}{c.relic && <span className="gain up">реликвия</span>}{short && <span className="gain down">не хватает достатка</span>}</span>
-                    {c.risk ? <span className={'risk ' + (v.weather === 'fog' ? 'mid' : lvl)}><i style={{ width: v.weather === 'fog' ? '50%' : `${Math.round(o.p * 100)}%` }} /><em>{v.weather === 'fog' ? 'риск не виден' : `риск ${Math.round(o.p * 100)}%`} · {c.stake ? 'сгорит всё' : HARM[c.risk.harm]}</em></span> : <span className="risk none"><em>исход неясен</em></span>}
+                    {c.risk ? <span className={'risk ' + (v.weather === 'fog' ? 'mid' : lvl)}><i style={{ width: v.weather === 'fog' ? '50%' : `${Math.round(o.p * 100)}%` }} /><em>{v.weather === 'fog' ? 'риск не виден' : `риск ${Math.round(o.p * 100)}%`} · {c.stake ? 'сгорит всё' : HARM[c.risk.harm]}</em></span> : <span className="risk none"><em>безопасно, но добыча бывает разной</em></span>}
                   </button>
                 );
               })}
@@ -441,20 +436,20 @@ export function PlaceHud() {
         )}
         {last && (
           <div className={'panel find-card result ' + (last.ok ? 'good' : 'bad')}>
-            <div className="find-main"><b>{last.died ? 'Беда' : last.ok ? 'Удача' : 'Не вышло'}</b><p>{last.text}</p><span className="gains">{chip(last.d)}</span></div>
-            {v.bet && <button className="btn dare" onClick={dare} data-tip={`Выйдет — ещё столько же. Не выйдет — эта добыча пропадёт`}><b>{DARE[v.era][0]}</b><small>×2 · шанс {Math.round(E.dareOdds(g) * 100)}%</small></button>}
-            <button className="btn primary" autoFocus onClick={closeOutcome}>{v.bet ? 'Забрать' : 'Дальше'}</button>
+            <div className="find-main"><b>{last.label}: {last.died ? 'беда' : last.ok ? 'получилось!' : 'не вышло'}</b><p>{last.text}</p><span className="gains">{chip(last.d)}</span></div>
+            {v.bet && <button className="btn dare" onClick={dare} data-tip={`Выйдет — добыча удвоится. Не выйдет — эта добыча пропадёт`}><b>{DARE[v.era][0]}</b><small>удвоить: {Math.round(E.dareOdds(g) * 100)}% · потерять: {100 - Math.round(E.dareOdds(g) * 100)}%</small></button>}
+            <button className="btn primary" autoFocus onClick={() => { closeOutcome(); if (v.picks <= 0 || nobody || !left) goHome(); }}><b>{v.bet ? 'Забрать' : v.picks > 0 && left && !nobody ? 'Дальше' : 'Домой'}</b><small>{v.picks > 0 && left && !nobody ? `сил ещё на ${v.picks}` : v.bet ? 'и идти домой' : 'силы кончились'}</small></button>
           </div>
         )}
-        {!fresh && !acting && !last && (
+        {!f && !acting && !last && (
           <div className="panel place-bar">
             <div className="walkers">
               {v.party.map((id) => { const c = g.characters[id]; if (!c) return null; const a = E.ageOf(g, c); const tr = c.traits.map((t) => TRAITS[t].name.toLowerCase()).join(', ');
-                return <button key={id} className={'walker' + (id === v.lead ? ' on' : '')} onClick={() => leadBy(id)} data-tip={`${c.name}, ${a} ${ageWord(a)}${tr ? `: ${tr}` : ''}. Нажмите, чтобы вёл этот человек`}><Portrait c={c} age={a} era={g.era} size={44} /><span>{c.name}</span></button>; })}
+                return <button key={id} className={'walker' + (id === v.lead ? ' on' : '')} onClick={() => leadBy(id)} data-tip={`${c.name}, ${a} ${ageWord(a)}${tr ? `: ${tr}` : ''}. Нажмите, чтобы к находке подошёл этот человек`}><Portrait c={c} age={a} era={g.era} size={44} /><span>{c.name}</span>{id === v.lead && <small>идёт первым</small>}</button>; })}
             </div>
-            <div className="strength" data-tip={v.why || 'Каждая находка отнимает одну силу'}>
+            <div className="strength" data-tip={`Каждая находка отнимает одну силу. ${v.why ? `Почему столько: ${v.why}.` : 'Отдохнувшие и любознательные успевают больше.'}`}>
               <span className="pips">{Array.from({ length: v.max }, (_, i) => <i key={i} className={i < v.picks ? 'on' : ''} />)}</span>
-              <em>{nobody ? 'Идти некому' : v.picks > 0 && left ? `Силы: ${v.picks}. Ведёт ${lead?.name}` : 'Пора домой'}</em>
+              <em>{nobody ? 'Идти некому' : v.picks > 0 && left ? <>Сил хватит ещё на {v.picks} {v.picks === 1 ? 'находку' : 'находки'} из {left}</> : 'Силы кончились, пора домой'}</em>
             </div>
             <button className={'btn' + (v.picks === 0 || nobody || !left ? ' primary' : '')} onClick={goHome}>Домой</button>
           </div>

@@ -132,6 +132,8 @@ export interface GameState {
   omenLast?: number;
   /** Laws the family has taken, one in an age: «era:id». */
   laws?: string[];
+  /** where the family settled after the cave, once and for all */
+  home?: 'river' | 'plain' | 'forest';
   /** The character of the coming decade, known before the turn is played. */
   sign?: string;
   signLast?: string;
@@ -200,6 +202,7 @@ export type Effect =
   | { t: 'stake'; mult: number; debt?: boolean }  // everything the family owns: grows or burns
   | { t: 'repay'; mult: number }
   | { t: 'law'; id: string }
+  | { t: 'home'; id: 'river' | 'plain' | 'forest' }
   | { t: 'vow'; id: 'trips' | 'kids' | 'invent' | 'honor' | 'wealth' | 'unity' | 'house' };
 
 export interface Choice {

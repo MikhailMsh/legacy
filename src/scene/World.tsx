@@ -1,4 +1,5 @@
 import { passingNow } from '../ui/Passing';
+import { DeedScene } from './DeedScene';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html, OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -245,6 +246,7 @@ function Diorama({ interactive }: { interactive: boolean }) {
         <CharacterModel key={c.id} c={c} age={ageOf(game, c)} era={roomEra} focus={game.focus} isHead={c.id === game.headId}
           selected={c.id === selectedId} onPick={(id) => interactive && select(id)} />
       ))}
+      {game && !place && !leaving && <DeedScene />}
       {game && !place && interactive && !leaving && <StationLabel era={shown} focus={game.focus} hovered={hovered} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.7, 0]} onClick={() => interactive && select(null)} visible={false}><planeGeometry args={[80, 80]} /></mesh>
     </StationCtx.Provider>

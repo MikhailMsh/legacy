@@ -34,12 +34,12 @@ export function Passing() {
       <div className="season-bits" aria-hidden>{BITS.map((b, i) => <i key={i} style={{ left: `${b.x}%`, animationDelay: `${-b.d * 5}s`, transform: `scale(${b.s})` }} />)}</div>
       <div className="passing-card">
         <div className="passing-year"><span>год</span><b>{year}</b></div>
-        <div className="passing-say">{p.years === 1 ? SEASONS[season] : SAY[era]}</div>
+        <div className="passing-say">{p.say ?? (p.years === 1 ? SEASONS[season] : SAY[era])}</div>
         <div className="passing-line"><i style={{ width: `${at * 100}%` }} />
           {Array.from({ length: ticks + 1 }, (_, i) => <u key={i} className={at >= i / ticks - 0.001 ? 'on' : ''} style={{ left: `${(i / ticks) * 100}%` }} />)}
           {p.marks.map((m, i) => <s key={i} className={`${m.kind}${m.at <= at ? ' on' : ''}`} style={{ left: `${m.at * 100}%` }} />)}
         </div>
-        <div className="passing-news">{seen.slice(-2).map((m) => <p key={m.text} className={m.kind}>{m.text}</p>)}</div>
+        <div className="passing-news">{seen.slice(-1).map((m) => <p key={m.text} className={m.kind}>{m.text}</p>)}</div>
       </div>
     </div>
   );

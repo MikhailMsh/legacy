@@ -9,6 +9,7 @@ import { mat } from './textures';
 import { GltfProp } from './kit';
 import { pushOut, solids } from './room-boxes';
 import { LAYOUTS, type XZ } from './layout';
+import { deedNow } from './DeedScene';
 import { clipsFor, instantiate, loadModel, lookFor } from './models';
 
 // ── spot reservation shared by all walkers ──
@@ -75,6 +76,7 @@ const WORK: Record<FocusKind, Anim[][]> = {
 };
 const REST: Anim[] = ['Idle_A', 'Idle_B', 'Idle_A'], PLAY: Anim[] = ['Jump_Full_Short', 'Cheering', 'Idle_B', 'Push_Ups', 'Waving'];
 
+const tmp = new THREE.Vector3();
 const DOOR: XZ = [6.4, 1.4]; // past the open front edge of the house
 
 export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }: Props) {
@@ -87,8 +89,9 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
   const look = useMemo(() => lookFor(c, age, era), [c, age, era]);
   const anim = useRef<{ mixer: THREE.AnimationMixer; actions: Map<string, THREE.AnimationAction>; current?: THREE.AnimationAction } | null>(null);
   const height = 1.75 * look.scale;
+  const head = useRef<THREE.Object3D | null>(null); const glance = useRef({ yaw: 0, t: 0, to: 0, base: new THREE.Quaternion(), out: new THREE.Quaternion(9, 9, 9, 9) });
 
-  const st = useRef({ trip: 'none' as 'none' | 'leaving' | 'gone' | 'returning', visited: false, target: null as XZ | null, spot: '', wait: Math.random() * 2, phase: Math.random() * 10, face: 0, atStation: null as FocusKind | null, layoutEra: -1, focus, pick: Math.floor(Math.random() * 30) });
+  const st = useRef({ trip: 'none' as 'none' | 'leaving' | 'gone' | 'returning', visited: false, target: null as XZ | null, spot: '', wait: Math.random() * 2, phase: Math.random() * 10, face: 0, atStation: null as FocusKind | null, layoutEra: -1, focus, pick: Math.floor(Math.random() * 30), go: 0 as number | undefined, turn: 0 as number | undefined, role: false });
 
   useEffect(() => () => { positions.delete(c.id); }, [c.id]);
   // load & attach the rigged model
@@ -104,6 +107,7 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
       for (const clip of clips) actions.set(clip.name, mixer.clipAction(clip));
       const idle = actions.get('Idle_A'); idle?.play();
       mixer.update(Math.random() * 2);
+      head.current = null; inst.traverse((o) => { if (!head.current && (o as THREE.Bone).isBone && o.name === 'head') head.current = o; });
       anim.current = { mixer, actions, current: idle };
     }).catch(() => {});
     return () => { alive = false; anim.current?.mixer.stopAllAction(); anim.current = null; };
@@ -114,8 +118,8 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
     const next = a.actions.get(name);
     if (!next) return;
     if (next === a.current) { next.timeScale = speed; return; }
-    next.reset().setEffectiveTimeScale(speed).setEffectiveWeight(1).fadeIn(0.25).play();
-    a.current?.fadeOut(0.25);
+    next.reset().setEffectiveTimeScale(speed).setEffectiveWeight(1).fadeIn(0.38).play();
+    a.current?.fadeOut(0.38);
     a.current = next;
   };
 
@@ -150,7 +154,10 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
     if (!onTrip && s.trip !== 'none' && s.trip !== 'returning') { s.trip = 'none'; g.visible = true; }
     if ((s.layoutEra !== era || s.focus !== focus) && s.trip === 'none') { s.layoutEra = era; s.focus = focus; s.wait = Math.random() * 0.8; s.target = null; }
     if (selected) { s.target = null; s.wait = 1.5; }
-    if (!s.target) {
+    // called to the building site or to a lesson: go there quickly and stay until the years have passed
+    const role = s.trip === 'none' ? deedNow.roles.get(c.id) : undefined;
+    if (role && !s.role) { s.role = true; s.target = role.at; s.atStation = null; s.wait = 0; } else if (!role && s.role) { s.role = false; s.target = null; s.wait = 0.4 + Math.random(); }
+    if (!s.target && !role) {
       s.wait -= dt;
       if (s.wait <= 0 && !selected) {
         let opts: XZ[]; let station: FocusKind | null = null;
@@ -163,26 +170,29 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
         s.spot = keyOf(p); s.target = p; s.atStation = station;
       }
     }
-    let moving = false;
+    let moving = false; let pace = 0;
     if (s.target) {
       const dx = s.target[0] - g.position.x, dz = s.target[1] - g.position.z;
       const d = Math.hypot(dx, dz);
-      const speed = (elder ? 0.55 : child ? 1.0 : 0.95) * dt * (s.trip === 'leaving' ? 2.6 : s.trip === 'returning' ? 1.6 : 1.2);
+      s.go = Math.min(1, (s.go ?? 0) + dt * 2.6); // nobody starts at full speed
+      const speed = s.go * Math.min(1, 0.45 + d * 0.9) * (elder ? 0.55 : child ? 1.0 : 0.95) * dt * (role ? 2.4 : s.trip === 'leaving' ? 2.6 : s.trip === 'returning' ? 1.6 : 1.2);
       if (s.trip === 'leaving') { /* keep walking to the edge */ }
       if (s.trip !== 'leaving' && (d < 0.12 || (d < 0.6 && s.wait < -4))) {
         if (s.trip === 'returning') s.trip = 'none';
         s.target = null;
         s.wait = s.atStation ? 6 + Math.random() * 8 : 3 + Math.random() * 5;
-        if (s.atStation) { const sp = L.stations[s.atStation].pos; s.face = Math.atan2(sp[0] - g.position.x, sp[1] - g.position.z); }
+        if (role) s.face = Math.atan2(role.look[0] - g.position.x, role.look[1] - g.position.z);
+        else if (s.atStation) { const sp = L.stations[s.atStation].pos; s.face = Math.atan2(sp[0] - g.position.x, sp[1] - g.position.z); }
         else s.face = Math.PI / 4 + (Math.random() - 0.5) * 1.6;
       } else {
-        moving = true;
+        moving = true; pace = speed / Math.max(dt, 1e-4);
         s.wait -= dt;
         g.position.x += (dx / d) * Math.min(speed, d);
         g.position.z += (dz / d) * Math.min(speed, d);
         s.face = Math.atan2(dx, dz);
       }
     }
+    if (!moving) s.go = 0;
     // keep a little personal space and stay out of the fire and furniture
     if (s.trip === 'none') {
       const [nx, nz] = steer(c.id, g.position.x, g.position.z, era, dt, moving);
@@ -192,17 +202,33 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
     const targetRot = selected ? Math.PI / 4 : s.face;
     let diff = targetRot - g.rotation.y;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    g.rotation.y += diff * Math.min(1, dt * 6);
+    const turn = THREE.MathUtils.clamp(diff * 5, -4.5, 4.5); s.turn = THREE.MathUtils.lerp(s.turn ?? 0, turn, Math.min(1, dt * 9)); g.rotation.y += s.turn * dt; // a turn gathers speed and slows down
+    if (holder.current) holder.current.rotation.z = THREE.MathUtils.lerp(holder.current.rotation.z, moving ? -s.turn * 0.035 : 0, Math.min(1, dt * 5)); // leaning into the turn
 
     // animation state machine
     const fx = useStore.getState().fx;
     if (selected || (fx && fx.ids.includes(c.id) && performance.now() < fx.until && !moving)) play('Cheering');
-    else if (moving) play(elder ? 'Walking_C' : 'Walking_A', elder ? 0.8 : child ? 1.2 : 1);
+    else if (moving) play(elder ? 'Walking_C' : 'Walking_A', THREE.MathUtils.clamp(pace / (0.95 * look.scale), 0.55, 1.7)); // steps follow the real speed: feet do not slide
+    else if (role) play(role.clip);
     else if (s.atStation) play((elder || child) && s.atStation === 'hearth' ? 'Sit_Floor_Idle' : WORK[s.atStation][era][s.pick % WORK[s.atStation][era].length]);
     else play(child ? PLAY[s.pick % PLAY.length] : REST[s.pick % REST.length]);
     anim.current?.mixer.update(dt);
-
-    if (crown.current) { crown.current.rotation.y += dt * 1.5; crown.current.position.y = height + 0.12 + Math.sin(t * 2) * 0.02; }
+    // the head lives its own life: looks at the one who is near, at the fire, or just around
+    const hb = head.current, gl = glance.current;
+    if (hb) {
+      gl.t -= dt;
+      if (gl.t <= 0) {
+        gl.t = 1.6 + Math.random() * 3.2; let to = (Math.random() - 0.5) * 0.9; let best = 2.6;
+        for (const [oid, o] of positions) { if (oid === c.id) continue; const dx = o.x - g.position.x, dz = o.z - g.position.z, d = Math.hypot(dx, dz); if (d < best) { let y = Math.atan2(dx, dz) - g.rotation.y; y = Math.atan2(Math.sin(y), Math.cos(y)); if (Math.abs(y) < 1.3) { best = d; to = THREE.MathUtils.clamp(y, -0.75, 0.75); } } }
+        gl.to = moving || Math.random() < 0.25 ? 0 : to;
+      }
+      gl.yaw = THREE.MathUtils.lerp(gl.yaw, gl.to, Math.min(1, dt * 3.2));
+      // the clip does not always write the head anew: the glance is laid over the clip's own pose, never over yesterday's glance
+      if (!hb.quaternion.equals(gl.out)) gl.base.copy(hb.quaternion); hb.quaternion.copy(gl.base); hb.rotateY(gl.yaw); hb.rotateX(Math.sin(t * 0.9) * 0.025);
+      gl.out.copy(hb.quaternion);
+      if (crown.current) { g.updateWorldMatrix(true, false); hb.updateWorldMatrix(true, false); const w = hb.getWorldPosition(tmp); g.worldToLocal(w); crown.current.position.set(w.x, w.y + 0.78 * look.scale + Math.sin(t * 2) * 0.015, w.z); }
+    }
+    if (crown.current) crown.current.rotation.y += dt * 0.7;
   });
 
   return (

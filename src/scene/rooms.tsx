@@ -270,11 +270,11 @@ function EarnedDecor({ era }: { era: number }) {
 
 export const ROOMS = [Cave, Village, Ancient, Medieval, Industrial, Modern, Future];
 export function EraRoom({ era, pr }: { era: number; pr: Progress }) {
-  const R = ROOMS[era] ?? Cave;
+  const R = ROOMS[era] ?? Cave; const home = useStore((s) => s.homePreview ?? s.game?.home);
   return (
     <group>
       {era === 0 ? <Cave pr={pr} /> : <R pr={pr} />}
-      <Forest era={era} />
+      <Forest era={era} home={era === 0 ? undefined : home} />
       <EarnedDecor era={era} />
     </group>
   );

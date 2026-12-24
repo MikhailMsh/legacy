@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Character } from '../game/types';
 import { isLive, loadAnyLive } from './live';
@@ -238,6 +239,7 @@ function atlasMaterial(id: string): Promise<THREE.MeshStandardMaterial> {
   }));
   return atlasMats.get(id)!;
 }
+const SOFT = /^(tree|bush|cloud|hill|mountain|rock_[123]|rocks?_|v_log|v_stump|trunk|resource_lumber)/, ROCKY = /^(tree_bare|tree_dead|rock|mountain|hill|trunk|v_|resource)/;
 const propCache = new Map<string, Promise<GLTF>>();
 export const hasProp = (name: string) => PROP_BY_NAME.has(name);
 export const PROP_NAMES = [...PROP_BY_NAME.keys()];
@@ -249,6 +251,7 @@ export function loadProp(name: string): Promise<GLTF> {
       g.scene.traverse((o) => {
         const m = o as THREE.Mesh; if (!m.isMesh) return;
         const src = m.material as THREE.MeshStandardMaterial;
+        if (SOFT.test(name)) m.geometry = toCreasedNormals(m.geometry, ROCKY.test(name) ? 0.75 : Math.PI); // leaves and clouds are round, stones keep only their big edges
         if (src.name.startsWith('atlas:')) jobs.push(atlasMaterial(src.name.slice(6)).then((mm) => { m.material = mm; }));
       });
       await Promise.all(jobs);

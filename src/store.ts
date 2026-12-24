@@ -1,5 +1,6 @@
 import { ERAS } from './game/data/core';
 import { newlyEarned } from './scene/earned';
+import { DEED_SAY, deedProps } from './scene/DeedScene';
 import { create } from 'zustand';
 import type { FocusKind, GameState } from './game/types';
 export interface Loss { id: string; kind: 'dead' | 'left'; why: string }
@@ -90,9 +91,11 @@ interface Store {
   newborn: string[];
   nameChild: (id: string, name: string) => void;
   /** time going by: the interface shows the years while the next scene is being fetched */
-  passing: { key: number; from: number; years: number; ms: number; ready: boolean; marks: { at: number; text: string; kind: 'birth' | 'death' | 'news' }[]; next?: GameState; then?: () => void } | null;
+  passing: { key: number; from: number; years: number; ms: number; ready: boolean; deed?: { kind: 'build' | 'teach'; ids: string[]; level: number }; say?: string; marks: { at: number; text: string; kind: 'birth' | 'death' | 'news' }[]; next?: GameState; then?: () => void } | null;
   endPassing: () => void;
   settle: (g: GameState, next: GameState) => void;
+  /** the land under the pointer while the family chooses where to live */
+  homePreview: 'river' | 'plain' | 'forest' | null;
   veil: boolean;
   /** how much of the loading is really done, 0..1 */
   veilP: number;
@@ -131,6 +134,7 @@ function marksOf(g: GameState, next: GameState) {
     else if (c.status === 'dead' && g.characters[c.id]?.status === 'alive') out.push({ at: 0.25 + ((i * 0.37) % 0.6), text: `${c.name}: ${c.sex === 'm' ? 'ушёл' : 'ушла'} навсегда`, kind: 'death' });
   });
   for (const [i, l] of (next.lastSummary?.lines ?? []).filter((x) => /^(МИР|НОВАЯ ЭПОХА|ГОЛОД|Клятва|Лютая зима|По стране идёт мор|Надвигается беда)/.test(x)).slice(0, 2).entries()) out.push({ at: 0.45 + i * 0.27, text: l.replace(/^МИР: /, '').split(/[.:](?= |$)/)[0], kind: 'news' });
+  const d = next.lastDeed; if (d && d.kind !== 'explore') out.push({ at: 0.88, text: d.text.split(/[.(]/)[0].trim(), kind: 'news' });
   return out.sort((a, b) => a.at - b.at);
 }
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -187,6 +191,7 @@ export const useStore = create<Store>((set, get) => ({
   newborn: [],
   nameChild: (id, name) => { get().apply((g) => E.rename(g, id, name), 'birth'); set({ newborn: get().newborn.filter((x) => x !== id) }); },
   passing: null,
+  homePreview: null,
   endPassing: () => {
     const p = get().passing; if (!p) return; set({ passing: null });
     const g = get().game; if (p.next && g) get().settle(g, p.next); p.then?.();
@@ -261,7 +266,7 @@ export const useStore = create<Store>((set, get) => ({
       // the era's moving models arrive while the party walks to the door; without them the journey does without them
       const key = Date.now(); const ready = () => { const p = get().passing; if (p?.key === key) set({ passing: { ...p, ready: true } }); };
       void Promise.race([loadPack(g.era).catch(() => null), wait(8000)]).then(ready);
-      set({ passing: { key, from: g.year, years: E.stepOf(g), ms: 2600, ready: false, marks: [], then: () => {
+      set({ passing: { key, from: g.year, years: E.stepOf(g), ms: 2600, ready: false, say: DEED_SAY.explore[g.era], marks: [], then: () => {
         const now = get().game; if (!now) return;
         if (!!now.flags.nolive === hasPack(g.era)) set({ game: { ...now, flags: { ...now.flags, nolive: !hasPack(g.era) } } });
         get().advanceNow(focus);
@@ -288,9 +293,13 @@ export const useStore = create<Store>((set, get) => ({
     }
     const next = E.advanceTurn(g, focus); if (next === g) return;
     const key = Date.now(); audio.sfx('turn');
-    set({ passing: { key, from: g.year, years: E.stepOf(g), ms: PASS_MS[E.stepOf(g)], ready: false, marks: marksOf(g, next), next } });
+    const ld = next.lastDeed; const kind = ld?.kind === 'build' || ld?.kind === 'teach' ? ld.kind : undefined;
+    const grown = E.living(g).filter((c) => E.ageOf(g, c) >= 15 && !ld?.ids.includes(c.id)).sort((a, b) => (a.id === g.headId ? -1 : b.id === g.headId ? 1 : E.ageOf(g, a) - E.ageOf(g, b))).map((c) => c.id);
+    const deed = kind ? { kind, level: E.houseLevel(next), ids: kind === 'build' ? grown.slice(0, 3) : [...ld!.ids, ...grown.slice(0, 1)] } : undefined;
+    // a scene deserves a little more time than a plain turn
+    set({ passing: { key, from: g.year, years: E.stepOf(g), ms: PASS_MS[E.stepOf(g)] + (deed ? 1700 : 0), ready: false, deed, say: deed ? DEED_SAY[deed.kind][g.era] : undefined, marks: marksOf(g, next), next } });
     // while the years run: what the house will gain, the moving models of the age, and the save
-    const need = newlyEarned(g, next).map((d) => d.n);
+    const need = [...newlyEarned(g, next).map((d) => d.n), ...(deed ? deedProps(g.era, deed.kind, deed.level) : [])];
     void Promise.race([Promise.all([preloadProps(need), loadPack(next.era).catch(() => null)]), wait(5000)]).then(() => { const p = get().passing; if (p?.key === key) set({ passing: { ...p, ready: true } }); });
   },
   advanceNow: (focus) => {

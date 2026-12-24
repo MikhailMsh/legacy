@@ -30,7 +30,7 @@ for (const a of out.getRoot().listAnimations()) for (const c of a.listChannels()
   const p = c.getTargetPath(), n = c.getTargetNode()?.getName();
   if (p === 'scale' || (p === 'translation' && !['hips', 'root'].includes(n))) c.dispose();
 }
-// 12 poses a second, stored as 16-bit numbers, are plenty for these chunky figures
+// 30 poses a second, stored as 16-bit numbers, keep every movement fluid
 {
   const buf = out.getRoot().listBuffers()[0];
   for (const a of out.getRoot().listAnimations()) {
@@ -38,7 +38,7 @@ for (const a of out.getRoot().listAnimations()) for (const c of a.listChannels()
     for (const s of a.listSamplers()) {
       if (!used.has(s)) { s.dispose(); continue; }
       const inp = s.getInput(), o = s.getOutput(), T = inp.getArray(), n = o.getElementSize();
-      const end = T[T.length - 1], N = Math.max(2, Math.round(end * 12) + 1);
+      const end = T[T.length - 1], N = Math.max(2, Math.round(end * 30) + 1);
       const times = new Float32Array(N), rot = n === 4, vals = rot ? new Int16Array(N * 4) : new Float32Array(N * n);
       let k = 0; const A = [], B = [];
       for (let i = 0; i < N; i++) {
@@ -56,7 +56,7 @@ for (const a of out.getRoot().listAnimations()) for (const c of a.listChannels()
     }
   }
 }
-await out.transform(prune({ keepLeaves: true }), dedup(), resample({ tolerance: 0.002 }), prune({ keepLeaves: true }), unpartition(), quantize(), meshopt({ encoder: MeshoptEncoder }));
+await out.transform(prune({ keepLeaves: true }), dedup(), resample({ tolerance: 0.0006 }), prune({ keepLeaves: true }), unpartition(), quantize(), meshopt({ encoder: MeshoptEncoder }));
 const live = new Set(out.getRoot().listAnimations().flatMap((a) => a.listSamplers().flatMap((s) => [s.getInput(), s.getOutput()])));
 for (const a of out.getRoot().listAccessors()) if (!live.has(a)) a.dispose();
 await io.write('src/assets/models/anims.glb', out);

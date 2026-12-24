@@ -319,7 +319,7 @@ export function About() {
 /** Who made the game. The Telegram line appears as soon as the name is filled in. */
 export const AUTHOR = { studio: 'Productista Games', name: 'Mikhail Mesh', telegram: 'getitgotit' };
 export const CREDITS: { who: string; what: string }[] = [
-  { who: 'Kay Lousberg (KayKit)', what: 'Герои, движения, мебель, дома, лес и земля. Лицензия CC0.' },
+  { who: 'Kay Lousberg (KayKit)', what: 'некоторые 3D-модели и общее вдохновение.' },
   { who: 'vinish.dev', what: '3D-модели зверей, лодок, техники и утвари (https://vinish.dev/free-3d-models/), CC BY 4.0. Упрощены и перекрашены.' },
   { who: 'Шрифты интерфейса', what: 'Onest, Forum, Ruslan Display (OFL).' },
   { who: 'Шрифты эпох', what: 'Orientir, 00361, Bushbaby, ST-Nauchfilm, Univermag. Бесплатны для коммерческого использования.' },

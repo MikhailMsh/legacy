@@ -13,7 +13,8 @@ import { hasPack, isLive, LiveModel, LIVE_SIZE, liveHeight } from './live';
 import { Copies, mulberry, reach, SIZE, type Copy } from './instanced';
 import { clipsFor, instantiate, loadModel, lookFor } from './models';
 import { mat, softShadow } from './textures';
-import { lookTime, waterMaterial } from './look';
+import { softRoad } from './look';
+import { Land, noise2, smooth } from './Terrain';
 
 // The stage is laid out in screen terms: a = right, u = away from the viewer.
 const R2 = Math.SQRT1_2;
@@ -30,65 +31,68 @@ export function standAt(i: number, seed: number): [number, number] {
   return [x * k, z * k];
 }
 
+/** A meadow that is level where people walk; the river bends behind the finds, and hills rise after it. */
+const RIVER_U = 10.4;
+export const placeLand = (river: boolean, seed: number, peaks = 1) => (x: number, z: number): number => {
+  const a = (x - z) * R2, u = -(x + z) * R2, k = (seed % 97) + 3;
+  const wild = Math.max(smooth(9, 13, Math.abs(a)), smooth(8.6, 11.5, u), smooth(5.5, 9, -u));
+  let h = wild * (noise2(x * 0.24 + k, z * 0.24) - 0.4) * 0.6 + smooth(12.8, 20, u) * (0.6 + peaks * (noise2(a * 0.19 + k, u * 0.12) * 5.6 + noise2(a * 0.6 + k, u * 0.5) * 1.5));
+  if (river) { const r = Math.abs(u - RIVER_U - Math.sin(a * 0.3 + k) * 0.45); h = h * smooth(1.2, 2.6, r) - 0.95 * (1 - smooth(0.45, 1.75, r)); }
+  return h - 0.012;
+};
+const roads = new Map<THREE.Material, THREE.Material>();
+const roadSkin = (c: string, o: Parameters<typeof mat>[1]) => { const b = mat(c, o); if (!roads.has(b)) { b.userData.across = 'y'; roads.set(b, softRoad(b)); } return roads.get(b)!; };
 /** Flat wide stones are measured by width, so none of them hides what stands behind. */
 const slim = (n: string, h: number, w: number) => Math.min(h, (h * w) / (2 * reach(n, h)));
 function Landscape({ era, land, seed }: { era: number; land: number; seed: number }) {
   const L = LANDS[era][land];
+  const height = useMemo(() => placeLand(L.way === 'river', seed, L.far.some((n) => /^(mountain|hill)/.test(n)) ? 1 : 0.25), [L, seed]);
   const set = useMemo(() => {
     const rnd = mulberry(seed);
-    const grass: Copy[] = [], river: Copy[] = [];
     const riverRow = 6, roadRow = -2;
-    for (let row = -7; row <= 10; row++) for (let col = -11; col <= 11; col++) {
-      const a = col * 2 + (row & 1 ? 1 : 0), u = row * 1.732;
-      const [x, z] = toWorld(a, u);
-      const c = { x, z, y: 0, rot: TURN }; // the top of a tile is its zero: finds, people and tiles share one ground
-      if (L.way === 'river' && row === riverRow) river.push(c);
-      else grass.push({ ...c, y: (u > 11 ? (u - 11) * 0.12 * rnd() : 0) });
-    }
     const asphalt: Copy[] = [];
     if (L.way === 'asphalt') for (let i = -11; i <= 11; i++) { const [x, z] = toWorld(i * 2, roadRow * 1.732); asphalt.push({ x, z, y: -0.045, rot: TURN + Math.PI / 2 }); }
     // mountains and towns on the skyline
     const far = new Map<string, Copy[]>(); const put = (m: Map<string, Copy[]>, n: string, c: Copy) => { const l = m.get(n) ?? []; l.push(c); m.set(n, l); };
-    for (const [u0, k] of [[12.6, 1], [15.2, 1.35]] as const) {
+    const built = L.far.filter((n) => !/^(mountain|hill)/.test(n)); // mountains are the land itself; only houses and masts are put on it
+    if (built.length) for (const [u0, k] of [[12.6, 1], [15.2, 1.35]] as const) {
       let a = -15 - rnd();
       for (let i = 0; a < 15 && i < 24; i++) {
-        const n = L.far[Math.floor(rnd() * L.far.length)]; const b = /building|watertower|windturbine|basemodule/.test(n);
+        const n = built[Math.floor(rnd() * built.length)]; const b = /building|watertower|windturbine|basemodule/.test(n);
         const h = (b ? (n.startsWith('windturbine') ? 5.5 : n.startsWith('basemodule') ? 2.4 : 3.4 + rnd() * 1.8) : /hill/.test(n) ? 1.9 + rnd() * 0.8 : 2.3 + rnd() * 1.3) * k;
         const w = n.startsWith('windturbine') ? 1.4 : reach(n, h); a += w * 0.95;
-        const [x, z] = toWorld(a, u0 + rnd() * 1.2); put(far, n, { x, z, y: -0.08, h, rot: b ? TURN : rnd() * 6.28 });
-        a += w * 0.8 + (b ? 0.5 : 0) + (rnd() < 0.25 ? 1.6 : 0);
+        const [x, z] = toWorld(a, u0 + rnd() * 1.2); put(far, n, { x, z, y: height(x, z) - 0.12, h, rot: b ? TURN : rnd() * 6.28 });
+        a += w * 0.8 + (b ? 0.5 : 0) + (rnd() < 0.25 ? 1.6 : 0) + (built.length < L.far.length ? 2.4 + rnd() * 3 : 0);
       }
     }
     // woods at the sides and behind the finds, small things on the meadow; nothing on the stage or on the road
     const wood = new Map<string, Copy[]>(), small = new Map<string, Copy[]>(); const taken: { a: number; u: number; r: number }[] = [];
     const slots = SLOTS.map(([sa, su]) => ({ a: sa, u: su, r: 2.5 }));
     const free = (pa: number, pu: number, r: number) => ![...slots, ...taken].some((q) => Math.hypot(q.a - pa, q.u - pu) < q.r + r) && !(L.way === 'river' && Math.abs(pu - riverRow * 1.732) < 1.2 + r * 0.6) && !((L.way === 'road' || L.way === 'asphalt') && Math.abs(pu - roadRow * 1.732) < 1.2 + r * 0.6);
-    for (let i = 0, n = 0; i < 400 && n < 26; i++) {
-      const pa = (rnd() - 0.5) * 34, pu = -8 + rnd() * 19.5; const nme = L.trees[Math.floor(rnd() * L.trees.length)];
+    for (let i = 0, n = 0; i < 900 && n < 46; i++) {
+      const pa = (rnd() - 0.5) * 36, pu = n > 24 ? 12.3 + rnd() * 5 : -8 + rnd() * 19.5; const nme = L.trees[Math.floor(rnd() * L.trees.length)];
       const h = /rock_[AB]$|structure/.test(nme) ? 1.4 + rnd() * 1.6 : 2.6 + rnd() * 1.6; const r = reach(nme, h);
       if (Math.abs(pa) < 9.2 && pu < 8.2) continue;       // the stage and the view of it
       if (pu < 0 && Math.abs(pa) < 13) continue;
       if (!free(pa, pu, r)) continue;
-      taken.push({ a: pa, u: pu, r: r * 0.85 }); const [x, z] = toWorld(pa, pu); put(wood, nme, { x, z, h, rot: rnd() * 6.28 }); n++;
+      taken.push({ a: pa, u: pu, r: r * 0.85 }); const [x, z] = toWorld(pa, pu); put(wood, nme, { x, z, y: height(x, z) - 0.04, h, rot: rnd() * 6.28 }); n++;
     }
     for (let i = 0, n = 0; i < 300 && n < 34; i++) {
       const pa = (rnd() - 0.5) * 28, pu = -7 + rnd() * 17; const nme = L.small[Math.floor(rnd() * L.small.length)];
       const h = /grass|v_flowers/.test(nme) ? 0.35 + rnd() * 0.2 : /waterplant/.test(nme) ? 0.5 : slim(nme, 0.3 + rnd() * 0.45, 1.3);
       if (Math.hypot(pa, pu * 0.8) < 3.4 || !free(pa, pu, 0.4)) continue;
-      taken.push({ a: pa, u: pu, r: 0.5 }); const [x, z] = toWorld(pa, pu); put(small, nme, { x, z, h, rot: rnd() * 6.28 }); n++;
+      taken.push({ a: pa, u: pu, r: 0.5 }); const [x, z] = toWorld(pa, pu); put(small, nme, { x, z, y: height(x, z) - 0.03, h, rot: rnd() * 6.28 }); n++;
     }
     const clouds = Array.from({ length: 4 }, (_, i) => ({ a: -13 + i * 8.5 + rnd() * 3, u: 17 + rnd() * 2, y: 3.6 + rnd() * 1.8, h: 1 + rnd() * 0.8, n: rnd() < 0.5 ? 'cloud_big' : 'cloud_small' }));
-    return { grass, river, asphalt, far: [...far], wood: [...wood], small: [...small], clouds };
-  }, [era, land, seed]); // eslint-disable-line react-hooks/exhaustive-deps
-  const water = useMemo(() => waterMaterial(L.sky[0]), [L]);
+    return { asphalt, far: [...far], wood: [...wood], small: [...small], clouds };
+  }, [era, land, seed, height]); // eslint-disable-line react-hooks/exhaustive-deps
   const cl = useRef<THREE.Group>(null);
-  useFrame((_, dt) => { lookTime.value += Math.min(dt, 0.1); cl.current?.children.forEach((c, i) => { c.position.x += dt * (0.1 + i * 0.03) * R2; c.position.z -= dt * (0.1 + i * 0.03) * R2; }); });
+  useFrame((_, dt) => { cl.current?.children.forEach((c, i) => { c.position.x += dt * (0.1 + i * 0.03) * R2; c.position.z -= dt * (0.1 + i * 0.03) * R2; }); });
   const g = L.ground;
   return (
     <group>
-      <Copies name="hex_grass" at={set.grass} tint={g} receive />
-      <Copies name="hex_water" at={set.river} receive skin={water} />
-      {L.way === 'road' && <mesh rotation={[-Math.PI / 2, 0, TURN * -1]} position={[toWorld(0, -3.46)[0], 0.012, toWorld(0, -3.46)[1]]} receiveShadow material={mat(era === 2 ? '#fff0d4' : era === 4 ? '#c8c2b8' : '#e8c79a', { map: era === 2 || era === 4 ? 'flagstone' : 'dirt', rep: [18, 0.8] })}><planeGeometry args={[46, 1.9]} /></mesh>}
+      <Land color={g} height={height} sky={L.sky[0]} size={64} seg={140} water={L.way === 'river'} dry={era === 2} snow={era === 0} />
+      {L.way === 'road' && <mesh rotation={[-Math.PI / 2, 0, TURN * -1]} position={[toWorld(0, -3.46)[0], 0.012, toWorld(0, -3.46)[1]]} receiveShadow material={roadSkin(era === 2 ? '#fff0d4' : era === 4 ? '#c8c2b8' : '#e8c79a', { map: era === 2 || era === 4 ? 'flagstone' : 'dirt', rep: [18, 0.8] })}><planeGeometry args={[60, 2.6]} /></mesh>}
       <Copies name="road_straight" at={set.asphalt} receive />
       {set.far.map(([n, at]) => <Copies key={'f' + n} name={n} at={at} tint={g} />)}
       {set.wood.map(([n, at]) => <Copies key={'w' + n} name={n} at={at} shadow />)}

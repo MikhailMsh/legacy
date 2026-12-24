@@ -38,6 +38,40 @@ export function groundShader(sh: Sh, color: string) {
       vec2 d = vec2(lkN(w + vec2(e, 0.0)) + 0.5 * lkN((w + vec2(e, 0.0)) * 2.7) - h, lkN(w + vec2(0.0, e)) + 0.5 * lkN((w + vec2(0.0, e)) * 2.7) - h) / e;
       normal = normalize(normal - (viewMatrix * vec4(d.x, 0.0, d.y, 0.0)).xyz * 0.13 * lkG); }`);
 }
+/** The smooth land: patches of light and dark grass, blades, sand and wet earth by the water, bare rock on steep slopes, snow on the tops. */
+export function terrainMaterial(color: string, snow = false, dry = false): THREE.Material {
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95, metalness: 0 });
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uLand = { value: new THREE.Color(color) }; sh.uniforms.uSnow = { value: snow ? 1 : 0 }; sh.uniforms.uDry = { value: dry ? 1 : 0 };
+    sh.vertexShader = 'varying vec3 vLkN;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLkN = normal;');
+    sh.fragmentShader = 'uniform vec3 uLand; uniform float uSnow, uDry; varying vec3 vLkN; float lkGr;\n' + sh.fragmentShader
+      .replace('#include <map_fragment>', `{ vec2 w = vLkW.xz; float y = vLkW.y + (lkN(w * 2.3) - 0.5) * 0.10;
+        float big = lkN(w * 0.21) * 0.6 + lkN(w * 0.55 + 7.0) * 0.4, mid = lkN(w * 1.9 + 3.0), fine = lkN(w * vec2(9.0, 17.0)) * 0.5 + lkN(w * vec2(23.0, 11.0) + 5.0) * 0.5;
+        vec3 g = uLand * (0.80 + 0.26 * big + 0.12 * mid + 0.20 * (fine - 0.5));
+        g = mix(g, g * vec3(1.16, 1.05, 0.70), smoothstep(0.5, 0.82, big) * 0.55); g = mix(g, g * vec3(0.72, 0.92, 0.72), smoothstep(0.55, 0.2, big) * 0.5);
+        vec3 sand = mix(vec3(0.62, 0.52, 0.36), uLand, uDry * 0.5) * (0.86 + 0.2 * fine + 0.12 * mid); vec3 wet = sand * 0.55;
+        float shore = 1.0 - smoothstep(-0.17, 0.0, y); g = mix(g, sand, shore); g = mix(g, wet, 1.0 - smoothstep(-0.30, -0.19, y));
+        float steep = 1.0 - smoothstep(0.72, 0.88, normalize(vLkN).y); steep *= smoothstep(0.5, 1.4, vLkW.y); vec3 rock = vec3(0.40, 0.38, 0.38) * (0.7 + 0.35 * lkN(w * 1.3 + vLkW.y * 2.0) + 0.25 * mid);
+        g = mix(g, rock, steep * (1.0 - uDry * 0.5)); g = mix(g, vec3(0.88, 0.92, 0.98), uSnow * smoothstep(3.4, 4.6, vLkW.y + big * 1.2) * (1.0 - steep * 0.55));
+        lkGr = (1.0 - shore); diffuseColor.rgb = g; }`)
+      .replace('#include <normal_fragment_maps>', `{ vec2 w = vLkW.xz * 3.2; float e = 0.2; float h = lkN(w) + 0.5 * lkN(w * 2.9);
+        vec2 d = vec2(lkN(w + vec2(e, 0.0)) + 0.5 * lkN((w + vec2(e, 0.0)) * 2.9) - h, lkN(w + vec2(0.0, e)) + 0.5 * lkN((w + vec2(0.0, e)) * 2.9) - h) / e;
+        normal = normalize(normal - (viewMatrix * vec4(d.x, 0.0, d.y, 0.0)).xyz * 0.12 * lkGr); }`);
+    worldPos(sh as unknown as Sh);
+  };
+  m.customProgramCacheKey = () => 'terrain'; return m;
+}
+/** A road without ruler-straight sides: the picture frays into the grass. */
+export function softRoad(base: THREE.Material): THREE.Material {
+  const m = (base as THREE.MeshStandardMaterial).clone(); m.transparent = true; m.depthWrite = false; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -2;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying vec2 vLkU;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n vLkU = uv;');
+    sh.fragmentShader = 'varying vec2 vLkU;\n' + sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      { float s = (0.5 - abs((ROADX) - 0.5)) * 2.0; diffuseColor.a *= smoothstep(0.02, 0.34, s + (lkN(vLkW.xz * 2.6) - 0.5) * 0.34 + (lkN(vLkW.xz * 9.0) - 0.5) * 0.12); }`.replace('ROADX', m.userData.across === 'y' ? 'vLkU.y' : 'vLkU.x'));
+    worldPos(sh as unknown as Sh);
+  };
+  const across = m.userData.across ?? 'x'; m.customProgramCacheKey = () => 'road' + across; return m;
+}
 export const lookTime = { value: 0 };
 /** A river: ripples running along it, a net of light on the bottom, sky at a low angle. */
 export function waterMaterial(sky: string): THREE.Material {

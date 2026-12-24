@@ -1069,6 +1069,7 @@ export const EVENTS: GameEventDef[] = [
   },
   // ───────────── Казусы всех эпох ─────────────
   ...CASUS,
+  ...HOME_EVENTS,
 ];
 
 // Any outcome that speaks of offence, quarrel or resentment must cost Unity: the text and the numbers agree.
@@ -1100,15 +1101,16 @@ for (const e of EVENTS) {
   }
 }
 
-export const EVENT_MAP: Record<string, GameEventDef> = Object.fromEntries([...EVENTS, ...OMENS, ...LAW_EVENTS, ...WILL_EVENTS].map((e) => [e.id, e]));
+export const EVENT_MAP: Record<string, GameEventDef> = Object.fromEntries([...EVENTS, ...OMENS, SETTLE, ...LAW_EVENTS, ...WILL_EVENTS].map((e) => [e.id, e]));
 
 // ── Era variants of event texts (data/voice*.ts); the base short text lives in each event above ──
 import { LAW_EVENTS, WILL_EVENTS } from './fate';
+import { HOME_EVENTS, HOME_VOICE, SETTLE } from './homes';
 import { VOICE, type VText } from './voice';
 import { VOICE2 } from './voice2';
 import { VOICE3 } from './voice3';
 import { ANCIENT, MEDIEVAL } from './voice-high';
-const ALL_VOICE: Record<string, Record<string, VText>> = { ...VOICE, ...VOICE2, ...VOICE3 };
+const ALL_VOICE: Record<string, Record<string, VText>> = { ...VOICE, ...VOICE2, ...VOICE3, ...HOME_VOICE };
 for (const [era, set] of [['2', ANCIENT], ['3', MEDIEVAL]] as const) for (const [id, v] of Object.entries(set)) ALL_VOICE[id] = { ...(ALL_VOICE[id] ?? {}), [era]: v };
 function withText(e: GameEventDef, v: VText): GameEventDef {
   return {

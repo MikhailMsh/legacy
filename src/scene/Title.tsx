@@ -2,6 +2,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { Land as Ground, noise2, smooth } from './Terrain';
 import type { Character } from '../game/types';
 import { Flame } from './Flame';
 import { GltfProp } from './kit';
@@ -50,12 +51,13 @@ const AGES: [string, number, number, number, number][] = [
   ['watertower', 3.5, 5.0, -14.0, 0], ['building_D_withoutBase', 3.8, 6.6, -16.5, -0.3], ['building_G_withoutBase', 5.6, 8.6, -18.5, -0.3], ['building_H_withoutBase', 4.8, 11.4, -18.0, -0.4],
   ['v_rocket', 6.6, 9.7, -9.6, 0], ['landingpad_large', 0.5, 9.7, -9.6, 0], ['basemodule_E', 2.0, 12.6, -10.5, -0.6],
 ];
-const NEED = ['hex_grass', 'mountain_A', 'mountain_B', 'mountain_C', 'tree_4_a', 'tree_single_A', 'tree_4_b', 'grass_2_d', 'rock_1_a', 'rock_1_e', 'resource_lumber', 'v_log', ...AGES.map((a) => a[0]), ...PEOPLE.flatMap((q) => [q.hold, q.left]).filter((x): x is string => !!x)];
+const NEED = ['mountain_A', 'mountain_B', 'mountain_C', 'tree_4_a', 'tree_single_A', 'tree_4_b', 'grass_2_d', 'rock_1_a', 'rock_1_e', 'resource_lumber', 'v_log', ...AGES.map((a) => a[0]), ...PEOPLE.flatMap((q) => [q.hold, q.left]).filter((x): x is string => !!x)];
 
+/** Level where the family stands, uneven and rising towards the mountains. */
+const meadow = (x: number, z: number) => smooth(9, 16, Math.hypot(x, z - 1)) * (noise2(x * 0.2 + 5, z * 0.2) - 0.35) * 0.9 + smooth(-11, -22, z) * (0.6 + noise2(x * 0.15, 3) * 2.2);
 function Land() {
   const set = useMemo(() => {
-    const r = mulberry(7); const tiles: Copy[] = [], far: Copy[][] = [[], [], []], pines: Copy[] = [], firs: Copy[] = [], tall: Copy[] = [], tufts: Copy[] = [];
-    for (let row = -14; row <= 24; row++) for (let c = -13; c <= 13; c++) tiles.push({ x: c * 2 + (row & 1 ? 1 : 0), z: row * 1.732, y: 0 });
+    const r = mulberry(7); const far: Copy[][] = [[], [], []], pines: Copy[] = [], firs: Copy[] = [], tall: Copy[] = [], tufts: Copy[] = [];
     for (let i = 0; i < 13; i++) far[i % 3].push({ x: -24 + i * 4 + r() * 1.5, z: -21 - r() * 3, y: -0.6, h: 4.2 + r() * 3.4, rot: r() * 6 });
     const clear = (x: number, z: number) => AGES.every(([, h, ax, az]) => Math.hypot(ax - x, az - z) > 1.2 + h * 0.3);
     for (let i = 0; i < 260; i++) {
@@ -66,12 +68,12 @@ function Land() {
     for (const sx of [-1, 1]) for (let i = 0; i < 4; i++) pines.push({ x: sx * (7.0 + i * 0.9 + r() * 0.5), z: 1.6 - i * 1.7, h: 3.4 + r() * 1.2, rot: r() * 6 });
     for (let i = 0; i < 46; i++) { const x = (r() - 0.5) * 17, z = 4.6 - r() * 8; if (Math.hypot(x, z - 0.9) < 2) continue; tufts.push({ x, z, h: 0.22 + r() * 0.16, rot: r() * 6 }); }
     const ring = Array.from({ length: 11 }, (_, i) => ({ x: Math.cos(i * 0.571) * 0.82, z: 0.9 + Math.sin(i * 0.571) * 0.82, h: 0.27, rot: i * 1.7 }));
-    return { tiles, far, pines, firs, tall, tufts, ring };
+    return { far, pines, firs, tall, tufts, ring };
   }, []);
   const G = '#6f8f58';
   return (
     <group>
-      <Copies name="hex_grass" at={set.tiles} tint={G} receive />
+      <Ground color={G} height={meadow} sky="#6f6fb0" size={78} seg={130} water={false} />
       {['mountain_A', 'mountain_B', 'mountain_C'].map((n, i) => <Copies key={n} name={n} at={set.far[i]} />)}
       <Copies name="tree_4_a" at={set.pines} /><Copies name="tree_single_A" at={set.firs} /><Copies name="tree_4_b" at={set.tall} />
       <Copies name="grass_2_d" at={set.tufts} /><Copies name="rock_1_e" at={set.ring} />
