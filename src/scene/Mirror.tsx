@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useStore } from '../store';
+import { QUALITY } from './quality';
 
 export interface Mirror { tex: { value: THREE.Texture | null }; mx: { value: THREE.Matrix4 }; on: { value: number } }
 export const newMirror = (): Mirror => ({ tex: { value: null }, mx: { value: new THREE.Matrix4() }, on: { value: 0 } });
@@ -14,7 +15,7 @@ let turn = 0; // two mirrors never work in the same frame
 
 /** Draws what stands above the height `y` into the mirror; `hide` is the surface itself. */
 export function useMirror(mirror: Mirror, y: number, hide: React.RefObject<THREE.Object3D>, enabled: boolean, width = 720) {
-  const high = useStore((s) => s.settings.quality === 'high'); const go = enabled && high;
+  const wanted = useStore((s) => QUALITY[s.settings.quality].mirrors); const go = enabled && wanted;
   const cam = useMemo(() => new THREE.OrthographicCamera(), []); const rt = useMemo(() => new THREE.WebGLRenderTarget(16, 16, { type: THREE.HalfFloatType, generateMipmaps: false }), []);
   const me = useRef(-1), n = useRef(0);
   useEffect(() => { me.current = turn++; return () => { rt.dispose(); mirror.on.value = 0; }; }, [rt, mirror]);

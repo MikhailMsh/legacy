@@ -1,5 +1,6 @@
 import { passingNow } from '../ui/Passing';
 import { mirrorsAllowed } from './Mirror';
+import { QUALITY, sharpness, type Level } from './quality';
 import { DeedScene } from './DeedScene';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html, OrbitControls, PerformanceMonitor } from '@react-three/drei';
@@ -110,7 +111,7 @@ function CameraRig({ interactive, place }: { interactive: boolean; place: boolea
   );
 }
 
-function PlaceLights({ era, land, weather, high }: { era: number; land: number; weather: string; high: boolean }) {
+function PlaceLights({ era, land, weather, level }: { era: number; land: number; weather: string; level: Level }) {
   const L = LANDS[era][land]; const dim = weather === 'storm' ? 0.62 : weather === 'fog' ? 0.8 : 1;
   const scene = useThree((s) => s.scene);
   useEffect(() => {
@@ -122,14 +123,14 @@ function PlaceLights({ era, land, weather, high }: { era: number; land: number; 
     <>
       <hemisphereLight args={['#ffffff', L.ground, 1.5 * dim]} />
       <ambientLight intensity={0.35 * dim} />
-      <directionalLight position={[-3, 14, 12]} intensity={2.3 * dim} color={L.sun} castShadow={high} shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-bias={-0.0006} shadow-normalBias={0.04}
+      <directionalLight position={[-3, 14, 12]} intensity={2.3 * dim} color={L.sun} key={level.shadowSize} castShadow={level.shadows} shadow-mapSize-width={level.shadowSize} shadow-mapSize-height={level.shadowSize} shadow-bias={-0.0006} shadow-normalBias={0.04}
         shadow-camera-left={-14} shadow-camera-right={14} shadow-camera-top={14} shadow-camera-bottom={-14} shadow-camera-near={1} shadow-camera-far={45} />
     </>
   );
 }
 /** The colour of the distance in every age; the page behind the picture has it too. */
 const MIST = ['#aab39d', '#bcc39a', '#d6c9a2', '#aebfae', '#aaa69f', '#b4c6cf', '#9fb4c9'];
-function Lights({ era, high, dark }: { era: number; high: boolean; dark: boolean }) {
+function Lights({ era, level, dark }: { era: number; level: Level; dark: boolean }) {
   const L0 = ERA_LIGHT[era];
   const L1 = dark ? { ...L0, hemi: 0.6, amb: 0.18, sunI: 0.8 } : L0;
   // without bloom and shadows the scene reads darker: lift the fill light so walls and floors keep their colour
@@ -142,13 +143,13 @@ function Lights({ era, high, dark }: { era: number; high: boolean; dark: boolean
   // mist stands in a ring at the edges of the land, so the world has no visible end
   const scene = useThree((s) => s.scene);
   useEffect(() => { const c = new THREE.Color(MIST[era]); if (dark) c.multiplyScalar(0.55); const f = new THREE.Fog(c, -14, 25); scene.fog = f; return () => { if (scene.fog === f) scene.fog = null; }; }, [scene, era, dark]);
-  const L = high ? L1 : { ...L1, hemi: L1.hemi * 1.2, amb: L1.amb + (dark ? 0.06 : 0.16) };
+  const L = level.shadows ? L1 : { ...L1, hemi: L1.hemi * 1.2, amb: L1.amb + (dark ? 0.06 : 0.16) };
   return (
     <>
       <hemisphereLight args={[L.sky, L.ground, L.hemi]} />
       <ambientLight intensity={L.amb} />
-      <directionalLight ref={sun} position={[-6, 14, 9]} intensity={L.sunI} color={L.sun} castShadow={high}
-        shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-bias={-0.0005} shadow-normalBias={0.03}
+      <directionalLight key={level.shadowSize} ref={sun} position={[-6, 14, 9]} intensity={L.sunI} color={L.sun} castShadow={level.shadows}
+        shadow-mapSize-width={level.shadowSize} shadow-mapSize-height={level.shadowSize} shadow-bias={-0.0005} shadow-normalBias={0.03}
         shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10} shadow-camera-near={1} shadow-camera-far={40} />
       <directionalLight position={[10, 6, 12]} intensity={0.35} color={era === 6 ? '#7fdfff' : '#ffd8b0'} />
     </>
@@ -270,31 +271,35 @@ export function World({ interactive }: { interactive: boolean }) {
   const quality = useStore((s) => s.settings.quality);
   const era = useStore((s) => s.game?.era ?? 0);
   const game = useStore((s) => s.game);
-  const high = quality === 'high';
+  const level = QUALITY[quality];
   const [bgEra, setBgEra] = useState(era);
   useEffect(() => { const id = setTimeout(() => setBgEra(era), 900); return () => clearTimeout(id); }, [era]);
   const visit = useStore((s) => (s.trip?.phase === 'place' ? s.game?.visit : undefined));
-  // as sharp as the screen allows; a slow machine first loses the refresh rate of shadows, and only then a little sharpness, never below 1.25
-  const native = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
-  const [dpr, setDpr] = useState(native);
+  // as sharp as the level and the screen allow; a slow machine first loses the refresh rate of shadows, and only then a little sharpness, never below 1.25
+  const native = sharpness(quality, window.devicePixelRatio);
+  // what the monitor has taken away is kept apart from the level, so changing the level starts clean
+  const [lost, setLost] = useState(0);
+  useEffect(() => setLost(0), [quality]);
+  const floor = Math.min(native, 1.25), dpr = Math.max(floor, native - lost);
   const land = visit ? LANDS[visit.era][visit.land] : undefined;
   const sky = land ? `linear-gradient(${land.sky[0]} 0%, ${land.sky[1]} 34%, ${land.ground} 60%)` : MIST[bgEra];
   return (
     <div className={'world' + (visit ? ' outdoors weather-' + visit.weather : '')} style={{ background: sky }}>
-      <Canvas orthographic shadows={high ? 'soft' : false} dpr={high ? dpr : 1} flat onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+      <Canvas orthographic shadows={level.shadows ? 'soft' : false} dpr={dpr} flat onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         camera={{ position: [18, 15, 18], zoom: 50, near: 0.1, far: 400 }}
         onPointerMissed={() => interactive && useStore.getState().closeAll()}>
-        <PerformanceMonitor onDecline={() => setDpr((d) => { if (d <= Math.min(native, 1.25)) mirrorsAllowed.yes = false; return Math.max(Math.min(native, 1.25), d - 0.25); })} onIncline={() => setDpr((d) => Math.min(native, d + 0.25))} flipflops={3} onFallback={() => setDpr(Math.min(native, 1.5))} />
+        <PerformanceMonitor onDecline={() => setLost((l) => { if (native - l <= floor) mirrorsAllowed.yes = false; return Math.min(native - floor, l + 0.25); })} onIncline={() => setLost((l) => Math.max(0, l - 0.25))}
+          flipflops={3} onFallback={() => setLost(Math.max(0, native - 1.5))} />
         <CalmShadows />
         <Suspense fallback={null}>
           <CameraRig interactive={interactive} place={!!visit} />
-          {visit ? <PlaceLights era={visit.era} land={visit.land} weather={visit.weather} high={high} /> : <Lights era={bgEra} high={high} dark={!!game && game.phase === 'play' && !hasFire(game)} />}
+          {visit ? <PlaceLights era={visit.era} land={visit.land} weather={visit.weather} level={level} /> : <Lights era={bgEra} level={level} dark={!!game && game.phase === 'play' && !hasFire(game)} />}
           <Diorama interactive={interactive} />
         </Suspense>
       </Canvas>
       <div className="weather" />
       <div className="vignette" />
-      <div className="grain" />
+      {level.grain && <div className="grain" />}
     </div>
   );
 }

@@ -1,11 +1,12 @@
 import type { Difficulty } from './types';
 import type { GameState } from './types';
 import { SAVE_VERSION, migrate } from './engine';
+import { asQuality, type Quality } from '../scene/quality';
 
 const KEY = 'legacy.save.v1';
 const SETTINGS_KEY = 'legacy.settings.v1';
 
-export interface Settings { /** children are named by the family itself */ autoNames?: boolean; music: number; sfx: number; quality: 'high' | 'low'; introSeen: boolean; /** years in a turn, as last chosen */ step?: 1 | 5 | 10; muted: boolean; difficulty: Difficulty }
+export interface Settings { /** children are named by the family itself */ autoNames?: boolean; music: number; sfx: number; quality: Quality; introSeen: boolean; /** years in a turn, as last chosen */ step?: 1 | 5 | 10; muted: boolean; difficulty: Difficulty }
 export const DEFAULT_SETTINGS: Settings = { music: 0.5, sfx: 0.7, quality: 'high', introSeen: false, muted: false, difficulty: 'normal' };
 
 function storage(): Storage | null {
@@ -32,6 +33,6 @@ export function hasSave(): boolean { return !!loadGame(); }
 export function clearSave() { storage()?.removeItem(KEY); }
 
 export function loadSettings(): Settings {
-  try { return { ...DEFAULT_SETTINGS, ...JSON.parse(storage()?.getItem(SETTINGS_KEY) || '{}') }; } catch { return DEFAULT_SETTINGS; }
+  try { const s = { ...DEFAULT_SETTINGS, ...JSON.parse(storage()?.getItem(SETTINGS_KEY) || '{}') }; return { ...s, quality: asQuality(s.quality) }; } catch { return DEFAULT_SETTINGS; }
 }
 export function saveSettings(s: Settings) { try { storage()?.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch { /* ignore */ } }

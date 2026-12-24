@@ -1,3 +1,4 @@
+import { QUALITY_NAMES, type Quality } from '../scene/quality';
 import { useEffect, useMemo, useState } from 'react';
 import { useStore } from '../store';
 import * as E from '../game/engine';
@@ -277,8 +278,7 @@ export function Settings() {
         <label className="slider"><span>Звуки</span><input type="range" min={0} max={1} step={0.05} value={st.sfx} onChange={(e) => { s.updateSettings({ sfx: +e.target.value }); audio.sfx('click'); }} /><b>{Math.round(st.sfx * 100)}%</b></label>
         <div className="seg">
           <span>Графика</span>
-          <button className={st.quality === 'high' ? 'on' : ''} onClick={() => s.updateSettings({ quality: 'high' })}>Высокая</button>
-          <button className={st.quality === 'low' ? 'on' : ''} onClick={() => s.updateSettings({ quality: 'low' })}>Быстрая</button>
+          {(Object.keys(QUALITY_NAMES) as Quality[]).map((q) => <button key={q} className={st.quality === q ? 'on' : ''} onClick={() => s.updateSettings({ quality: q })}>{QUALITY_NAMES[q]}</button>)}
         </div>
         <div className="seg">
           <span>Сложность</span>
@@ -288,7 +288,7 @@ export function Settings() {
         </div>
         <p className="muted small">{{ easy: 'Беды реже, люди живут дольше, ошибки прощаются.', normal: 'Баланс: решения важны, но удача тоже вмешивается.', hard: 'Почти всё решают ваши выборы: удача почти не сглаживает их, жизнь дороже, беды чаще. Дойти до конца можно, но не гарантировано.' }[st.difficulty ?? 'normal']}</p>
         <label className="check"><input type="checkbox" checked={!st.autoNames} onChange={(e) => s.updateSettings({ autoNames: !e.target.checked })} /> Спрашивать имена новорождённых</label>
-        <p className="muted small">«Быстрая» графика отключает тени и свечение. Подходит для слабых компьютеров.</p>
+        <p className="muted small">«Быстрая» графика отключает тени, отражения и ветер. Подходит для слабых компьютеров.</p>
         <div className="row-end"><button className="btn primary" onClick={back}>Готово</button></div>
       </div>
     </div>

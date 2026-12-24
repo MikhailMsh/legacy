@@ -6,6 +6,8 @@ import { Land as Ground, noise2, smooth } from './Terrain';
 import type { Character } from '../game/types';
 import { Flame } from './Flame';
 import { GltfProp } from './kit';
+import { useStore } from '../store';
+import { QUALITY, sharpness } from './quality';
 import { Copies, mulberry, type Copy } from './instanced';
 import { clipsFor, instantiate, loadModel, loadProp, lookFor, preloadProps } from './models';
 
@@ -99,17 +101,18 @@ function Rig() {
 const STARS = (() => { const r = mulberry(21); return Array.from({ length: 130 }, () => `${(r() * 100).toFixed(1)}vw ${(Math.pow(r(), 1.5) * 46).toFixed(1)}vh 0 ${(r() * 0.9).toFixed(2)}px rgba(255,${235 + Math.round(r() * 20)},${215 + Math.round(r() * 40)},${(0.35 + r() * 0.65).toFixed(2)})`).join(','); })();
 export function TitleScene({ dim }: { dim: boolean }) {
   const [ready, setReady] = useState(false);
+  const quality = useStore((s) => s.settings.quality);
   useEffect(() => { let on = true; preloadProps(NEED, 12000).then(() => setTimeout(() => on && setReady(true), 350)); return () => { on = false; }; }, []);
   return (
     <div className={'title-scene' + (ready ? ' ready' : '') + (dim ? ' dim' : '')}>
       <div className="title-stars"><i style={{ boxShadow: STARS }} /></div>
-      <Canvas shadows="soft" flat dpr={Math.min(1.75, window.devicePixelRatio || 1)} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} camera={{ fov: 30, position: [0, 2.7, 17], near: 0.5, far: 80 }}
+      <Canvas shadows={QUALITY[quality].shadows ? 'soft' : false} flat dpr={Math.min(1.75, sharpness(quality, window.devicePixelRatio))} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }} camera={{ fov: 30, position: [0, 2.7, 17], near: 0.5, far: 80 }}
         onCreated={({ scene, gl }) => { scene.fog = new THREE.Fog('#c9705c', 19, 47); if (import.meta.env.DEV) Object.assign(window, { __tgl: gl }); }}>
         <Suspense fallback={null}>
           <Rig />
           <hemisphereLight args={['#a9a0e6', '#5a4650', 1.5]} />
           <directionalLight position={[-7, 5, -14]} color="#ff9d6a" intensity={2.4} />
-          <directionalLight position={[6, 9, 12]} color="#ffd9c0" intensity={1.25} castShadow shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-9} shadow-camera-right={9} shadow-camera-top={9} shadow-camera-bottom={-9} shadow-bias={-0.0008} />
+          <directionalLight position={[6, 9, 12]} color="#ffd9c0" intensity={1.25} castShadow={QUALITY[quality].shadows} shadow-mapSize-width={1024} shadow-mapSize-height={1024} shadow-camera-left={-9} shadow-camera-right={9} shadow-camera-top={9} shadow-camera-bottom={-9} shadow-bias={-0.0008} />
           <pointLight position={[0, 1.4, 2.6]} color="#ff9a45" intensity={34} distance={15} decay={1.45} />
           {([[-9, 1.6, -7.5], [-3.6, 1.8, -10], [4, 2, -9.5], [9.8, 2.2, -10.5]] as const).map((q, i) => <pointLight key={i} position={[...q]} color={i === 3 ? '#9fd8ff' : '#ffb765'} intensity={13} distance={8} decay={1.5} />)}
           <Land />

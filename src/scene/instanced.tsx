@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { loadProp } from './models';
 import { groundShader, tickLook, windShader, type Wind } from './look';
 import { useStore } from '../store';
+import { QUALITY } from './quality';
 import PROP_SIZES from '../assets/prop-sizes.json';
 
 export const SIZE = PROP_SIZES as Record<string, number[]>;
@@ -37,7 +38,7 @@ function windMaterial(base: THREE.Material, mesh: THREE.Mesh, name: string, powe
 
 export function Copies({ name, at, tint, shadow = false, receive = false, skin }: { skin?: THREE.Material; name: string; at: Copy[]; tint?: string; shadow?: boolean; receive?: boolean }) {
   const ref = useRef<THREE.Group>(null);
-  const windy = useStore((s) => s.settings.quality !== 'low');
+  const windy = useStore((s) => QUALITY[s.settings.quality].wind);
   useEffect(() => {
     let alive = true; const made: THREE.InstancedMesh[] = [];
     const group = ref.current;
