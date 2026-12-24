@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useStore } from './store';
 import { World } from './scene/World';
 import { TitleScene } from './scene/Title';
@@ -9,23 +9,48 @@ import { Passing } from './ui/Passing';
 import { FOCUS_ORDER } from './game/data/core';
 import { audio } from './audio/audio';
 
+// One hint for every [data-tip]. It follows its element: gone or covered — the hint goes too.
 function Tooltip() {
-  const [tip, setTip] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [tip, setTip] = useState<{ el: HTMLElement; text: string; key: string } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const over = (e: MouseEvent) => {
-      const el = (e.target as HTMLElement).closest?.('[data-tip]') as HTMLElement | null;
-      if (!el) { setTip(null); return; }
+    let el: HTMLElement | null = null, raf = 0, last = '';
+    const hide = () => { el = null; last = ''; cancelAnimationFrame(raf); setTip(null); };
+    const tick = () => {
+      if (!el || !el.isConnected || !el.matches(':hover') || !el.dataset.tip) return hide();
       const r = el.getBoundingClientRect();
-      setTip({ text: el.dataset.tip!, x: r.left + r.width / 2, y: r.top });
+      const key = `${el.dataset.tip}|${r.x | 0},${r.y | 0},${r.width | 0},${r.height | 0}|${window.innerWidth},${window.innerHeight}`;
+      if (key !== last) { last = key; setTip({ el, text: el.dataset.tip, key }); }
+      raf = requestAnimationFrame(tick);
     };
-    const out = () => setTip(null);
+    const over = (e: MouseEvent) => {
+      const next = (e.target as Element).closest?.('[data-tip]') as HTMLElement | null;
+      if (!next?.dataset.tip) return hide();
+      if (next === el) return;
+      cancelAnimationFrame(raf); el = next; last = ''; tick();
+    };
     document.addEventListener('mouseover', over);
-    document.addEventListener('mousedown', out);
-    return () => { document.removeEventListener('mouseover', over); document.removeEventListener('mousedown', out); };
+    document.addEventListener('mousedown', hide);
+    document.addEventListener('keydown', hide);
+    document.documentElement.addEventListener('mouseleave', hide);
+    return () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener('mouseover', over); document.removeEventListener('mousedown', hide);
+      document.removeEventListener('keydown', hide); document.documentElement.removeEventListener('mouseleave', hide);
+    };
   }, []);
+  // placed by its real size: above the element, below it when there is no room, always inside the window
+  useLayoutEffect(() => {
+    const t = box.current; if (!t || !tip) return;
+    const r = tip.el.getBoundingClientRect(), w = t.offsetWidth, h = t.offsetHeight, gap = 8;
+    const vw = window.innerWidth, vh = window.innerHeight;
+    const above = r.top - h - gap, under = r.bottom + gap;
+    const top = above >= gap ? above : under + h <= vh - gap ? under : Math.max(gap, vh - h - gap);
+    t.style.left = `${Math.round(Math.max(gap, Math.min(vw - w - gap, r.left + r.width / 2 - w / 2)))}px`;
+    t.style.top = `${Math.round(top)}px`;
+  }, [tip]);
   if (!tip) return null;
-  const below = tip.y < 120;
-  return <div className={'tooltip' + (below ? ' below' : '')} style={{ left: Math.min(Math.max(tip.x, 140), window.innerWidth - 140), top: below ? tip.y + 52 : tip.y - 10 }}>{tip.text}</div>;
+  return <div ref={box} className="tooltip" role="tooltip">{tip.text}</div>;
 }
 
 export default function App() {
