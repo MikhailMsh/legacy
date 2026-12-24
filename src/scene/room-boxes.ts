@@ -1,8 +1,8 @@
 // The furniture of every house as plain boxes, read from the same data the rooms are built from:
 // people walk round it, and a test checks that nothing sinks into anything else.
-import { Children, isValidElement, type ReactNode } from 'react';
+import { Children, createElement, isValidElement, type ReactNode } from 'react';
 import SIZES from '../assets/prop-sizes.json';
-import { ROOMS, Set3, type Item, type Progress } from './rooms';
+import { Later, ROOMS, Set3, type Item, type Progress } from './rooms';
 import { B, Window } from './kit';
 
 export interface Box { n: string; x: number; z: number; w: number; d: number; r: number; y0: number; y1: number; solid?: boolean }
@@ -12,7 +12,8 @@ function walk(node: ReactNode, at: [number, number, number], out: Box[]) {
   Children.forEach(node, (e) => {
     if (!isValidElement(e)) return; const p = e.props as Record<string, any>;
     if (e.type === Set3) { for (const [n, h, x, z, r, y] of p.of as Item[]) out.push(propBox(n, h, at[0] + x, at[2] + z, r ?? 0, at[1] + (y ?? 0))); return; }
-    if (e.type === B) { const [w, h, d] = p.s; if (Math.min(w, d) > 0.09 && Math.max(w, h, d) < 6 && !p.r) out.push({ n: 'кладка', x: at[0] + p.p[0], z: at[2] + p.p[2], w, d, r: 0, y0: at[1] + p.p[1] - h / 2 - 0.06, y1: at[1] + p.p[1] + h / 2 - 0.06, solid: true }); return; }
+    if (e.type === B)  { const [w, h, d] = p.s; if (Math.min(w, d) > 0.09 && Math.max(w, h, d) < 6 && !p.r) out.push({ n: 'кладка', x: at[0] + p.p[0], z: at[2] + p.p[2], w, d, r: 0, y0: at[1] + p.p[1] - h / 2 - 0.06, y1: at[1] + p.p[1] + h / 2 - 0.06, solid: true }); return; }
+    if (e.type === Later) { for (const g of (p.of as Item[][]).slice(0, p.pr.grown)) walk(createElement(Set3, { of: g }), at, out); return; }
     if (e.type === Window) { out.push({ n: 'окно', x: p.p[0], z: p.p[2], w: p.w ?? 0.8, d: 0.1, r: p.r ?? 0, y0: p.p[1] - (p.h ?? 1) / 2, y1: p.p[1] + (p.h ?? 1) / 2, solid: true }); return; }
     if (e.type === 'mesh') { const a = (Children.toArray(p.children)[0] as any); const g = a?.props?.args; if (g && p.position) out.push({ n: 'картина', x: p.position[0], z: p.position[2], w: g[0], d: g[2] ?? 0.05, r: 0, y0: p.position[1] - g[1] / 2, y1: p.position[1] + g[1] / 2, solid: true }); return; }
     const q = (p.position ?? [0, 0, 0]) as number[]; walk(p.children, [at[0] + q[0], at[1] + q[1], at[2] + q[2]], out);
@@ -27,7 +28,7 @@ export function depth(a: Box, b: Box): number {
   return Math.min(min, h);
 }
 export function roomBoxes(era: number, pr: Progress): Box[] { const out: Box[] = []; walk((ROOMS[era] as unknown as (p: { pr: Progress }) => ReactNode)({ pr }), [0, 0, 0], out); return out; }
-export const FULL: Progress = { fire: true, turn: 9, married: true, kids: true, did: { craft: true, lore: true, community: true, hearth: true } };
+export const FULL: Progress = { grown: 99, fire: true, turn: 9, married: true, kids: true, did: { craft: true, lore: true, community: true, hearth: true } };
 const PASS = /chair|stool|bench|couch|rug|v_mat|bed_floor|^rock_|resource_lumber|^v_nest|v_stump|v_log|landingpad|candle|v_flowers/;
 /** The open fires and the garden in the middle of the room: [z, size]. */
 const HEART: Record<number, [number, number]> = { 0: [0.4, 1.5], 1: [0.3, 1.5], 2: [0.2, 1.1], 6: [0.4, 1.9] };

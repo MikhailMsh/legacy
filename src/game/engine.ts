@@ -1,4 +1,5 @@
 import { FUNNY_DEATHS } from './data/casus';
+import { OMEN_NAME, OMEN_NEED } from './data/omens';
 import { DARE, JACKPOT, MEAGRE, NICK, TWIST } from './data/heroes';
 import type {
   Candidate, Character, Choice, Effect, FocusKind, GameEventDef, GameState, HeirloomId,
@@ -238,7 +239,7 @@ export function focusGain(s: GameState, focus: FocusKind): { stat: StatKey; amou
 
 const DIFF = {
   easy: { death: 0.5, upkeep: 0.7, gain: 1.3, risk: 0.5, crisis: 0.5, birth: 1, spread: 0.4, mercy: true },
-  normal: { death: 1, upkeep: 1, gain: 1, risk: 1, crisis: 1, birth: 1, spread: 0.7, mercy: true },
+  normal: { death: 1.05, upkeep: 1.12, gain: 0.95, risk: 1.15, crisis: 1.15, birth: 1, spread: 0.55, mercy: true },
   hard: { death: 1.3, upkeep: 1.35, gain: 0.85, risk: 1.3, crisis: 1.5, birth: 0.9, spread: 0.2, mercy: false },
 } as const;
 export const diff = (s: GameState) => DIFF[s.difficulty ?? 'normal'];
@@ -274,10 +275,10 @@ function deathChance(s: GameState, c: Character): number {
   return 1 - (1 - p) ** (YEARS_PER_TURN / 6); // odds were tuned per 5 years; slightly gentler per year
 }
 
-const DEATH_CAUSES = ['ушёл к предкам во сне', 'умер от лихорадки', 'умер от старых ран', 'тихо угас на рассвете'];
+const DEATH_CAUSES = ['ушёл к предкам во сне', 'умер от лихорадки', 'умер от старых ран', 'тихо угас на рассвете', 'простудился и не встал', 'ушёл следом за старым другом', 'сел отдохнуть у огня и не проснулся', 'не пережил долгой зимы'];
 const CHILD_CAUSES = ['умер в детстве от лихорадки', 'не пережил суровой зимы', 'умер от детской хвори', 'сгорел от жара за три дня'];
 const CHILD_CAUSES_F = ['умерла в детстве от лихорадки', 'не пережила суровой зимы', 'умерла от детской хвори', 'сгорела от жара за три дня'];
-const DEATH_CAUSES_F = ['ушла к предкам во сне', 'умерла от лихорадки', 'умерла от старой болезни', 'тихо угасла на рассвете'];
+const DEATH_CAUSES_F = ['ушла к предкам во сне', 'умерла от лихорадки', 'умерла от старой болезни', 'тихо угасла на рассвете', 'простудилась и не встала', 'ушла следом за старой подругой', 'села отдохнуть у огня и не проснулась', 'не пережила долгой зимы'];
 
 export function killCharacter(s: GameState, c: Character, cause: string) {
   if (c.status !== 'alive') return;
@@ -428,9 +429,9 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   withSrc('Традиции', () => applyTraditions(s));
   // Unity and Fame fade unless they are tended
   // Unity is what holds the family together; it erodes every decade unless the family tends it
-  addStat(s, 'unity', -(1 + (s.stats.unity > 60 ? 2 : 0) + (living(s).length > 8 ? 1 : 0) + (s.era >= 4 ? 1 : 0)));
+  const fade = fading(s); addStat(s, 'unity', -fade.unity);
   if (s.stats.unity <= 10) s.lowUnityTurns = (s.lowUnityTurns ?? 0) + 1; else s.lowUnityTurns = 0;
-  if (s.stats.honor > 40 && unlockedStats(s).honor) addStat(s, 'honor', -1);
+  if (fade.honor) addStat(s, 'honor', -fade.honor);
   resolveTrials(s, lines);
   rivalTick(s, lines);
   eraMechanic(s, lines);
@@ -460,7 +461,7 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
     if (s.phase !== 'play') break;
     if (rand(s) < deathChance(s, c)) {
       const kid = ageOf(s, c) < 14;
-      const cause = kid ? pick(s, c.sex === 'm' ? CHILD_CAUSES : CHILD_CAUSES_F) : rand(s) < 0.45 ? fillText(s, pick(s, FUNNY_DEATHS[s.era]), c.id) : c.sex === 'm' ? pick(s, DEATH_CAUSES) : pick(s, DEATH_CAUSES_F);
+      const cause = kid ? pick(s, c.sex === 'm' ? CHILD_CAUSES : CHILD_CAUSES_F) : (rand(s) < 0.3 && absurdEnd(s, c.id)) || (c.sex === 'm' ? pick(s, DEATH_CAUSES) : pick(s, DEATH_CAUSES_F));
       lines.push(`${c.name} ${cause} (${ageOf(s, c)}).`);
       killCharacter(s, c, cause);
     }
@@ -523,9 +524,12 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   // stone-age story beats that open new activities
   if (s.era === 0 && !s.flags.lore && s.turn >= 2 && s.turn % 2 === 0) { s.queue.push({ kind: 'event', eventId: 'charcoal', actorId: pick(s, living(s)).id }); }
   else if (s.era === 0 && s.flags.lore && !s.flags.community && s.turn >= 4 && s.turn % 2 === 1) { s.queue.push({ kind: 'event', eventId: 'tribe' }); }
+  omenTick(s, lines);
   const crisis = s.queue.length ? null : pickCrisis(s);
   if (crisis) s.queue.push(crisis);
-  const ev = crisis && rand(s) < 0.5 ? null : pickEvent(s);
+  // every third decade something ridiculous happens
+  const fun = !s.queue.length && s.turn - (s.lastFun ?? 0) >= 3 ? pickFun(s) : null;
+  const ev = fun ?? (crisis && rand(s) < 0.5 ? null : pickEvent(s));
   if (ev) s.queue.push(ev);
   for (let k = 0; k < YEARS_PER_TURN / 5; k++) { const mar = pickMarriage(s); if (mar) s.queue.push(mar); }
   s.lastLedger = { items: s.ledger, carried, start: startWealth - carried.reduce((a, x) => a + x.v, 0), end: s.stats.wealth };
@@ -562,6 +566,37 @@ function eventEligible(s: GameState, e: GameEventDef): boolean {
   return true;
 }
 
+/** What the family loses in a decade just by living: great unity and loud fame melt fastest. */
+export function fading(s: GameState): { unity: number; honor: number } {
+  const u = s.stats.unity, h = s.stats.honor;
+  return { unity: 2 + (u > 45 ? 1 : 0) + (u > 60 ? 2 : 0) + (u > 80 ? 3 : 0) + (living(s).length > 8 ? 1 : 0) + (s.era >= 4 ? 1 : 0), honor: unlockedStats(s).honor && h > 12 ? 1 + Math.floor(h / 20) : 0 };
+}
+/** What the next ten years will surely bring, before chance has its say. */
+export function forecast(s: GameState): { d: Record<StatKey, number>; death: number } {
+  const g = focusGain(s, s.focus), f = fading(s); const d: Record<StatKey, number> = { wealth: -upkeep(s), knowledge: unlockedFocus(s).lore ? 1 : 0, honor: -f.honor, unity: -f.unity };
+  const c = s.deed ? deedCost(s, s.deed) : { n: 0 } as { stat?: StatKey; n: number };
+  d[g.stat] += s.deed === 'explore' ? Math.max(1, Math.round(g.amount * (1 - 0.15 * explorers(s).length))) : g.amount; if (c.stat) d[c.stat] -= c.n;
+  for (const t of s.traditions) for (const [k, v] of Object.entries(TRADITIONS[t].perTurn)) d[k as StatKey] += v!;
+  return { d, death: 1 - living(s).reduce((p, x) => p * (1 - Math.min(1, deathChance(s, x))), 1) };
+}
+const OMEN_GAP = { easy: 5, normal: 3, hard: 2 };
+export const omenNeed = (s: GameState) => (s.omen ? OMEN_NEED[s.omen.stat][s.era] : 0);
+/** Threats are seen two decades ahead; the family has that long to get ready. */
+function omenTick(s: GameState, lines: string[]) {
+  if (s.omen) { if (s.turn < s.omen.at || s.queue.length) return; const adults = actorsFor(s, 'adult'); const k = s.omen.stat; s.omen = undefined; s.omenLast = s.turn; if (!adults.length) return; s.queue.push({ kind: 'event', eventId: `omen_${k}_${s.era}`, actorId: pick(s, adults).id }); return; }
+  if (s.turn < 5 || s.turn - (s.omenLast ?? 0) < OMEN_GAP[s.difficulty ?? 'normal'] || livingBlood(s).length < 3) return;
+  const u = unlockedStats(s); const pool = (['wealth', 'honor', 'unity'] as const).filter((k) => u[k]); const stat = pick(s, pool as unknown as ('wealth' | 'honor' | 'unity')[]);
+  s.omen = { stat, at: s.turn + 2 }; lines.push(`Надвигается беда: «${OMEN_NAME(stat, s.era)}». Через 20 лет понадобится: ${STAT_NAMES[stat].toLowerCase()} ${omenNeed(s)}.`);
+}
+function pickFun(s: GameState): Pending | null {
+  const pool = EVENTS.filter((e) => e.id.startsWith('fun_') && eventEligible(s, e)); if (!pool.length) return null;
+  const e = pick(s, pool); s.lastFun = s.turn; s.seenEvents.push(e.id); return { kind: 'event', eventId: e.id, actorId: e.actor ? pick(s, actorsFor(s, e.actor)).id : undefined };
+}
+/** An absurd end, each told only once in a story. */
+function absurdEnd(s: GameState, id: string): string | null {
+  const left = FUNNY_DEATHS[s.era].filter((x) => !s.laughed?.includes(x)); if (!left.length) return null;
+  const x = pick(s, left); (s.laughed ??= []).push(x); return fillText(s, x, id);
+}
 function pickCrisis(s: GameState): Pending | null {
   if (s.turn < 3) return null;
   const weak = (['wealth', 'honor', 'unity'] as StatKey[]).filter((k) => s.stats[k] < 22).length;
@@ -584,7 +619,7 @@ function pickCrisis(s: GameState): Pending | null {
 
 function pickEvent(s: GameState): Pending | null {
   const recent = s.seenEvents.slice(-4);
-  const pool = EVENTS.filter((e) => !e.crisis && eventEligible(s, e) && !recent.includes(e.id));
+  const pool = EVENTS.filter((e) => !e.crisis && !e.id.startsWith('fun_') && eventEligible(s, e) && !recent.includes(e.id));
   if (!pool.length) return null;
   // era-specific events are favoured
   const weights = pool.map((e) => (e.weight ?? 1) * (e.eras ? 3 : 1));
@@ -905,7 +940,7 @@ export function inventionStatus(s: GameState, d: InventionDef): InventionStatus 
   return { cost, full, paid, wealth, adopted, ok: !why, why, remaining, canPut };
 }
 /** Prices climb with every era: later discoveries take more of a family's life. */
-export const KNOWLEDGE_PRICE = [1.35, 1.5, 1.65, 1.85, 2.1, 2.45, 2.75];
+export const KNOWLEDGE_PRICE = [1.25, 1.3, 1.45, 1.6, 1.85, 2.15, 2.4];
 export const WEALTH_PRICE = [1, 1.05, 1.15, 1.25, 1.35, 1.5, 1.7];
 /** Put every spare bit of knowledge into one invention; it waits there until the rest is found. */
 export function putKnowledge(prev: GameState, id: string): GameState {
@@ -1726,7 +1761,7 @@ export const DEED_DESC: Record<DeedKind, string> = {
 export function houseLevel(s: GameState) { return s.house?.[s.era] ?? 0; }
 const deedCost = (s: GameState, k: DeedKind): { stat?: StatKey; n: number } =>
   k === 'build' ? { stat: 'wealth', n: Math.round((14 + 10 * houseLevel(s)) * (1 + s.era * 0.35)) }
-  : k === 'teach' ? { stat: 'knowledge', n: Math.min(6 + s.era * 5, Math.max(0, Math.round(s.stats.knowledge))) } : { n: 0 };
+  : k === 'teach' ? { stat: 'knowledge', n: Math.min(6 + s.era * 5, Math.max(0, Math.round(s.stats.knowledge))) } : { stat: 'wealth', n: Math.round(6 * (1 + s.era * 0.45)) * (s.flags.explored_last ? 2 : 1) };
 export type Supply = 'food' | 'arms' | 'gifts';
 export const SUPPLY: Record<Supply, { name: string; base: number; desc: string }> = {
   food: { name: 'Еда', base: 8, desc: '+1 к силам, раны реже' },
@@ -1803,7 +1838,7 @@ export function deedStatus(s: GameState, k: DeedKind): { ok: boolean; why?: stri
   const name = DEED_NAMES[k][s.era];
   const u = unlockedStats(s);
   let why: string | undefined;
-  if (k === 'explore') { if (s.turn < 1) why = 'Поход откроется через 10 лет'; else if (!defaultParty(s).length && !partyOptions(s).some((o) => o.ok)) why = 'Главе нельзя уйти одному: нужен ещё один взрослый дома'; else if (s.flags.explored_last) why = 'Семья только что вернулась. Новый поход — через 10 лет'; }
+  if (k === 'explore') { if (s.turn < 1) why = 'Поход откроется через 10 лет'; else if (!defaultParty(s).length && !partyOptions(s).some((o) => o.ok)) why = 'Главе одному нельзя: нужен ещё один взрослый'; else if (s.stats.wealth < c.n) why = `Нужно ${c.n} достатка на припасы${s.flags.explored_last ? '. Второй поход подряд стоит вдвое дороже' : ''}`; }
   if (k === 'build') { if (!u.wealth) why = 'Откроется с Достатком'; else if (houseLevel(s) >= 3) why = 'Дом уже лучший в эпохе'; else if (s.stats.wealth < c.n) why = `Нужно ${c.n} достатка`; }
   if (k === 'teach') { if (!u.knowledge) why = 'Откроется со Знаниями'; }
   return { ok: !why, why, cost, name };
@@ -1843,6 +1878,7 @@ function doDeed(s: GameState, k: DeedKind, lines: string[], plan?: GameState['de
   }
   // explore: a journey with an uncertain end — a new land, a new weather and five new finds every time
   const party = explorers(s, plan);
+  if (!party.length) return; // whoever was fit to go has grown too old over the decade
   const names = party.map((x) => x.name).join(', ').replace(/, ([^,]*)$/, ' и $1');
   const bought = plannedSupplies(s, plan);
   for (const k of bought) addStat(s, 'wealth', -supplyCost(s, k), `Припасы: ${SUPPLY[k].name.toLowerCase()}`);
@@ -1938,7 +1974,7 @@ export function visitSpot(prev: GameState, findId: string, i: number): GameState
   const s = structuredClone(prev);
   const v = s.visit!;
   const alive = v.party.map((id) => s.characters[id]).filter((c) => c?.status === 'alive');
-  const who = alive.find((c) => c.id === v.lead) ?? alive[0];
+  const who = alive.find((c) => c.id === v.lead) ?? alive[0]; if (!who) return prev;
   v.lead = who.id;
   const odds = findOdds(s, ch);
   for (const [k, n] of Object.entries(odds.cost) as [StatKey, number][]) if (s.stats[k] < n) return prev;

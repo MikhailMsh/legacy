@@ -1,3 +1,4 @@
+import { ANCIENT, MEDIEVAL, MEDIEVAL_FINDS } from './data/voice-high';
 import { FUNNY_DEATHS } from './data/casus';
 import SIZES from '../assets/prop-sizes.json';
 import { thought } from './data/heroes';
@@ -373,7 +374,7 @@ describe('дела десятилетия', () => {
     expect(E.deedStatus(s, 'build').ok).toBe(false);
     expect(E.upkeep(s)).toBeLessThan(E.upkeep({ ...s, house: {} }));
   });
-  it('поход приносит итог и не повторяется два раза подряд', () => {
+  it('поход приносит итог, а второй подряд стоит вдвое дороже', () => {
     let seen = 0;
     for (const seed of [71, 72, 73, 74, 75]) {
       let s = clear(begin(seed));
@@ -383,7 +384,7 @@ describe('дела десятилетия', () => {
       s = E.advanceTurn(E.chooseDeed(s, 'explore'));
       expect(s.lastDeed?.kind).toBe('explore');
       expect(s.lastDeed?.text.length).toBeGreaterThan(10);
-      expect(E.deedStatus(clear(s), 'explore').ok).toBe(false);
+      { const a = E.deedStatus(clear(s), 'explore').cost, b = E.deedStatus({ ...clear(s), flags: { ...s.flags, explored_last: false } }, 'explore').cost; expect(parseInt(a.slice(1))).toBe(2 * parseInt(b.slice(1))); } // a second journey in a row costs twice the provisions
       seen++;
     }
     expect(seen).toBeGreaterThan(0);
@@ -615,5 +616,14 @@ describe('герои и азарт', () => {
     const s = begin(4); const id = s.headId;
     FUNNY_DEATHS.forEach((l) => { expect(l.length).toBeGreaterThanOrEqual(5); for (const x of l) for (const sex of ['m', 'f'] as const) { const t = E.fillText({ ...s, characters: { ...s.characters, [id]: { ...s.characters[id], sex } } }, x, id); expect(t).not.toMatch(/[{}|]/); } });
     for (let era = 0; era < 7; era++) expect(EVENTS.filter((e) => e.id.startsWith('fun_') && e.eras?.includes(era)).length).toBeGreaterThanOrEqual(4);
+  });
+  it('античность и средневековье говорят своим высоким слогом во всех событиях', () => {
+    const bad: string[] = [];
+    for (const [era, set] of [[2, ANCIENT], [3, MEDIEVAL]] as const) {
+      for (const e of EVENTS) if (e.eras === undefined || e.eras.includes(era)) if (!set[e.id] && !e.id.startsWith('fun_')) bad.push(`${era}: нет ${e.id}`);
+      for (const [id, v] of Object.entries(set)) { const d = EVENTS.find((e) => e.id === id); if (!d) { bad.push(`нет события ${id}`); continue; } if (v.c.length !== d.choices.length) bad.push(`${era} ${id}: выборов ${v.c.length}, нужно ${d.choices.length}`); v.c.forEach((c, i) => { if (!!c[2] !== !!d.choices[i]?.risk) bad.push(`${era} ${id}: риск у «${c[0]}»`); if (c[0].length > 40) bad.push(`${era} ${id}: длинно «${c[0]}»`); }); if (v.x.length > 150) bad.push(`${era} ${id}: текст ${v.x.length}`); }
+    }
+    for (const f of E.FINDS[3]) { const v = MEDIEVAL_FINDS[f.id]; if (!v) { bad.push(`нет находки ${f.id}`); continue; } if (v.c.length !== 3) bad.push(`${f.id}: ${v.c.length}`); f.choices.forEach((c, i) => { if (!!c.risk !== !!v.c[i][2]) bad.push(`${f.id}: риск у «${v.c[i][0]}»`); }); }
+    expect(bad.join('\n')).toBe('');
   });
 });

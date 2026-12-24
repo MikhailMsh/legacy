@@ -4,6 +4,7 @@ import type { StatKey } from '../types';
 import { OBJ_EARLY } from './places-early';
 import { OBJ_LATE } from './places-late';
 import { THIRD } from './places-third';
+import { MEDIEVAL_FINDS } from './voice-high';
 import { OBJ_LIVE } from './places-live';
 
 type Stats = Partial<Record<StatKey, number>>;
@@ -75,7 +76,10 @@ export const LANDS: Land[][] = [
 ];
 
 /** Everything that can be met: the era's dozen and the moving finds, three ways each. */
-export const FINDS: Find[][] = [...OBJ_EARLY, ...OBJ_LATE].map((list, era) => [...list.map((f) => ({ ...f, choices: [...f.choices, THIRD[era][f.id]] })), ...OBJ_LIVE[era]]);
+export const FINDS: Find[][] = [...OBJ_EARLY, ...OBJ_LATE].map((list, era) => [...list.map((f) => ({ ...f, choices: [...f.choices, THIRD[era][f.id]] })), ...OBJ_LIVE[era]].map((f) => {
+  const v = era === 3 ? MEDIEVAL_FINDS[f.id] : undefined; if (!v) return f;
+  return { ...f, name: v.t ?? f.name, text: v.x, choices: f.choices.map((c, i) => ({ ...c, label: v.c[i][0], result: v.c[i][1], ...(c.risk ? { risk: { ...c.risk, result: v.c[i][2] ?? c.risk.result } } : {}) })) };
+}));
 export const FIND = new Map(FINDS.flatMap((list, era) => list.map((f) => [`${era}:${f.id}`, f] as const)));
 /** How dangerous the world is by era: the older, the wilder. */
 export const ERA_DANGER = [1.4, 1.3, 1.2, 1.15, 1.05, 0.85, 0.95];

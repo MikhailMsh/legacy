@@ -226,6 +226,7 @@ function Diorama({ interactive }: { interactive: boolean }) {
         {place && <PlaceScene key={shown} />}
         {!place && <EraRoom key={shown} era={shown} pr={{
           fire: game ? hasFire(game) : true,
+          grown: game ? (game.inventions ?? []).filter((x) => x.era === game.era).length + (game.house?.[game.era] ?? 0) + Math.floor(game.turnsInEra / 4) : 99,
           turn: game?.turn ?? 9,
           married: game ? Object.values(game.characters).some((c) => c.spouseId) : true,
           kids: game ? livingBlood(game).length > 1 : true,

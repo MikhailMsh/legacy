@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { OMEN_NAME } from '../game/data/omens';
+import { useEffect, useRef, useState } from 'react';
 import type React from 'react';
 import { useStore } from '../store';
 import * as E from '../game/engine';
 import { ERAS, ERA_GOALS, FOCUS_ORDER, FOCUS_STAT, HEIRLOOMS, STAT_DESC, STAT_NAMES, TRADITIONS, TRAITS } from '../game/data/core';
-import type { StatKey } from '../game/types';
+import type { GameState, StatKey } from '../game/types';
 import { FocusIcon, Icon, Portrait, PropIcon, StatIcon } from './icons';
 import { RELIC_PROP } from '../scene/relic-props';
 import { ageWord } from '../scene/Character';
@@ -82,8 +83,7 @@ export function Hud() {
   const gen = Math.max(...Object.values(g.characters).filter((c) => c.blood).map((c) => c.generation)) + 1;
 
   const shelfN = E.relics(g).length;
-  const lawTip = `Год рода ${g.year}, поколений: ${gen}. Глава: ${h.name}. Закон эпохи — ${E.ERA_MECHANIC[g.era].name}: ${E.ERA_MECHANIC[g.era].desc}${g.traditions.length ? ` Традиции: ${g.traditions.map((x) => TRADITIONS[x].name).join(', ')}.` : ''}`;
-  const net = gain.stat === 'wealth' ? gain.amount - E.upkeep(g) : -E.upkeep(g);
+  const lawTip = `${E.familyTitle(g)}. Год рода ${g.year}, поколений: ${gen}. Глава: ${h.name}. Закон эпохи — ${E.ERA_MECHANIC[g.era].name}: ${E.ERA_MECHANIC[g.era].desc}${g.traditions.length ? ` Традиции: ${g.traditions.map((x) => TRADITIONS[x].name).join(', ')}.` : ''}`;
   return (
     <div className="hud">
       <div className="hud-top">
@@ -91,12 +91,13 @@ export function Hud() {
           <div className="panel crest" data-era={g.era} data-tour="crest" data-tip={lawTip}>
             <div className="crest-emblem"><Icon name="crown" size={20} /></div>
             <div className="crest-main">
-              <div className="crest-title era-font">{E.familyTitle(g)}</div>
+              <FamilyName text={E.familyTitle(g)} era={g.era} />
               <div className="crest-sub">{era.name} · год {g.year}{g.flags.plague && g.era === 3 ? ' · идёт мор' : ''}{g.era === 5 && g.market !== undefined ? ` · рынок: ${['обвал', 'спад', 'ровно', 'рост', 'бум'][g.market + 2]}` : ''}</div>
             </div>
           </div>
           <div className="goal" data-tour="goal" data-tip={`${prog.label}${g.era < 6 ? ` Дальше: «${ERAS[g.era + 1].name}».` : ''}`}>
             <div className="era-progress"><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? <>{es.keyBy === 'family' ? '✓ ' : ''}{es.keyName}<em>{es.turns < es.minTurns ? `ещё ${es.minTurns - es.turns} ход.` : es.keyBy === 'family' ? 'готово' : 'изобретите'}</em></> : g.flags.noAI ? 'Технология будущего' : 'Искусственный разум'}</span></div>
+            {g.omen && (() => { const need = E.omenNeed(g), ok = g.stats[g.omen.stat] >= need, left = Math.max(1, g.omen.at - g.turn); return <div className={'omen' + (ok ? ' ok' : '')} data-tip={`Надвигается: «${OMEN_NAME(g.omen.stat, g.era)}». Чтобы выстоять, нужно ${need} (${STAT_NAMES[g.omen.stat].toLowerCase()}), сейчас ${Math.round(g.stats[g.omen.stat])}. Не хватит — рисковать жизнью или терпеть.`}><StatIcon k={g.omen.stat} size={16} /><b>{OMEN_NAME(g.omen.stat, g.era)}</b><em>{Math.round(g.stats[g.omen.stat])}/{need}</em><span>{left === 1 ? 'через 10 лет' : `через ${left * 10} лет`}</span></div>; })()}
             {g.eraReady && <button data-tour="era" className="btn primary era-go" disabled={blocked} onClick={() => act(E.proposeEra, 'click')}>В новую эпоху</button>}
           </div>
           <div className="party" data-tour="family">
@@ -152,11 +153,29 @@ export function Hud() {
             <button className={'slot' + (invOpen ? ' on' : '') + (canInvent ? ' ping' : '')} onClick={() => setInv(!invOpen)} data-tour="inv" data-tip="Изобретения: на что род тратит Знания"><Icon name="bulb" size={26} /><b>Изобретения</b><span>{canInvent ? 'можно!' : ' '}</span></button>
             <button className={'slot' + (shopOpen ? ' on' : '') + (!g.flags.shopOpened && ust.wealth && E.SHOP.some((it) => !E.canBuy(g, it)) ? ' ping' : '')} onClick={() => { if (!g.flags.shopOpened) act((s) => ({ ...s, flags: { ...s.flags, shopOpened: true } }), 'click'); setShop(!shopOpen); }} data-tour="shop" data-tip="Влияние: потратить достаток и славу"><Icon name="coin" size={26} /><b>Влияние</b><span>{' '}</span></button>
           </div>
-          <button className="btn primary advance" data-tour="advance" disabled={blocked} onClick={() => advance()} data-tip={`Доход от занятия минус пропитание семьи (−${E.upkeep(g)}). Без случайностей.`}>
-            <span>Прожить 10 лет</span><small>достаток {net >= 0 ? '+' : '−'}{Math.abs(net)}</small>
-          </button>
+          <div className="advance-wrap">
+            <button className="btn primary advance" data-tour="advance" disabled={blocked} onClick={() => advance()} aria-label="Прожить 10 лет"><span>Прожить</span><strong>10 лет</strong></button>
+            <Forecast g={g} />
+          </div>
         </div>
       </div>
+    </div>
+  );
+}
+/** The family name always fits its plate, whatever the age's lettering is. */
+function FamilyName({ text, era }: { text: string; era: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => { const fit = () => { const el = ref.current; if (!el) return; el.style.fontSize = ''; let px = parseFloat(getComputedStyle(el).fontSize); while (el.scrollWidth > el.clientWidth + 1 && px > 9) { px -= 1; el.style.fontSize = `${px}px`; } }; fit(); document.fonts?.ready.then(fit); const id = setTimeout(fit, 900); addEventListener('resize', fit); return () => { clearTimeout(id); removeEventListener('resize', fit); }; }, [text, era]);
+  return <div ref={ref} className="crest-title era-font">{text}</div>;
+}
+/** What the next decade will bring for certain; shown while the big button is under the cursor. */
+function Forecast({ g }: { g: GameState }) {
+  const f = E.forecast(g); const u = E.unlockedStats(g);
+  return (
+    <div className="forecast" role="tooltip"><b>За эти 10 лет</b>
+      {(['wealth', 'knowledge', 'honor', 'unity'] as StatKey[]).filter((k) => u[k]).map((k) => <div key={k}><StatIcon k={k} size={17} /><span>{STAT_NAMES[k]}</span><em className={f.d[k] > 0 ? 'good' : f.d[k] < 0 ? 'bad' : ''}>{f.d[k] > 0 ? '+' : f.d[k] < 0 ? '−' : ''}{Math.abs(Math.round(f.d[k]))}</em></div>)}
+      <div><Icon name="close" size={17} /><span>Кто-то умрёт</span><em className={f.death > 0.35 ? 'bad' : ''}>{Math.round(f.death * 100)}%</em></div>
+      <small>Остальное решит случай</small>
     </div>
   );
 }
@@ -513,7 +532,7 @@ function DeedBar() {
         return (
           <button key={k} className={'slot deed' + (on ? ' on' : '') + (!st.ok ? ' off' : '')} onClick={click} data-tip={`${st.name}. ${E.DEED_DESC[k]}${st.why ? ` ${st.why}.` : ''}`}>
             <Icon name={DEED_GLYPH[k]} size={26} />
-            <b>{k === 'explore' ? 'Поход' : k === 'build' ? 'Стройка' : 'Учёба'}</b><span>{st.ok ? st.cost.replace('достаток', 'дост.').replace('знания', 'знан.') : k === 'explore' && g.flags.explored_last ? 'через ход' : k === 'explore' ? 'нужны двое' : 'позже'}</span>
+            <b>{k === 'explore' ? 'Поход' : k === 'build' ? 'Стройка' : 'Учёба'}</b><span>{st.ok ? st.cost.replace('достаток', 'дост.').replace('знания', 'знан.') : k === 'explore' && /взросл/.test(st.why ?? '') ? 'нужны двое' : /^Нужно \d+/.test(st.why ?? '') ? `нужно ${st.why!.match(/\d+/)![0]} дост.` : k === 'build' && E.unlockedStats(g).wealth ? 'готово' : 'позже'}</span>
           </button>
         );
       })}

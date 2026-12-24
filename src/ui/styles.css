@@ -697,3 +697,16 @@ body.in-place .hud { display: none; }
 .btn.dare { display: grid; justify-items: center; gap: 1px; background: linear-gradient(#a63a24, #7b2415); border-color: #e58a5c; color: #ffe9d2; } .btn.dare:hover { filter: brightness(1.12); } .btn.dare small { font-size: 12px; opacity: .9; }
 @media (max-width: 720px) { .find-card.result { flex-wrap: wrap; justify-content: center; } .find-card.result .find-main { flex-basis: 100%; } }
 .outfit .ask { font-size: 26px; margin: 0; } .outfit .story { margin: 4px 0 12px; } .outfit-who q { font-family: var(--serif); font-size: 15px; line-height: 1.2; color: #ffe0a8; }
+
+/* ───────── The big button, the forecast and the threat ahead ───────── */
+.advance-wrap { position: relative; display: flex; }
+.advance-wrap .advance { display: grid; place-content: center; justify-items: center; gap: 0; min-width: 158px; padding: 8px 20px; line-height: 1; font-family: var(--sans); color: #2a1202; }
+.advance-wrap .advance span { font-size: 17px; font-weight: 600; } .advance-wrap .advance strong { font-size: 32px; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; }
+.forecast { position: absolute; right: 0; bottom: calc(100% + 14px); width: 230px; padding: 12px 14px; border-radius: 12px; background: rgba(22, 14, 9, .97); border: 1px solid var(--gold-dim); box-shadow: 0 12px 36px rgba(0,0,0,.55); display: grid; gap: 6px; font-size: 15px; opacity: 0; transform: translateY(6px); pointer-events: none; transition: opacity .15s, transform .15s; }
+.advance-wrap:hover .forecast, .advance:focus-visible + .forecast { opacity: 1; transform: none; }
+.forecast div { display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; align-items: center; } .forecast em { font-style: normal; font-weight: 700; } .forecast em.good { color: #a5dc86; } .forecast em.bad { color: #ff9c7a; } .forecast small { color: var(--muted); }
+.omen { display: grid; grid-template-columns: 18px 1fr auto; column-gap: 7px; align-items: center; margin-top: 6px; padding: 7px 10px; border-radius: 9px; font-size: 13.5px; color: #ffe3d6; background: rgba(122, 34, 18, .88); border: 1px solid #d9694a; cursor: help; } .omen em { font-style: normal; font-weight: 700; } .omen span { grid-column: 2 / 4; font-size: 12px; opacity: .85; } .omen.ok { background: rgba(38, 74, 34, .9); border-color: #7fb565; color: #e6f8d8; }
+.fun-tag { margin-right: 8px; padding: 2px 9px; border-radius: 8px; color: #2b1430; background: #f0b9ea; font-weight: 700; }
+.menu-buttons { width: 100%; } .menu-buttons .btn { width: 100%; } .modal:has(> .menu-buttons) > h2 { text-align: center; }
+.studio { text-align: center; padding: 6px 0 16px; border-bottom: 1px solid var(--line); margin-bottom: 14px; } .studio h3 { margin: 0; font-size: 30px; } .studio p { margin: 6px 0 0; }
+@media (hover: none) { .forecast { display: none; } }

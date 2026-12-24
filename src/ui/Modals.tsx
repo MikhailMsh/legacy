@@ -30,7 +30,7 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
   const actor = p.actorId ? g.characters[p.actorId] : undefined;
   return (
     <div className={'modal event-modal' + (def.crisis ? ' crisis' : '')} role="dialog" aria-label={def.title}>
-      <div className="modal-kicker">{def.crisis ? <span className="crisis-tag">Кризис</span> : null}{ERAS[g.era].name} · год рода {g.year}</div>
+      <div className="modal-kicker">{def.id.startsWith('omen_') ? <span className="crisis-tag">Беда пришла</span> : def.crisis ? <span className="crisis-tag">Кризис</span> : def.id.startsWith('fun_') ? <span className="fun-tag">Казус</span> : null}{ERAS[g.era].name} · год рода {g.year}</div>
       <h2>{def.title}</h2>
       {actor && (
         <div className="actor-line">

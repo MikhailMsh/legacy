@@ -1,4 +1,5 @@
 import { CASUS } from './casus';
+import { OMENS } from './omens';
 import type { Effect, GameEventDef, StatKey, TraitId, HeirloomId, TraditionId } from '../types';
 
 // Small helpers for concise data
@@ -1099,13 +1100,15 @@ for (const e of EVENTS) {
   }
 }
 
-export const EVENT_MAP: Record<string, GameEventDef> = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
+export const EVENT_MAP: Record<string, GameEventDef> = Object.fromEntries([...EVENTS, ...OMENS].map((e) => [e.id, e]));
 
 // ── Era variants of event texts (data/voice*.ts); the base short text lives in each event above ──
 import { VOICE, type VText } from './voice';
 import { VOICE2 } from './voice2';
 import { VOICE3 } from './voice3';
+import { ANCIENT, MEDIEVAL } from './voice-high';
 const ALL_VOICE: Record<string, Record<string, VText>> = { ...VOICE, ...VOICE2, ...VOICE3 };
+for (const [era, set] of [['2', ANCIENT], ['3', MEDIEVAL]] as const) for (const [id, v] of Object.entries(set)) ALL_VOICE[id] = { ...(ALL_VOICE[id] ?? {}), [era]: v };
 function withText(e: GameEventDef, v: VText): GameEventDef {
   return {
     ...e, title: v.t ?? e.title, text: v.x,

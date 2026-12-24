@@ -51,7 +51,10 @@ function Walls({ h = 4, m, trim, top }: { h?: number; m: THREE.Material; trim?: 
   );
 }
 
-export interface Progress { fire: boolean; turn: number; married: boolean; kids: boolean; did: Record<string, boolean> }
+export interface Progress { fire: boolean; turn: number; married: boolean; kids: boolean; did: Record<string, boolean>; /** how much the family has done in this age: the house fills up with it */ grown: number }
+
+/** Things that come with time: one group for every invention, building stage and few decades lived in the age. */
+export function Later({ pr, of }: { pr: Progress; of: Item[][] }) { return <>{of.slice(0, pr.grown).map((g, i) => <Set3 key={i} of={g} />)}</>; }
 
 // ───────── 0: Cave ─────────
 const CAVE: Item[] = (() => {
@@ -59,42 +62,41 @@ const CAVE: Item[] = (() => {
   const out: Item[] = [];
   // a boulder sits almost half in the earth
   const rock = (n: string, h: number, x: number, z: number, turn: number) => out.push([n, h, x, z, turn, -0.3 - h * 0.44]);
-  // a wall of real boulders behind and at the left, shoulder to shoulder, higher towards the corner
-  [-4.6, -2.3, 0.1, 2.5, 4.7].forEach((x, i) => rock(big[i % 5], 5.0 - i * 0.55, x, -7.0 - (i % 2) * 0.3, i * 1.7));
-  [-3.0, -0.7, 1.7, 4.0].forEach((z, i) => rock(big[(i + 2) % 5], 4.9 - i * 0.6, -7.2 - (i % 2) * 0.3, z, i * 2.1 + 0.5));
-  rock('rock_3_r', 6.0, -7.4, -7.4, 0.6); rock('rock_3_g', 2.0, 6.3, -5.9, 0.4); rock('rock_3_j', 1.9, -5.9, 5.9, 1.2);
+  // the hill the cave is cut into: boulders rise behind both walls, highest at the corner, and close the ends
+  [-5.4, -2.6, 0.2, 2.9, 5.9].forEach((x, i) => rock(big[i % 5], 10.6 - i * 0.7, x, i >= 3 ? -11.9 : -10 + i * 0.2, i * 1.7));
+  [-3.2, -0.4, 2.3, 4.9].forEach((z, i) => rock(big[(i + 2) % 5], 10.2 - i * 0.9, i === 0 ? -10.9 : -10 + i * 0.12, z, i * 2.1 + 0.5));
+  rock('rock_3_r', 12, -11, -11, 0.6); rock('rock_3_g', 4.6, 6.9, -6.2, 0.4); rock('rock_3_j', 4.4, -6.3, 6.9, 1.2);
   return out;
 })();
 function Cave({ pr }: { pr: Progress }) {
+  const stone = mat('#b9b4c4', { map: 'rock', rep: [2, 0.7] });
   return (
     <group>
       <Floor map="dirt" rep={[3, 3]} />
+      <Walls h={3.3} m={stone} />
       <Set3 of={CAVE} />
       <St k="hearth">
-        <Set3 of={[...Array.from({ length: 8 }, (_, i): Item => ['rock_1_a', 0.24, Math.cos(i * 0.785) * 0.66, 0.4 + Math.sin(i * 0.785) * 0.66, i * 1.3]), ['resource_lumber', 0.22, 0, 0.4, 0.5], ['v_stump', 0.42, 1.55, 1.5, 0.4], ['v_log', 0.42, -1.5, 1.5, 0.75]]} />
-        {pr.fire && <><Fire p={[0, 0.14, 0.4]} s={1.05} intensity={9} dist={14} /></>}
+        <Set3 of={[...Array.from({ length: 8 }, (_, i): Item => ['rock_1_a', 0.24, Math.cos(i * 0.785) * 0.66, 0.4 + Math.sin(i * 0.785) * 0.66, i * 1.3]), ['resource_lumber', 0.22, 0, 0.4, 0.5], ['v_log', 0.42, -1.5, 1.5, 0.75]]} />
+        {pr.fire && <><Fire p={[0, 0.14, 0.4]} s={1.05} intensity={11} dist={16} /></>}
       </St>
       <St k="craft">
-        {pr.did.craft ? <Set3 of={[['weaponrack', 1.2, 3.5, -3.9, 0.2], ['v_basket', 0.55, 2.4, -3.0], ['ribcage', 0.7, 4.3, -2.9, 0.8], ['bone_A', 0.36, 3.2, -2.5, 0.7]]} />
-          : <Set3 of={[['rock_3_a', 0.7, 3.2, -3.2, 0.5], ['bone_A', 0.36, 2.5, -2.6, 0.7]]} />}
+        {pr.did.craft ? <Set3 of={[['weaponrack', 1.2, 3.5, -3.9, 0.2], ['bone_A', 0.36, 3.2, -2.5, 0.7]]} /> : <Set3 of={[['rock_3_a', 0.7, 3.2, -3.6, 0.5]]} />}
       </St>
       <St k="lore">
-        <mesh position={[-1.6, 1.16, -4.85]} castShadow receiveShadow material={pr.did.lore ? mat('#ffffff', { map: 'caveart' }) : mat('#9a8676', { map: 'rock' })}><boxGeometry args={[2.5, 2.2, 0.3]} /></mesh>
-        <Set3 of={pr.did.lore ? [['v_calabash', 0.28, -2.5, -4.0], ['v_calabash', 0.22, -2.05, -3.9, 1], ['rock_1_e', 0.4, -0.5, -4.1]] : [['rock_1_e', 0.5, -0.6, -4.1], ['rock_1_j', 0.4, -2.7, -4.1]]} />
+        {pr.did.lore ? <mesh position={[-1.6, 1.62, -4.985]} material={mat('#ffffff', { map: 'caveart' })}><planeGeometry args={[2.9, 2.0]} /></mesh> : <Set3 of={[['rock_1_j', 0.4, -1.6, -4.3]]} />}
       </St>
       <St k="community">
-        {pr.did.community ? <Set3 of={[['post_skull', 2.5, 4.0, 2.9, -0.6], ['v_tiki', 2.2, 4.4, 2.0], ['shield_round_barbarian', 0.75, 3.2, 3.8, 0.8]]} /> : <Set3 of={[['v_stump', 0.6, 3.9, 2.9]]} />}
+        {pr.did.community ? <Set3 of={[['post_skull', 2.5, 4.0, 2.9, -0.6]]} /> : <Set3 of={[['v_stump', 0.6, 3.9, 2.9]]} />}
       </St>
       {pr.married && <Set3 of={[['bed_floor', 0.36, 0.9, -3.9, L]]} />}
-      {pr.kids && <Set3 of={[['v_mat', 0.18, -3.5, 2.4, 0.3], ['v_nest', 0.24, -3.7, 0.5]]} />}
-      <Set3 of={[['skull', 0.3, 4.4, -4.2, 0.4], ['bone_B', 0.2, -4.2, -3.8, 2.2], ['v_mushrooms', 0.4, -2.6, 4.7]]} />
-      {pr.fire && pr.turn >= 1 && <><Set3 of={[['torch', 0.95, -3.6, -2.5, 0]]} /><Fire p={[-3.6, 0.92, -2.5]} s={0.34} intensity={1.6} dist={5} /></>}
+      {pr.kids && <Set3 of={[['v_nest', 0.24, -3.7, 0.5]]} />}
+      <Later pr={pr} of={[[['v_stump', 0.42, 1.55, 1.5, 0.4]], [['v_calabash', 0.28, -2.5, -4.3], ['v_calabash', 0.22, -2.05, -4.2, 1]], [['v_mat', 0.18, -3.5, 2.4, 0.3]], [['ribcage', 0.7, 4.3, -2.6, 0.8]], [['v_basket', 0.55, 2.3, -2.9]], [['v_tiki', 2.2, 4.5, 1.8]], [['skull', 0.3, 4.4, -4.2, 0.4], ['v_mushrooms', 0.4, -2.6, 4.7]]]} />
     </group>
   );
 }
 
 // ───────── 1: Village ─────────
-function Village(_: { pr: Progress }) {
+function Village({ pr }: { pr: Progress }) {
   return (
     <group>
       <Floor map="dirt" rep={[3, 3]} c="#ffe9cc" />
@@ -102,23 +104,24 @@ function Village(_: { pr: Progress }) {
       <B p={[0, 3.45, -5.35]} s={[11.2, 0.5, 1.3]} m={mat('#ffffff', { map: 'thatch', rep: [4, 0.5] })} r={[0.35, 0, 0]} />
       <B p={[-5.35, 3.45, 0.1]} s={[1.3, 0.5, 11]} m={mat('#ffffff', { map: 'thatch', rep: [0.5, 4] })} r={[0, 0, -0.35]} />
       <St k="hearth">
-        <Set3 of={[['v_mat', 0.16, -1.5, 1.7, 0.8], ['v_mat', 0.16, 1.6, 1.5, -0.7], ...Array.from({ length: 9 }, (_, i): Item => ['rock_1_e', 0.26, Math.cos(i * 0.698) * 0.7, 0.3 + Math.sin(i * 0.698) * 0.7, i]), ['resource_lumber', 0.24, 0, 0.3, 0.9]]} />
+        <Set3 of={[['v_mat', 0.16, -1.5, 1.7, 0.8], ...Array.from({ length: 9 }, (_, i): Item => ['rock_1_e', 0.26, Math.cos(i * 0.698) * 0.7, 0.3 + Math.sin(i * 0.698) * 0.7, i]), ['resource_lumber', 0.24, 0, 0.3, 0.9]]} />
         <Fire p={[0, 0.16, 0.3]} s={0.9} intensity={4.5} dist={11} />
       </St>
-      <St k="craft"><Set3 of={[['table_small', 0.75, 3.3, -3.4], ['v_calabash', 0.3, 3.3, -3.4, 0, 0.75], ['stool', 0.42, 2.5, -3.6], ['barrel_small', 0.75, 4.4, -3.6], ['box_small', 0.5, 4.3, -2.7, 0.4], ['crate_open', 0.6, 2.9, -4.4, 0.6]]} /></St>
+      <St k="craft"><Set3 of={[['table_small', 0.75, 3.3, -3.4], ['stool', 0.42, 2.5, -3.6], ['barrel_small', 0.75, 4.4, -3.6]]} /></St>
       <St k="lore">
         <mesh position={[-2.0, 1.85, -4.96]} material={mat('#ffffff', { map: 'caveart' })}><planeGeometry args={[2.0, 1.3]} /></mesh>
-        <Set3 of={[['bench', 0.46, -2.0, -4.2], ['resource_stone', 0.3, -2.5, -4.2, 0.4, 0.46]]} />
+        <Set3 of={[['bench', 0.46, -2.0, -4.2]]} />
       </St>
-      <St k="community"><Set3 of={[['banner_patternB_yellow', 2.0, 4.2, 2.6, -L * 0.6, 0.3], ['flag_red', 2.2, 4.3, 1.2, -0.6], ['shield_round', 0.8, 3.9, 3.4, -0.9]]} /></St>
-      <Set3 of={[['bed_floor', 0.4, -3.6, -2.5], ['v_basket', 0.5, -2.7, -3.4], ['pumpkin_orange', 0.35, -3.0, 4.5], ['pumpkin_yellow', 0.3, -2.5, 4.7, 1]]} />
+      <St k="community"><Set3 of={[['banner_patternB_yellow', 2.0, 4.2, 2.6, -L * 0.6, 0.3]]} /></St>
+      <Set3 of={[['bed_floor', 0.4, -3.6, -2.5]]} />
+      <Later pr={pr} of={[[['v_mat', 0.16, 1.6, 1.5, -0.7]], [['v_calabash', 0.3, 3.3, -3.4, 0, 0.75]], [['pumpkin_orange', 0.35, -3.0, 4.5], ['pumpkin_yellow', 0.3, -2.5, 4.7, 1]], [['box_small', 0.5, 4.3, -2.7, 0.4]], [['flag_red', 2.2, 4.3, 1.2, -0.6]], [['v_basket', 0.5, -2.7, -3.4]], [['resource_stone', 0.3, -2.5, -4.2, 0.4, 0.46]], [['shield_round', 0.8, 3.9, 3.4, -0.9]], [['crate_open', 0.6, 2.9, -4.4, 0.6]]]} />
       <Window p={[3.4, 2.2, -4.98]} w={0.7} h={0.6} frame="#5a3c26" glow="#ffd49a" ei={0.6} />
     </group>
   );
 }
 
 // ───────── 2: Ancient ─────────
-function Ancient(_: { pr: Progress }) {
+function Ancient({ pr }: { pr: Progress }) {
   return (
     <group>
       <Floor map="mosaic" rep={[2, 2]} />
@@ -129,12 +132,13 @@ function Ancient(_: { pr: Progress }) {
       <St k="hearth">
         <Set3 of={[['rug_oval_A', 0.09, 0, 0.2], ['v_brazier', 0.85, 0, 0.2]]} />
         <Fire p={[0, 0.72, 0.2]} s={0.7} intensity={5} dist={10} />
-        <Set3 of={[['bench', 0.48, -1.7, 1.8, 0.8], ['table_small', 0.5, 1.7, 1.6], ['v_goblet', 0.3, 1.7, 1.6, 0, 0.5]]} />
+        <Set3 of={[['bench', 0.48, -1.7, 1.8, 0.8]]} />
       </St>
-      <St k="craft"><Set3 of={[['table_medium', 0.8, 3.4, -3.5], ['coin_stack_medium', 0.22, 2.95, -3.4, 0, 0.8], ['barrel_large', 0.8, 4.6, -2.3], ['v_pots', 0.75, 2.2, -4.35], ['crate_open', 0.55, 3.3, -4.65]]} /></St>
-      <St k="lore"><Set3 of={[['v_bookshelf', 2.3, -3.4, -4.7], ['spellbook_closed', 0.3, -1.75, -3.6, 0.4, 0.66], ['table_small', 0.66, -1.6, -3.6], ['stool', 0.42, -1.6, -2.8]]} /></St>
-      <St k="community"><Set3 of={[['shrine', 2.3, 4.1, 2.9, -0.8], ['candle_triple', 0.35, 3.5, 3.6], ['v_pots', 0.7, 4.4, 1.7, -0.8]]} /></St>
-      <Set3 of={[['column', 1.2, 4.6, -4.6], ['v_pots', 0.45, 4.6, -4.6, 0.4, 1.2], ['column', 1.2, -4.7, 4.75], ['v_goblet', 0.45, -4.7, 4.75, 0, 1.2], ['bed_frame', 0.75, 0.6, -3.9, L], ['banner_patternB_yellow', 1.8, 2.5, -4.92, 0, 1.5], ['v_planter', 0.6, -3.0, 4.6]]} />
+      <St k="craft"><Set3 of={[['table_medium', 0.8, 3.4, -3.5], ['barrel_large', 0.8, 4.6, -2.3]]} /></St>
+      <St k="lore"><Set3 of={[['v_bookshelf', 2.3, -3.4, -4.7], ['table_small', 0.66, -1.6, -3.6]]} /></St>
+      <St k="community"><Set3 of={[['shrine', 2.3, 4.1, 2.9, -0.8]]} /></St>
+      <Set3 of={[['bed_frame', 0.75, 0.6, -3.9, L]]} />
+      <Later pr={pr} of={[[['v_pots', 0.75, 2.2, -4.35]], [['table_small', 0.5, 1.7, 1.6], ['v_goblet', 0.3, 1.7, 1.6, 0, 0.5]], [['stool', 0.42, -1.6, -2.8], ['spellbook_closed', 0.3, -1.75, -3.6, 0.4, 0.66]], [['column', 1.2, 4.6, -4.6], ['v_pots', 0.45, 4.6, -4.6, 0.4, 1.2]], [['candle_triple', 0.35, 3.5, 3.6]], [['banner_patternB_yellow', 1.8, 2.5, -4.92, 0, 1.5]], [['coin_stack_medium', 0.22, 2.95, -3.4, 0, 0.8]], [['v_planter', 0.6, -3.0, 4.6]], [['column', 1.2, -4.7, 4.75], ['v_goblet', 0.45, -4.7, 4.75, 0, 1.2]], [['v_pots', 0.7, 4.4, 1.7, -0.8]], [['crate_open', 0.55, 3.3, -4.65]]]} />
       <Window p={[3.9, 2.6, -4.98]} w={0.9} h={1.3} frame="#e9e1d0" glow="#bfe0ff" ei={0.5} />
       <Window p={[-4.98, 2.7, -3.2]} r={L} w={0.9} h={1.3} frame="#e9e1d0" glow="#bfe0ff" ei={0.5} />
     </group>
@@ -142,7 +146,7 @@ function Ancient(_: { pr: Progress }) {
 }
 
 // ───────── 3: Medieval ─────────
-function Medieval(_: { pr: Progress }) {
+function Medieval({ pr }: { pr: Progress }) {
   const beam = mat('#4a2c18', { map: 'planks', rep: [0.3, 1] });
   return (
     <group>
@@ -161,21 +165,22 @@ function Medieval(_: { pr: Progress }) {
           <B p={[0, 2.3, 0.08]} s={[2.5, 0.2, 1.1]} c="#6e655e" />
           <B p={[0, 3.5, -0.15]} s={[1.2, 2.4, 0.6]} m={mat('#ffffff', { map: 'flagstone', rep: [0.6, 1] })} />
         </group>
-        <Set3 of={[['resource_lumber', 0.24, 0, -4.35, 0.2], ['candle_lit', 0.26, -0.8, -4.4, 0, 2.38], ['mug_full', 0.26, 0.8, -4.4, 0, 2.38]]} />
+        <Set3 of={[['resource_lumber', 0.24, 0, -4.35, 0.2]]} />
         <Fire p={[0, 0.2, -4.3]} s={0.8} intensity={8} dist={13} />
       </St>
-      <Set3 of={[['table_long_tablecloth_decorated_A', 1.35, 0.4, 0.9, L], ['chair', 0.9, -0.5, -0.3], ['chair', 0.9, 1.2, -0.3], ['stool', 0.45, -0.5, 2.1], ['stool', 0.45, 1.2, 2.1]]} />
-      <St k="craft"><Set3 of={[['table_medium', 0.75, -2.7, 3.6, L * 0.7], ['mallet', 0.3, -2.5, 3.4, 0.5, 0.75], ['saw', 0.22, -2.9, 3.8, 1, 0.75], ['grindstone', 0.85, -3.6, 1.5, 0.6], ['barrel_small', 0.7, -1.7, 4.5]]} /></St>
-      <St k="lore"><Set3 of={[['v_bookshelf', 2.6, -3.9, -4.75], ['table_small', 0.7, -2.6, -3.5], ['candle_lit', 0.26, -2.9, -3.65, 0, 0.7], ['chair', 0.85, -2.6, -2.6, Math.PI]]} /></St>
+      <Set3 of={[['table_long_tablecloth_decorated_A', 1.35, 0.4, 0.9, L], ['chair', 0.9, -0.5, -0.3], ['chair', 0.9, 1.2, -0.3]]} />
+      <St k="craft"><Set3 of={[['table_medium', 0.75, -2.7, 3.6, L * 0.7]]} /></St>
+      <St k="lore"><Set3 of={[['v_bookshelf', 2.6, -3.9, -4.75], ['table_small', 0.7, -2.6, -3.5]]} /></St>
       <St k="community">
         <group position={[3.4, 0.06, -4.95]}>
           <B p={[0, 1.2, 0]} s={[1.3, 2.4, 0.15]} m={mat('#6b4226', { map: 'planks', rep: [0.3, 1] })} />
           {[0.5, 1.9].map((y) => <B key={y} p={[0, y, 0.1]} s={[1.3, 0.1, 0.05]} c="#2a2a2a" />)}
         </group>
-        <Set3 of={[['barrel_large', 0.95, 2.3, -4.4], ['lantern', 0.5, 4.3, -4.5, 0, 1.9], ['shield_round', 0.75, 3.4, -4.8, 0, 2.7]]} />
+        <Set3 of={[['barrel_large', 0.95, 2.3, -4.4], ['lantern', 0.5, 4.3, -4.5, 0, 1.9]]} />
         <pointLight position={[4.3, 2.4, -4.2]} color="#ffcf87" intensity={1.6} distance={5} decay={1.8} />
       </St>
-      <Set3 of={[['bed_decorated', 1.2, 4.0, 0.6], ['trunk_medium_A', 0.65, 4.2, 2.9, -L], ['crates_stacked', 1.15, 4.4, -3.1, 0.3]]} />
+      <Set3 of={[['bed_decorated', 1.2, 4.0, 0.6]]} />
+      <Later pr={pr} of={[[['chair', 0.85, -2.6, -2.6, Math.PI], ['candle_lit', 0.26, -2.9, -3.65, 0, 0.7]], [['mallet', 0.3, -2.5, 3.4, 0.5, 0.75], ['saw', 0.22, -2.9, 3.8, 1, 0.75]], [['stool', 0.45, -0.5, 2.1], ['stool', 0.45, 1.2, 2.1]], [['trunk_medium_A', 0.65, 4.2, 2.9, -L]], [['candle_lit', 0.26, -0.8, -4.4, 0, 2.38], ['mug_full', 0.26, 0.8, -4.4, 0, 2.38]], [['shield_round', 0.75, 3.4, -4.8, 0, 2.7]], [['grindstone', 0.85, -3.6, 1.5, 0.6]], [['crates_stacked', 1.15, 4.4, -3.1, 0.3]], [['barrel_small', 0.7, -1.7, 4.5]]]} />
       <Window p={[-4.98, 2.7, -3.6]} r={L} w={0.8} h={1.0} ei={0.6} />
       <Window p={[-1.65, 2.8, -4.98]} w={0.7} h={0.9} ei={0.6} />
       <pointLight position={[0.4, 2.8, 1.2]} color="#ffbf6a" intensity={2.6} distance={8} decay={1.6} />
@@ -184,7 +189,7 @@ function Medieval(_: { pr: Progress }) {
 }
 
 // ───────── 4: Industrial ─────────
-function Industrial(_: { pr: Progress }) {
+function Industrial({ pr }: { pr: Progress }) {
   return (
     <group>
       <Floor map="parquet" rep={[2, 2]} />
@@ -193,13 +198,14 @@ function Industrial(_: { pr: Progress }) {
       <B p={[-4.97, 0.65, 0.15]} s={[0.06, 1.2, 10.1]} m={mat('#6a4128', { map: 'planks', rep: [3, 0.4] })} />
       <Rug p={[0.4, 0.075, 0.2]} w={4.0} d={3.2} />
       <St k="hearth">
-        <Set3 of={[['v_stove', 1.25, 0.4, -4.45], ['v_kettle', 0.34, 0.6, -4.45, 0.5, 1.25], ['cabinet_medium', 1.0, -1.0, -4.5], ['armchair_pillows', 1.0, -1.0, -1.1, 2.5], ['armchair', 1.0, 1.5, -1.1, -2.5]]} />
+        <Set3 of={[['v_stove', 1.25, 0.4, -4.45], ['v_kettle', 0.34, 0.6, -4.45, 0.5, 1.25], ['cabinet_medium', 1.0, -1.0, -4.5], ['armchair_pillows', 1.0, -1.0, -1.1, 2.5]]} />
         <pointLight position={[0.2, 0.9, -3.6]} color="#ff9a4a" intensity={3.4} distance={7} decay={1.7} />
       </St>
-      <St k="craft"><Set3 of={[['table_medium_long', 0.85, 3.4, -3.6], ['v_typewriter', 0.34, 3.9, -3.5, 0.2, 0.86], ['handdrill', 0.24, 2.7, -3.6, 0.6, 0.86], ['crates_stacked', 1.0, 4.5, 0.2, 0.2], ['barrel_small_stack', 0.8, 1.75, -4.5]]} /></St>
-      <St k="lore"><Set3 of={[['v_bookshelf', 2.9, -3.9, -4.75], ['table_medium', 0.78, -2.65, -3.15], ['book_set', 0.28, -3.05, -3.25, 0.2, 0.78], ['lamp_table', 0.45, -2.25, -3.35, 0, 0.78], ['chair_A_wood', 0.95, -2.65, -2.25, Math.PI]]} /></St>
-      <St k="community"><Set3 of={[['table_small', 0.8, 3.9, 2.6], ['v_phone', 0.28, 3.9, 2.6, -0.9, 0.8], ['chair_stool_wood', 0.5, 3.1, 2.9], ['pictureframe_standing_A', 0.3, 4.2, 2.95, -0.8, 0.8]]} /></St>
-      <Set3 of={[['table_low', 0.4, 0.3, 0.6], ['mug_full', 0.2, 0.0, 0.6, 0, 0.4], ['plate_stack', 0.12, 0.6, 0.6, 0, 0.4], ['couch', 0.95, 0.4, 2.6, Math.PI], ['pictureframe_large_B', 0.8, -4.92, -1.9, L, 2.6]]} />
+      <St k="craft"><Set3 of={[['table_medium_long', 0.85, 3.4, -3.6]]} /></St>
+      <St k="lore"><Set3 of={[['v_bookshelf', 2.9, -3.9, -4.75], ['table_medium', 0.78, -2.65, -3.15], ['chair_A_wood', 0.95, -2.65, -2.25, Math.PI]]} /></St>
+      <St k="community"><Set3 of={[['table_small', 0.8, 3.9, 2.6], ['v_phone', 0.28, 3.9, 2.6, -0.9, 0.8]]} /></St>
+      <Set3 of={[['couch', 0.95, 0.4, 2.6, Math.PI]]} />
+      <Later pr={pr} of={[[['v_typewriter', 0.34, 3.9, -3.5, 0.2, 0.86]], [['table_low', 0.4, 0.3, 0.6], ['mug_full', 0.2, 0.0, 0.6, 0, 0.4]], [['lamp_table', 0.45, -2.25, -3.35, 0, 0.78], ['book_set', 0.28, -3.05, -3.25, 0.2, 0.78]], [['pictureframe_large_B', 0.8, -4.92, -1.9, L, 2.6]], [['armchair', 1.0, 1.5, -1.1, -2.5]], [['pictureframe_standing_A', 0.3, 4.2, 2.95, -0.8, 0.8]], [['handdrill', 0.24, 2.7, -3.6, 0.6, 0.86]], [['crates_stacked', 1.0, 4.5, 0.2, 0.2]], [['chair_stool_wood', 0.5, 3.1, 2.9]], [['barrel_small_stack', 0.8, 1.75, -4.5]]]} />
       <Window p={[3.4, 2.6, -4.98]} w={1.0} h={1.6} frame="#3e2416" glow="#c4d4e2" ei={0.5} />
       <Window p={[-4.98, 2.7, -3.4]} r={L} w={0.9} h={1.5} frame="#3e2416" glow="#c4d4e2" ei={0.5} />
     </group>
@@ -207,7 +213,7 @@ function Industrial(_: { pr: Progress }) {
 }
 
 // ───────── 5: Modern ─────────
-function Modern(_: { pr: Progress }) {
+function Modern({ pr }: { pr: Progress }) {
   return (
     <group>
       <Floor map="lightwood" rep={[2, 2]} />
@@ -215,19 +221,20 @@ function Modern(_: { pr: Progress }) {
       <mesh position={[-0.7, 2.45, -4.98]} material={mat('#ffffff', { map: 'city' })}><planeGeometry args={[2.4, 1.9]} /></mesh>
       {[3.42, 1.48].map((y) => <B key={y} p={[-0.7, y, -4.95]} s={[2.6, 0.1, 0.12]} c="#f6f2ea" />)}{[-1.95, -0.7, 0.55].map((x) => <B key={x} p={[x, 2.45, -4.95]} s={[0.08, 2.0, 0.1]} c="#f6f2ea" />)}
       <St k="hearth">
-        <Set3 of={[['rug_rectangle_B', 0.12, 0.2, 0.6], ['table_medium_long', 0.8, 0.2, 0.6], ['chair_B', 1.0, -0.5, -0.6], ['chair_B', 1.0, 0.9, -0.6], ['chair_C', 1.0, -0.5, 1.8, Math.PI], ['chair_C', 1.0, 0.9, 1.8, Math.PI], ['plate_food_A', 0.2, -0.4, 0.6, 0, 0.82], ['cactus_small_A', 0.3, 0.3, 0.6, 0, 0.82], ['plate_food_B', 0.12, 0.95, 0.6, 1, 0.82]]} />
+        <Set3 of={[['rug_rectangle_B', 0.12, 0.2, 0.6], ['table_medium_long', 0.8, 0.2, 0.6], ['chair_B', 1.0, -0.5, -0.6], ['chair_B', 1.0, 0.9, -0.6]]} />
         <pointLight position={[0.2, 2.4, 0.6]} color="#ffd59a" intensity={3} distance={7} decay={1.6} />
       </St>
-      <St k="craft"><Set3 of={[['v_desk', 0.78, -3.4, 3.5, L], ['v_officechair', 1.1, -2.4, 3.5, -L], ['lamp_table', 0.42, -3.5, 4.0, 0, 0.78], ['book_single', 0.24, -3.3, 3.1, 0.6, 0.78]]} /></St>
-      <St k="lore"><Set3 of={[['v_bookshelf', 2.5, -4.1, -4.75], ['v_desk', 0.78, -2.5, -4.35], ['book_set', 0.28, -3.1, -4.5, 0, 0.78], ['chair_A', 0.95, -2.5, -3.4, Math.PI]]} /></St>
-      <St k="community"><Set3 of={[['cabinet_medium', 0.6, 3.1, -4.5], ['v_tv', 0.95, 3.1, -4.5, 0, 0.6], ['couch_pillows', 0.95, 2.9, -1.7, Math.PI], ['table_low', 0.35, 2.9, -3.0]]} /></St>
-      <Set3 of={[['v_stove', 0.98, 0.2, -4.5], ['cabinet_medium', 0.95, 1.48, -4.45], ['v_kettle', 0.3, 1.65, -4.5, 0.4, 0.95], ['lamp_standing', 1.8, 4.5, -4.3], ['cactus_medium_B', 0.7, -4.4, -2.0]]} />
+      <St k="craft"><Set3 of={[['v_desk', 0.78, -3.4, 3.5, L], ['v_officechair', 1.1, -2.4, 3.5, -L]]} /></St>
+      <St k="lore"><Set3 of={[['v_bookshelf', 2.5, -4.1, -4.75], ['v_desk', 0.78, -2.5, -4.35], ['chair_A', 0.95, -2.5, -3.4, Math.PI]]} /></St>
+      <St k="community"><Set3 of={[['cabinet_medium', 0.6, 3.1, -4.5], ['v_tv', 0.95, 3.1, -4.5, 0, 0.6], ['couch_pillows', 0.95, 2.9, -1.7, Math.PI]]} /></St>
+      <Set3 of={[['v_stove', 0.98, 0.2, -4.5], ['cabinet_medium', 0.95, 1.48, -4.45]]} />
+      <Later pr={pr} of={[[['v_kettle', 0.3, 1.65, -4.5, 0.4, 0.95]], [['plate_food_A', 0.2, -0.4, 0.6, 0, 0.82], ['plate_food_B', 0.12, 0.95, 0.6, 1, 0.82]], [['lamp_standing', 1.8, 4.5, -4.3]], [['chair_C', 1.0, -0.5, 1.8, Math.PI], ['chair_C', 1.0, 0.9, 1.8, Math.PI]], [['lamp_table', 0.42, -3.5, 4.0, 0, 0.78]], [['table_low', 0.35, 2.9, -3.0]], [['cactus_medium_B', 0.7, -4.4, -2.0]], [['book_set', 0.28, -3.1, -4.5, 0, 0.78]], [['cactus_small_A', 0.3, 0.3, 0.6, 0, 0.82]], [['book_single', 0.24, -3.3, 3.1, 0.6, 0.78]]]} />
     </group>
   );
 }
 
 // ───────── 6: Future ─────────
-function Future(_: { pr: Progress }) {
+function Future({ pr }: { pr: Progress }) {
   const glow = mat('#4fd6e8', { basic: true });
   return (
     <group>
@@ -237,13 +244,14 @@ function Future(_: { pr: Progress }) {
       {[0.15, 3.6].map((y) => <B key={'l' + y} p={[-4.97, y, 0.15]} s={[0.03, 0.05, 10.1]} m={glow} cast={false} />)}
       <mesh position={[0.0, 2.2, -4.98]} material={mat('#ffffff', { map: 'stars' })}><planeGeometry args={[3.2, 1.9]} /></mesh>
       <St k="hearth">
-        <Set3 of={[['landingpad_large', 0.42, 0, 0.4], ['tree_2_e', 2.3, 0, 0.4, 0.4, 0.4], ['v_flowers', 0.4, 0.5, 0.9, 0, 0.4], ['v_flowers', 0.35, -0.5, 0.1, 2, 0.4]]} />
+        <Set3 of={[['landingpad_large', 0.42, 0, 0.4], ['tree_2_e', 2.3, 0, 0.4, 0.4, 0.4]]} />
         <pointLight position={[0, 2.6, 1.2]} color="#d8f4ff" intensity={2.4} distance={7} decay={1.6} />
       </St>
-      <St k="craft"><Set3 of={[['v_robotarm', 1.8, 3.2, -3.9, 0.3], ['v_desk', 0.8, 4.3, -3.3, -L], ['cargo_A_stacked', 0.95, 1.95, -4.45]]} /></St>
-      <St k="lore"><Set3 of={[['v_pad', 1.7, -2.3, -3.6, 0.3], ['v_crystals', 0.5, -4.3, -4.3]]} /><pointLight position={[-2.5, 1.6, -3.0]} color="#5fe0ff" intensity={2.4} distance={5} /></St>
+      <St k="craft"><Set3 of={[['v_robotarm', 1.8, 3.2, -3.9, 0.3]]} /></St>
+      <St k="lore"><Set3 of={[['v_pad', 1.7, -2.3, -3.6, 0.3]]} /><pointLight position={[-2.5, 1.6, -3.0]} color="#5fe0ff" intensity={2.4} distance={5} /></St>
       <St k="community"><Set3 of={[['v_ringgate', 2.2, 3.7, 2.4, -L * 0.6]]} /><pointLight position={[3.6, 1.4, 2.3]} color="#6fb8ff" intensity={2} distance={5} /></St>
-      <Set3 of={[['couch', 0.9, -1.0, 4.2, Math.PI * 0.95], ['bed_single_A', 0.7, -3.75, -1.85, L], ['lights', 1.7, -4.4, 4.6], ['cactus_medium_A', 0.7, 4.6, 0.3], ['table_low', 0.35, -1.2, 2.9]]} />
+      <Set3 of={[['couch', 0.9, -1.0, 4.2, Math.PI * 0.95], ['bed_single_A', 0.7, -3.75, -1.85, L]]} />
+      <Later pr={pr} of={[[['v_flowers', 0.4, 0.5, 0.9, 0, 0.4], ['v_flowers', 0.35, -0.5, 0.1, 2, 0.4]], [['v_crystals', 0.5, -4.3, -4.3]], [['v_desk', 0.8, 4.3, -3.3, -L]], [['table_low', 0.35, -1.2, 2.9]], [['lights', 1.7, -4.4, 4.6]], [['cargo_A_stacked', 0.95, 1.95, -4.45]], [['cactus_medium_A', 0.7, 4.6, 0.3]]]} />
     </group>
   );
 }

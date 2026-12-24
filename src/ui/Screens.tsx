@@ -17,7 +17,6 @@ export function MainMenu() {
       <div className="menu-card">
         <div className="logo">LEGACY</div>
         <div className="tagline">Один род. От первого костра до звёзд.</div>
-        {s.loading < 1 && <div className="loadbar"><i style={{ width: `${Math.round(s.loading * 100)}%` }} /><span>Загрузка героев… {Math.round(s.loading * 100)}%</span></div>}
         <div className="menu-spacer" />
         <div className="menu-main">
           {s.hasSave && <button className="cta" disabled={s.loading < 1} onClick={() => { audio.init(); s.continueGame(); }}>Продолжить</button>}
@@ -312,12 +311,13 @@ export function About() {
   );
 }
 
+/** Who made the game. The Telegram line appears as soon as the name is filled in. */
+export const AUTHOR = { studio: 'Седьмой костёр', name: 'Михаил', telegram: '' };
 export const CREDITS: { who: string; what: string }[] = [
   { who: 'Kay Lousberg (KayKit)', what: 'Герои, движения, мебель, дома, лес и земля. Лицензия CC0.' },
   { who: 'vinish.dev', what: '3D-модели зверей, лодок, техники и утвари (https://vinish.dev/free-3d-models/), CC BY 4.0. Упрощены и перекрашены.' },
   { who: 'Шрифты интерфейса', what: 'Onest, Forum, Ruslan Display (OFL).' },
   { who: 'Шрифты эпох', what: 'Orientir, 00361, Bushbaby, ST-Nauchfilm, Univermag. Бесплатны для коммерческого использования.' },
-  { who: 'Музыка', what: 'Автор игры.' },
 ];
 
 // ───────── Credits ─────────
@@ -327,7 +327,11 @@ export function Credits() {
   return (
     <div className="modal-wrap dim">
       <div className="modal">
-        <h2>Авторы</h2>
+        <div className="studio"><h3>{AUTHOR.studio}</h3><p className="muted">инди-студия</p>
+          <p><b>{AUTHOR.name}</b>, автор игры</p><p className="small">Идея, механика, взаимодействия, музыка, генерация и подбор 3D</p>
+          {AUTHOR.telegram && <p><a href={`https://t.me/${AUTHOR.telegram}`} target="_blank" rel="noreferrer">Telegram: @{AUTHOR.telegram}</a></p>}
+        </div>
+        <h3>Спасибо</h3>
         <ul className="controls credits">
           {CREDITS.map((c) => <li key={c.who}><b>{c.who}</b> — {c.what}</li>)}
         </ul>
