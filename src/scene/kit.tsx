@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { type Home, Land, RIVER, ROAD_AT, houseLand, noise2 } from './Terrain';
 import { softRoad } from './look';
+import { Smoke } from './Flame';
 import { mat } from './textures';
 import { loadProp } from './models';
 import { Copies, mulberry, reach, SIZE, type Copy } from './instanced';
@@ -135,6 +136,8 @@ export function Forest({ era, home }: { era: number; home: Home }) {
       <Copies name="road_straight" at={set.asphalt} receive />
       {set.town.map(([n, at]) => <Copies key={'t' + n} name={n} at={at} tint={A.ground} />)}
       {set.wild.map(([n, at]) => <Copies key={'w' + n} name={n} at={at} />)}
+      {/* chimneys of the industrial town smoke over three of its houses */}
+      {era === 4 && set.town.flatMap(([n, at]) => (n.startsWith('building_') ? at.map((c) => ({ c, n })) : [])).slice(0, 3).map(({ c }, i) => <Smoke key={'s' + i} p={[c.x, (c.y ?? 0) + (c.h ?? 5), c.z]} s={1.1} n={14} rise={2.8} color="#d8d4d0" />)}
       {A.yard.map(([n, h, x, z, r], i) => <GltfProp key={n + i} name={n} p={[x, ground(x, z) - 0.02, z]} h={h} r={[0, r ?? 0, 0]} />)}
     </group>
   );

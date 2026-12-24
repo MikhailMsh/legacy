@@ -1,12 +1,13 @@
 import { useStore } from '../store';
 import { BUILD, EARNED } from './earned';
-import { createContext, useContext, useRef, type ReactNode } from 'react';
+import { createContext, Fragment, useContext, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Gloss } from './Mirror';
 import { CaveArt, CaveRock } from './CaveRock';
 import * as THREE from 'three';
 import type { FocusKind } from '../game/types';
 import { mat } from './textures';
+import { Flame, Smoke } from './Flame';
 import { B, Fire, Forest, GltfProp, Rug, Window } from './kit';
 
 // ───────── station interaction context ─────────
@@ -28,8 +29,13 @@ export function St({ k, children }: { k: FocusKind; children: ReactNode }) {
 
 // ───────── furniture as data: [model, height, x, z, turn, lift] ─────────
 export type Item = [string, number, number, number, number?, number?];
+/** Where the wicks of the candle models are, as parts of their height: a candle put into a room is always lit. */
+const WICKS: Record<string, [number, number, number][]> = { candle_lit: [[0, 1, 0]], candle_triple: [[0.18, 1, -0.1], [-0.1, 0.8, -0.04], [0.06, 0.74, 0.11]] };
 export function Set3({ of }: { of: Item[] }) {
-  return <>{of.map(([n, h, x, z, r, y], i) => <GltfProp key={n + i} name={n} p={[x, 0.06 + (y ?? 0), z]} h={h} r={[0, r ?? 0, 0]} />)}</>;
+  return <>{of.map(([n, h, x, z, r = 0, y = 0], i) => <Fragment key={n + i}>
+    <GltfProp name={n} p={[x, 0.06 + y, z]} h={h} r={[0, r, 0]} />
+    {WICKS[n]?.map(([wx, wy, wz], k) => <Flame key={k} p={[x + (wx * Math.cos(r) + wz * Math.sin(r)) * h, 0.06 + y + wy * h - 0.02, z + (wz * Math.cos(r) - wx * Math.sin(r)) * h]} s={0.12} light={false} sparks={0} />)}
+  </Fragment>)}</>;
 }
 const L = Math.PI / 2;
 
@@ -72,7 +78,7 @@ function Cave({ pr }: { pr: Progress }) {
       <CaveRock />
       <St k="hearth">
         <Set3 of={[...Array.from({ length: 8 }, (_, i): Item => ['rock_1_a', 0.24, Math.cos(i * 0.785) * 0.66, 0.4 + Math.sin(i * 0.785) * 0.66, i * 1.3]), ['resource_lumber', 0.22, 0, 0.4, 0.5], ['v_stump', 0.4, -1.5, 1.5, 0.75]]} />
-        {pr.fire && <><Fire p={[0, 0.14, 0.4]} s={1.05} intensity={11} dist={16} /></>}
+        {pr.fire && <><Fire p={[0, 0.14, 0.4]} s={1.05} intensity={11} dist={16} /><Smoke p={[0, 1.9, 0.4]} s={0.6} n={12} rise={2.0} color="#c2bbb2" alpha={0.2} /></>}
       </St>
       <St k="craft">
         {pr.did.craft ? <Set3 of={[['weaponrack', 1.2, 3.5, -3.9, 0.2], ['bone_A', 0.36, 3.2, -2.5, 0.7]]} /> : <Set3 of={[['rock_3_a', 0.8, 3.2, -3.6, 0.5, -0.36]]} />}
@@ -162,6 +168,7 @@ function Medieval({ pr }: { pr: Progress }) {
         </group>
         <Set3 of={[['resource_lumber', 0.24, 0, -4.35, 0.2]]} />
         <Fire p={[0, 0.2, -4.3]} s={0.8} intensity={8} dist={13} />
+        <Smoke p={[0, 4.85, -4.7]} s={0.75} n={14} rise={2.2} color="#d4d0cc" />
       </St>
       <Set3 of={[['table_long_tablecloth_decorated_A', 1.35, 0.4, 0.9, L], ['chair', 0.9, -0.5, -0.3], ['chair', 0.9, 1.2, -0.3]]} />
       <St k="craft"><Set3 of={[['table_medium', 0.75, -2.7, 3.6, L * 0.7]]} /></St>
@@ -195,6 +202,7 @@ function Industrial({ pr }: { pr: Progress }) {
       <St k="hearth">
         <Set3 of={[['v_stove', 1.25, 0.4, -4.45], ['v_kettle', 0.34, 0.6, -4.45, 0.5, 1.25], ['cabinet_medium', 1.0, -1.0, -4.5], ['armchair_pillows', 1.0, -1.0, -1.1, 2.5]]} />
         <pointLight position={[0.2, 0.9, -3.6]} color="#ff9a4a" intensity={3.4} distance={7} decay={1.7} />
+        <Smoke p={[0.62, 1.68, -4.45]} s={0.3} n={10} rise={0.95} color="#f4f6f8" />
       </St>
       <St k="craft"><Set3 of={[['table_medium_long', 0.85, 3.4, -3.6]]} /></St>
       <St k="lore"><Set3 of={[['v_bookshelf', 2.9, -3.9, -4.75], ['table_medium', 0.78, -2.65, -3.15], ['chair_A_wood', 0.95, -2.65, -2.25, Math.PI]]} /></St>
@@ -223,6 +231,7 @@ function Modern({ pr }: { pr: Progress }) {
       <St k="lore"><Set3 of={[['v_bookshelf', 2.5, -4.1, -4.75], ['v_desk', 0.78, -2.5, -4.35], ['chair_A', 0.95, -2.5, -3.4, Math.PI]]} /></St>
       <St k="community"><Set3 of={[['cabinet_medium', 0.6, 3.1, -4.5], ['v_tv', 0.95, 3.1, -4.5, 0, 0.6], ['couch_pillows', 0.95, 2.9, -1.7, Math.PI]]} /></St>
       <Set3 of={[['v_stove', 0.98, 0.2, -4.5], ['cabinet_medium', 0.95, 1.48, -4.45]]} />
+      <Smoke p={[0.2, 1.12, -4.45]} s={0.34} n={10} rise={1.0} color="#d6dde6" />
       <Later pr={pr} of={[[['v_kettle', 0.3, 1.65, -4.5, 0.4, 0.95]], [['plate_food_A', 0.2, -0.4, 0.6, 0, 0.82], ['plate_food_B', 0.12, 0.95, 0.6, 1, 0.82]], [['lamp_standing', 1.8, 4.5, -4.3]], [['chair_C', 1.0, -0.5, 1.8, Math.PI], ['chair_C', 1.0, 0.9, 1.8, Math.PI]], [['lamp_table', 0.42, -3.5, 4.0, 0, 0.78]], [['table_low', 0.35, 2.9, -3.0]], [['cactus_medium_B', 0.7, -4.4, -2.0]], [['book_set', 0.28, -3.1, -4.5, 0, 0.78]], [['cactus_small_A', 0.3, 0.3, 0.6, 0, 0.82]], [['book_single', 0.24, -3.3, 3.1, 0.6, 0.78]]]} />
     </group>
   );
