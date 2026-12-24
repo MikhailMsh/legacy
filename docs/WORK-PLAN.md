@@ -42,6 +42,7 @@
 **Часть В (24.12, вечер).** В1 — ветер: `windShader` в `look.ts`, сила по имени модели `windOf` в `instanced.tsx`; на «Быстрой» выключен.
 В2 — дым и свечи: `Smoke` в `Flame.tsx`; свечи `candle_lit` и `candle_triple` в комнатах зажигаются сами (`WICKS` в `rooms.tsx`).
 В3 — три уровня качества: таблица `QUALITY` в `src/scene/quality.ts`, «Красивая / Средняя / Быстрая».
+В4 — ещё 16 клипов в `anims.glb` (всего 45, +202 КБ): `Sit_Floor_Down`, `Sit_Floor_StandUp`, `Sit_Chair_Down`, `Sit_Chair_StandUp`, `Lie_Down`, `Lie_StandUp` (играть один раз), `Fishing_Cast`, `Fishing_Reeling`, `Fishing_Catch`, `Hammer`, `Saw`, `Dig`, `Chop`, `Work_C`, `Working_C`, `Holding_A`. Клипа разговора в архиве нет.
 
 ## Часть В — пять задач для Sonnet (после аудита 24.12)
 

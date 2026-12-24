@@ -9,7 +9,9 @@ await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 const dir = process.argv[2] ?? '/home/claude/kitanim/KayKit_Character_Animations_1.1/Animations/gltf/Rig_Medium';
 const WANT = ['Idle_A', 'Idle_B', 'Interact', 'PickUp', 'Use_Item', 'Hit_A', 'Death_A', 'Walking_A', 'Walking_C', 'Running_A', 'Cheering', 'Waving', 'Sit_Floor_Idle', 'Sit_Chair_Idle', 'Lie_Idle', 'Push_Ups',
-  'Hammering', 'Chopping', 'Digging', 'Pickaxing', 'Sawing', 'Fishing_Idle', 'Working_A', 'Working_B', 'Jump_Full_Short', 'Melee_1H_Attack_Chop', 'Ranged_Magic_Spellcasting_Long', 'Sneaking', 'Throw'];
+  'Hammering', 'Chopping', 'Digging', 'Pickaxing', 'Sawing', 'Fishing_Idle', 'Working_A', 'Working_B', 'Jump_Full_Short', 'Melee_1H_Attack_Chop', 'Ranged_Magic_Spellcasting_Long', 'Sneaking', 'Throw',
+  // everyday life for the day's routine: down and up, fishing, the long rounds of work
+  'Sit_Floor_Down', 'Sit_Floor_StandUp', 'Sit_Chair_Down', 'Sit_Chair_StandUp', 'Lie_Down', 'Lie_StandUp', 'Fishing_Cast', 'Fishing_Reeling', 'Fishing_Catch', 'Hammer', 'Saw', 'Dig', 'Chop', 'Work_C', 'Working_C', 'Holding_A'];
 let out;
 const got = [];
 for (const f of fs.readdirSync(dir)) {
