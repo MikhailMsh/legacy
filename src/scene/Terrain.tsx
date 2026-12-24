@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
 import { newMirror, useMirror } from './Mirror';
-import { lookTime, terrainMaterial, waterMaterial } from './look';
+import { terrainMaterial, tickLook, waterMaterial } from './look';
 
 const H = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
 export function noise2(x: number, y: number): number { const i = Math.floor(x), j = Math.floor(y); let u = x - i, v = y - j; u = u * u * (3 - 2 * u); v = v * v * (3 - 2 * v); return (H(i, j) * (1 - u) + H(i + 1, j) * u) * (1 - v) + (H(i, j + 1) * (1 - u) + H(i + 1, j + 1) * u) * v; }
@@ -36,7 +36,7 @@ export function Land({ color, height, sky, size = 66, seg = 150, water = true, s
   }, [height, size, seg]);
   useEffect(() => () => geo.dispose(), [geo]);
   const ground = useMemo(() => terrainMaterial(color, snow, dry), [color, snow, dry]); const mirror = useMemo(newMirror, []); const wet = useMemo(() => waterMaterial(sky, mirror), [sky, mirror]); const face = useRef<THREE.Mesh>(null); useMirror(mirror, WATER_Y, face, water);
-  useFrame((_, dt) => { if (water) lookTime.value += Math.min(dt, 0.1); });
+  useFrame(tickLook);
   return (
     <>
       <mesh geometry={geo} material={ground} receiveShadow />

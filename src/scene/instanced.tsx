@@ -2,7 +2,8 @@
 import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { loadProp } from './models';
-import { groundShader } from './look';
+import { groundShader, tickLook, windShader, type Wind } from './look';
+import { useStore } from '../store';
 import PROP_SIZES from '../assets/prop-sizes.json';
 
 export const SIZE = PROP_SIZES as Record<string, number[]>;
@@ -19,8 +20,24 @@ export function biomeMaterial(src: THREE.Material, color: string): THREE.Materia
   return m;
 }
 
+/** How much the wind takes a model: grass fully, wheat more, crowns a little, stones and houses not at all. */
+export const windOf = (name: string, wheat = false) => (wheat ? 1.2 : /^(grass|waterplant|v_flowers)/.test(name) ? 1 : /^(tree|bush)/.test(name) ? 0.35 : 0);
+const windCache = new Map<string, THREE.Material>();
+/** Materials are shared, so the swaying one is a copy: one per material and mesh, on top of the land tint if there is one. */
+function windMaterial(base: THREE.Material, mesh: THREE.Mesh, name: string, power: number): THREE.Material {
+  const key = base.uuid + mesh.geometry.uuid + power; const hit = windCache.get(key); if (hit) return hit;
+  const size = SIZE[name] ?? [1, 1, 1];
+  const wind: Wind = { power, root: new THREE.Vector3(0, size[4] ?? 0, 0).applyMatrix4(mesh.matrixWorld.clone().invert()), tall: size[1] / new THREE.Vector3().setFromMatrixColumn(mesh.matrixWorld, 1).length() };
+  const m = base.clone(); const before = base.onBeforeCompile.bind(base);
+  m.onBeforeCompile = (sh, gl) => { before(sh, gl); windShader(sh, wind); };
+  m.customProgramCacheKey = () => (base.customProgramCacheKey === THREE.Material.prototype.customProgramCacheKey ? 'wind' : base.customProgramCacheKey() + '+wind');
+  windCache.set(key, m);
+  return m;
+}
+
 export function Copies({ name, at, tint, shadow = false, receive = false, skin }: { skin?: THREE.Material; name: string; at: Copy[]; tint?: string; shadow?: boolean; receive?: boolean }) {
   const ref = useRef<THREE.Group>(null);
+  const windy = useStore((s) => s.settings.quality !== 'low');
   useEffect(() => {
     let alive = true; const made: THREE.InstancedMesh[] = [];
     const group = ref.current;
@@ -33,7 +50,9 @@ export function Copies({ name, at, tint, shadow = false, receive = false, skin }
       g.scene.traverse((o) => {
         const mesh = o as THREE.Mesh; if (!mesh.isMesh) return;
         const mm = mesh.material as THREE.Material;
-        const im = new THREE.InstancedMesh(mesh.geometry, skin ?? (tint ? biomeMaterial(mm, tint) : mm), at.length);
+        const base = skin ?? (tint ? biomeMaterial(mm, tint) : mm), power = windy ? windOf(name, !!skin) : 0;
+        const im = new THREE.InstancedMesh(mesh.geometry, power ? windMaterial(base, mesh, name, power) : base, at.length);
+        if (power) im.onBeforeRender = tickLook;
         at.forEach((c, i) => {
           q.setFromAxisAngle(up, c.rot ?? 0); sc.setScalar(c.s ?? (c.h ? c.h / unitH : 1));
           place.compose(v.set(c.x, c.y ?? 0, c.z), q, sc);
@@ -45,7 +64,7 @@ export function Copies({ name, at, tint, shadow = false, receive = false, skin }
       });
     }).catch(() => {});
     return () => { alive = false; for (const im of made) { group.remove(im); im.dispose(); } };
-  }, [name, at, tint, shadow, receive, skin]);
+  }, [name, at, tint, shadow, receive, skin, windy]);
   return <group ref={ref} />;
 }
 export function mulberry(seed: number) { return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }

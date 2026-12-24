@@ -91,6 +91,23 @@ export function softRoad(base: THREE.Material): THREE.Material {
   const across = m.userData.across ?? 'x'; m.customProgramCacheKey = () => 'road' + across; return m;
 }
 export const lookTime = { value: 0 };
+export const tickLook = () => { lookTime.value = performance.now() / 1000; };
+/** Wind in one plant: `root` is its foot and `tall` its height, both in the units of the mesh, so roots stand and only tops sway. */
+export interface Wind { power: number; root: THREE.Vector3; tall: number }
+export function windShader(sh: Sh, w: Wind) {
+  sh.uniforms.uWindT = lookTime; sh.uniforms.uWind = { value: w.power }; sh.uniforms.uRoot = { value: w.root }; sh.uniforms.uTall = { value: w.tall };
+  sh.vertexShader = 'uniform float uWindT, uWind, uTall; uniform vec3 uRoot;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+    #ifdef USE_INSTANCING
+    { mat4 lkM = modelMatrix * instanceMatrix; vec3 foot = (lkM * vec4(uRoot, 1.0)).xyz; float s = length(lkM[1].xyz), tall = max(0.01, uTall * s);
+      float k = clamp(((lkM * vec4(transformed, 1.0)).y - foot.y) / tall, 0.0, 1.2);
+      // every plant has its own beat, and a slow gust walks across the land
+      float phase = foot.x * 0.71 + foot.z * 1.13 + sin(foot.x * 3.7 - foot.z * 2.9) * 2.0;
+      float gust = 0.65 + 0.35 * sin(uWindT * 0.37 - (foot.x + foot.z) * 0.12);
+      vec2 d = vec2(sin(uWindT * 1.25 + phase) + 0.35 * sin(uWindT * 2.3 + phase * 1.7), 0.6 * sin(uWindT * 0.97 + phase * 1.3)) * gust * uWind * 0.1 * sqrt(tall) * k * k;
+      // back into the mesh's own axes (turn and even scale only)
+      transformed += transpose(mat3(lkM)) * vec3(d.x, 0.0, d.y) / (s * s); }
+    #endif`);
+}
 /** A river: ripples running along it, a net of light on the bottom, sky at a low angle. */
 export function waterMaterial(sky: string, mirror?: Mirror): THREE.Material {
   const m = new THREE.MeshStandardMaterial({ color: '#2f83b8', roughness: 0.16, metalness: 0 });
