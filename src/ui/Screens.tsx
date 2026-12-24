@@ -78,7 +78,7 @@ export function NewGame() {
             </button>
           ))}
         </div>
-        <h3>Сколько лет в одном ходу?</h3>
+        <h3>Сколько лет проживать за раз?</h3>
         <div className="paces" role="radiogroup" aria-label="Темп игры">
           {([1, 5, 10] as const).map((n) => <button key={n} role="radio" aria-checked={step === n} className={'pace' + (step === n ? ' on' : '')} onClick={() => { audio.sfx('click'); useStore.getState().updateSettings({ step: n }); }}><strong>{E.yearsText(n)}</strong><b>{E.PACE[n].name}</b><span>{E.PACE[n].desc}</span><em>{E.PACE[n].turns}</em></button>)}
         </div>
@@ -213,7 +213,7 @@ export function Chronicle() {
           {g.heirlooms.length ? g.heirlooms.map((h) => <div key={h.id} className="relic-row"><b>{HEIRLOOMS[h.id].name}</b><span>{ERAS[h.era].name}</span></div>) : <p className="muted small">Пока нет.</p>}
           {g.lostHeirlooms.length > 0 && <p className="muted small">Утрачены: {g.lostHeirlooms.map((h) => HEIRLOOMS[h.id].name).join(', ')}</p>}
           <h3>Традиции</h3>
-          {g.traditions.length ? g.traditions.map((t) => <div key={t} className="relic-row"><b>{TRADITIONS[t].name}</b><span>{TRADITIONS[t].desc}</span></div>) : <p className="muted small">Пока нет.</p>}
+          {g.traditions.length ? g.traditions.map((t) => <div key={t} className="relic-row"><b>{TRADITIONS[t].name}</b><span>Каждые {E.yearsText(E.steadyYears(g))}: {TRADITIONS[t].desc}</span></div>) : <p className="muted small">Пока нет.</p>}
           <h3>Главы рода</h3>
           <ol className="heads">{g.heads.map((id) => <li key={id}>{E.known(g.characters[id])}</li>)}</ol>
         </div>

@@ -1,49 +1,54 @@
 // What makes every hero a person of his own: a hat, an eye patch or glasses, a bag, a thing in the hand, and the dye of the cloth.
-// Everything is chosen by the person's number, so it stays with them for life and needs nothing in the save file.
+// Things come from the person's traits and deeds, the dye from the number; the save file needs nothing.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { loadProp } from './models';
+import { NICK } from '../game/data/heroes';
+import type { Character, TraitId } from '../game/types';
 import GEAR_URL from '../assets/gear/gear.glb?url';
 
 export interface Gear { hat?: string; eyes?: string; back?: string; hand?: string; dye: number }
-/** What people of each age of life really wore in each era. First the children, then the young, the grown and the old. */
-interface Set { m?: string[]; f?: string[]; eyes?: string[]; back?: string[]; hand?: string[] }
-const band = (age: number) => (age < 14 ? 0 : age < 30 ? 1 : age < 58 ? 2 : 3);
-const PATCH = ['patch'];
-export const WEAR: Set[][] = [
-  // stone age: furs and bare hands; the bear skin is worn by the hunter himself (models.ts)
-  [{}, { hand: ['bow', 'bone_A'], eyes: PATCH }, { hand: ['bow', 'bone_A'], eyes: PATCH }, { eyes: PATCH }],
-  // first settlements: field and pasture
-  [{ m: ['straw'], f: ['straw'] }, { m: ['straw'], f: ['straw'], hand: ['bow', 'bucket_water'], eyes: PATCH }, { m: ['straw'], f: ['straw'], hand: ['bucket_water', 'mug_full', 'bow'], eyes: PATCH }, { m: ['straw'], f: ['straw'], hand: ['mug_full'], eyes: PATCH }],
-  // ancient world: the soldier, the farmer, the man of letters
-  [{}, { m: ['greek'], f: ['straw'], hand: ['sword_1handed', 'map_rolled'], eyes: PATCH }, { m: ['greek', 'straw'], f: ['straw'], hand: ['map_rolled', 'sword_1handed', 'mug_full'], eyes: PATCH }, { m: ['straw'], hand: ['map_rolled'], eyes: PATCH }],
-  // middle ages
-  [{}, { m: ['viking', 'beret'], f: ['beret'], hand: ['sword_1handed', 'axe_1handed', 'spellbook_closed'], back: ['satchel'], eyes: PATCH }, { m: ['viking', 'beret'], f: ['beret'], hand: ['axe_1handed', 'mug_full', 'sword_1handed', 'lantern'], back: ['satchel'], eyes: PATCH }, { m: ['beret'], hand: ['spellbook_closed', 'mug_full', 'lantern'], eyes: PATCH }],
-  // industrial age
-  [{ m: ['flatcap'], f: ['straw'], back: ['satchel'] }, { m: ['flatcap', 'cowboy', 'bowler'], f: ['straw', 'beret'], eyes: ['goggles'], back: ['satchel'], hand: ['mallet', 'journal_closed'] }, { m: ['tophat', 'bowler', 'flatcap'], f: ['straw', 'beret'], eyes: ['wire', 'patch', 'goggles'], back: ['satchel'], hand: ['lantern', 'mallet', 'journal_closed'] }, { m: ['tophat', 'bowler'], eyes: ['wire'], hand: ['journal_closed', 'magnifying_glass'] }],
-  // modern times
-  [{ m: ['cap', 'beanie'], f: ['beanie', 'cap', 'bucket'], back: ['backpack'] }, { m: ['cap', 'beanie', 'headphones', 'bucket'], f: ['headphones', 'beanie', 'beret', 'cap'], eyes: ['square', 'aviator', 'heart'], back: ['backpack', 'rucksack'], hand: ['mug_full'] }, { m: ['cap', 'hardhat', 'fedora', 'cowboy'], f: ['bucket', 'beret', 'straw'], eyes: ['aviator', 'wire', 'square'], back: ['satchel', 'rucksack'], hand: ['mug_full', 'journal_closed'] }, { m: ['fedora', 'flatcap'], f: ['beret', 'bucket'], eyes: ['wire'], hand: ['mug_full', 'journal_closed'] }],
-  // future: visors and phones instead of hats
-  [{ m: ['headphones'], f: ['headphones'], back: ['backpack'] }, { m: ['headphones'], f: ['headphones'], eyes: ['ski'], back: ['backpack', 'rucksack'], hand: ['handdrill'] }, { m: ['hardhat', 'headphones'], f: ['headphones'], eyes: ['ski'], back: ['rucksack'], hand: ['handdrill'] }, { eyes: ['wire'], hand: ['magnifying_glass'] }],
+/** What a person is known by: the traits, a scar, a name won in a fight, a love of drink and fun, the years of school. */
+export type Cause = TraitId | 'scar' | 'fun' | 'school';
+type Slot = 'hat' | 'eyes' | 'back' | 'hand';
+type Wear = Partial<Record<Slot, [Cause, string][]>>;
+const SCAR: [Cause, string][] = [['scar', 'patch']], FUN: [Cause, string] = ['fun', 'mug_full'];
+/** Nothing is worn by chance: every thing has its cause, and all of them belong to their age. The first cause that fits wins. */
+export const WEAR: Wear[] = [
+  { eyes: SCAR, hand: [['brave', 'bow'], ['strong', 'bone_A']] },
+  { eyes: SCAR, hand: [['brave', 'bow'], FUN, ['hardy', 'bucket_water']] },
+  { eyes: SCAR, hand: [['brave', 'sword_1handed'], FUN, ['wise', 'map_rolled'], ['restless', 'map_rolled']] },
+  { eyes: SCAR, back: [['restless', 'satchel']], hand: [['brave', 'sword_1handed'], FUN, ['strong', 'axe_1handed'], ['wise', 'spellbook_closed'], ['curious', 'lantern']] },
+  { hat: [['proud', 'tophat'], ['cunning', 'fedora'], ['strong', 'flatcap']], eyes: [...SCAR, ['wise', 'wire'], ['skilled', 'goggles']], back: [['school', 'satchel'], ['restless', 'satchel']], hand: [FUN, ['skilled', 'mallet'], ['curious', 'journal_closed']] },
+  { hat: [['cunning', 'fedora']], eyes: [...SCAR, ['brave', 'aviator'], ['wise', 'wire'], ['curious', 'square']], back: [['school', 'backpack'], ['restless', 'rucksack']], hand: [FUN, ['curious', 'journal_closed']] },
+  { eyes: [['skilled', 'ski'], ['wise', 'wire']], back: [['school', 'backpack'], ['restless', 'rucksack']], hand: [['skilled', 'handdrill'], ['curious', 'magnifying_glass']] },
 ];
-/** Share of people who wear each thing: enough to tell them apart, not a carnival. */
-const SHARE = { hat: 0.55, eyes: 0.32, patch: 0.12, back: 0.35, hand: 0.42 };
+export const THING: Record<string, string> = { patch: 'Повязка на глазу', bow: 'Лук', bone_A: 'Дубина', bucket_water: 'Ведро', mug_full: 'Кружка', sword_1handed: 'Меч', map_rolled: 'Свиток', axe_1handed: 'Топор', spellbook_closed: 'Книга', lantern: 'Фонарь', satchel: 'Сумка', tophat: 'Цилиндр', flatcap: 'Картуз', wire: 'Очки', goggles: 'Очки мастера', mallet: 'Молоток', journal_closed: 'Дневник', fedora: 'Шляпа', aviator: 'Тёмные очки', square: 'Очки', backpack: 'Рюкзак', rucksack: 'Рюкзак', ski: 'Визор', handdrill: 'Дрель', magnifying_glass: 'Лупа' };
+const WHY: Record<Cause, string> = { scar: 'память о ране', fun: 'любит веселье', school: 'ходит в школу', strong: 'за силу', skilled: 'за умелые руки', wise: 'за мудрость', curious: 'за любопытство', kind: 'за доброту', pious: 'за веру', brave: 'за храбрость', proud: 'из гордости', cunning: 'деловой вид', hardy: 'не боится работы', frail: '', restless: 'всегда в пути' };
 export const numberOf = (id: string) => { const n = id.match(/\d+/); if (n) return +n[0]; let h = 7; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % 997; };
 /** Neighbours by birth never come out alike: the golden ratio spreads them evenly. */
 const spread = (n: number, salt: number) => (n * 0.61803399 + salt * 0.37) % 1;
-const from = <T,>(list: T[], x: number) => list[Math.min(list.length - 1, Math.floor(x * list.length))];
-export function gearFor(id: string, sex: 'm' | 'f', age: number, era: number, hooded: boolean): Gear {
-  const n = numberOf(id), W = WEAR[era][band(age)]; const g: Gear = { dye: Math.floor(spread(n, 1) * DYES[era].length) };
-  if (age < 3) return g;
-  const hats = W[sex] ?? [], x = spread(n, 4);
-  if (hats.length && !hooded && spread(n, 2) < SHARE.hat) g.hat = from(hats, spread(n * 3 + 1, 3));
-  const eyes = W.eyes ? from(W.eyes, spread(n * 5 + 2, 5)) : undefined, shut = g.hat === 'greek' || g.hat === 'viking';
-  if (eyes && !shut && !(eyes === 'heart' && sex === 'm') && x < (eyes === 'patch' ? SHARE.patch : age >= 58 ? 0.7 : SHARE.eyes)) g.eyes = eyes;
-  if (W.back && spread(n, 6) < (age < 14 ? 0.6 : SHARE.back)) g.back = from(W.back, spread(n * 7 + 3, 7));
-  if (W.hand && !g.back && spread(n, 8) < SHARE.hand) g.hand = from(W.hand, spread(n * 11 + 4, 9));
+export type Wearer = Pick<Character, 'id'> & Partial<Pick<Character, 'traits' | 'nick' | 'vice'>>;
+const causes = (c: Wearer, age: number, era: number): Set<Cause> => {
+  if (age < 14) return new Set<Cause>(age >= 7 && era >= 4 ? ['school'] : []);
+  const s = new Set<Cause>(c.traits ?? []), nick = (a: keyof typeof NICK) => !!c.nick && NICK[a].includes(c.nick);
+  if (nick('scar')) s.add('scar'); if (nick('fight')) s.add('brave'); if (nick('look')) s.add('curious'); if (nick('work')) s.add('skilled'); if (nick('chop')) s.add('strong'); if (nick('cheer') || c.vice) s.add('fun');
+  return s;
+};
+const pick = (c: Wearer, age: number, era: number, hooded: boolean) => {
+  const has = causes(c, age, era), out: Partial<Record<Slot, [Cause, string]>> = {};
+  for (const slot of ['hat', 'eyes', 'back', 'hand'] as Slot[]) { if (slot === 'hat' && hooded) continue; const f = WEAR[era][slot]?.find(([k]) => has.has(k)); if (f) out[slot] = f; }
+  if (out.back) delete out.hand; // one load at a time
+  return out;
+};
+export function gearFor(c: Wearer, age: number, era: number, hooded: boolean): Gear {
+  const g: Gear = { dye: Math.floor(spread(numberOf(c.id), 1) * DYES[era].length) };
+  for (const [slot, [, item]] of Object.entries(pick(c, age, era, hooded)) as [Slot, [Cause, string]][]) g[slot] = item;
   return g;
 }
+/** For the card of a person: what he wears and what for. */
+export const wearing = (c: Wearer, age: number, era: number, gear: Gear) => (Object.entries(pick(c, age, era, !gear.hat)) as [Slot, [Cause, string]][]).filter(([slot, [, item]]) => gear[slot] === item).map(([slot, [k, item]]) => `${THING[item]}: ${WHY[k]}`);
 export const gearKey = (g: Gear) => `${g.hat ?? ''}.${g.eyes ?? ''}.${g.back ?? ''}.${g.hand ?? ''}.${g.dye}`;
 
 /** Cloth of each age: [main, second]. Skin, hair and metal are never dyed. */
@@ -63,20 +68,35 @@ export const loadGear = () => (file ??= new GLTFLoader().setMeshoptDecoder(Mesho
 type Fit = { s: number; tall?: number; p: [number, number, number]; r?: [number, number, number] };
 const HAT = (s: number, y: number, tall = 1, z = 0, tilt = -0.1): Fit => ({ s, tall, p: [0, y, z], r: [tilt, 0, 0] });
 export const FIT: Record<string, Fit> = {
-  cap: HAT(6, 0.46, 0.72), beanie: HAT(7.6, 0.44, 0.47), beret: HAT(5, 0.74, 0.9, 0, -0.16), bowler: HAT(5.4, 0.6, 0.8), bucket: HAT(5.6, 0.52, 0.85), cowboy: HAT(5, 0.58, 0.8), fedora: HAT(5.7, 0.58, 0.8), flatcap: HAT(6.5, 0.56, 0.8), straw: HAT(4.6, 0.55, 0.85), tophat: HAT(5.4, 0.64),
-  greek: HAT(5.9, -0.5, 0.92, 0, 0), viking: HAT(5.7, -0.12, 0.85, 0, 0), hardhat: HAT(4.6, 0.42, 0.85), headphones: HAT(5.9, 0.02, 0.92, 0, 0),
-  aviator: { s: 6.2, p: [0, 0.2, 0.56] }, wire: { s: 6.6, p: [0, 0.22, 0.56] }, square: { s: 5.7, p: [0, 0.24, 0.56] }, heart: { s: 6.2, p: [0, 0.22, 0.56] }, goggles: { s: 6.6, p: [0, 0.22, 0.6] }, ski: { s: 5.4, p: [0, 0.12, 0.62] },
+  fedora: HAT(5.7, 0.58, 0.8), flatcap: HAT(6.5, 0.56, 0.8), tophat: HAT(5.4, 0.64),
+  aviator: { s: 6.2, p: [0, 0.2, 0.56] }, wire: { s: 6.6, p: [0, 0.22, 0.56] }, square: { s: 5.7, p: [0, 0.24, 0.56] }, goggles: { s: 6.6, p: [0, 0.22, 0.6] }, ski: { s: 5.4, p: [0, 0.12, 0.62] },
   patch: { s: 6.2, p: [0, -9.66, -0.05] },
   backpack: { s: 1.5, p: [0, -0.1, -0.42], r: [0, Math.PI, 0] }, satchel: { s: 1.25, p: [0.36, -0.42, -0.02], r: [0, Math.PI / 2, 0] }, rucksack: { s: 1.05, p: [0, -0.12, -0.42], r: [0, Math.PI, 0] },
 };
-/** Berets and caps come in the colours of their age. */
-const hatMats = new Map<string, THREE.Material>();
-function dyeHat(o: THREE.Object3D, c: string) { if (!hatMats.has(c)) hatMats.set(c, new THREE.MeshStandardMaterial({ color: c, roughness: 0.8, side: THREE.DoubleSide })); o.traverse((q) => { if ((q as THREE.Mesh).isMesh) (q as THREE.Mesh).material = hatMats.get(c)!; }); }
+/** Hair must not come through a hat: all that is above its brim is drawn in under the crown. */
+function tuck(inst: THREE.Object3D, hat: THREE.Object3D, head: THREE.Object3D) {
+  inst.updateMatrixWorld(true); const inv = head.matrixWorld.clone().invert(), m = new THREE.Matrix4(), v = new THREE.Vector3(), pts: THREE.Vector3[] = [];
+  hat.traverse((o) => { const q = o as THREE.Mesh; if (!q.isMesh) return; m.multiplyMatrices(inv, q.matrixWorld); const a = q.geometry.attributes.position; for (let i = 0; i < a.count; i++) pts.push(new THREE.Vector3().fromBufferAttribute(a, i).applyMatrix4(m)); });
+  let top = -9, low = 9; for (const p of pts) { top = Math.max(top, p.y); low = Math.min(low, p.y); }
+  const crown = new THREE.Box3().setFromPoints(pts.filter((p) => p.y > low + (top - low) * 0.5)), mid = crown.getCenter(new THREE.Vector3()), half = crown.getSize(new THREE.Vector3()).multiplyScalar(0.5);
+  const inside = pts.filter((p) => Math.hypot((p.x - mid.x) / half.x, (p.z - mid.z) / half.z) < 1.3); const brim = Math.min(...inside.map((p) => p.y)), soft = 0.1, roof = brim + (top - brim) * 0.7;
+  inst.traverse((o) => {
+    const h = o as THREE.SkinnedMesh; if (!h.isSkinnedMesh || !h.visible || !/head/i.test(h.name)) return;
+    const k = h.skeleton.bones.findIndex((b) => b === head); if (k < 0) return;
+    const to = h.skeleton.boneInverses[k].clone().multiply(h.bindMatrix), back = to.clone().invert(), g = h.geometry.clone(), src = g.attributes.position, a = new THREE.Float32BufferAttribute(src.count * 3, 3);
+    for (let i = 0; i < src.count; i++) {
+      v.fromBufferAttribute(src, i).applyMatrix4(to);
+      if (v.y > brim - soft) { const w = Math.min(1, (v.y - brim + soft) / soft), x = v.x - mid.x, z = v.z - mid.z, r = Math.hypot(x / (half.x * 0.88), z / (half.z * 0.88)); if (r > 1) { const f = 1 + (1 / r - 1) * w; v.x = mid.x + x * f; v.z = mid.z + z * f; } v.y = Math.min(v.y, roof); }
+      v.applyMatrix4(back); a.setXYZ(i, v.x, v.y, v.z);
+    }
+    g.setAttribute('position', a); h.geometry = g;
+  });
+}
 /** Puts the things on. The returned hand item is hidden while the hands are busy. */
-export async function dress(inst: THREE.Object3D, g: Gear, era = 0): Promise<THREE.Object3D | null> {
+export async function dress(inst: THREE.Object3D, g: Gear, _era = 0): Promise<THREE.Object3D | null> {
   const bones = new Map<string, THREE.Object3D>(); inst.traverse((o) => { if ((o as THREE.Bone).isBone || /^(head|chest|hand)/.test(o.name)) bones.set(o.name.replace(/[._]/g, ''), o); });
   const put = (thing: THREE.Object3D, bone: string, f?: Fit) => { const b = bones.get(bone); if (!b) return; const at = new THREE.Group(); if (f) { at.scale.set(f.s, f.s * (f.tall ?? 1), f.s); at.position.set(...f.p); if (f.r) at.rotation.set(...f.r); } at.add(thing); at.name = 'gear'; b.add(at); return at; };
-  if (g.hat || g.eyes || g.back) { const set = await loadGear(); const take = (n: string) => set.getObjectByName(n)?.clone(); for (const [n, bone] of [[g.hat, 'head'], [g.eyes, 'head'], [g.back, 'chest']] as const) { const t = n && take(n); if (n && t) { if (n === 'beret' || n === 'cap') dyeHat(t, DYES[era][(g.dye + 2) % DYES[era].length][n === 'cap' ? 0 : 1]); put(t, bone, FIT[n]); } } }
+  if (g.hat || g.eyes || g.back) { const set = await loadGear(); const take = (n: string) => set.getObjectByName(n)?.clone(); for (const [n, bone] of [[g.hat, 'head'], [g.eyes, 'head'], [g.back, 'chest']] as const) { const t = n && take(n); if (n && t) { const at = put(t, bone, FIT[n]); if (n === g.hat && at) tuck(inst, at, at.parent!); } } }
   if (!g.hand) return null;
   const prop = (await loadProp(g.hand)).scene.clone(); prop.traverse((o) => { (o as THREE.Mesh).castShadow = true; }); return put(prop, 'handslotr') ?? null;
 }

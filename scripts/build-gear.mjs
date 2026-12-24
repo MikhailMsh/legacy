@@ -12,9 +12,9 @@ await MeshoptEncoder.ready; await MeshoptDecoder.ready; await MeshoptSimplifier.
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.encoder': MeshoptEncoder, 'meshopt.decoder': MeshoptDecoder });
 const dir = process.argv[2] ?? '/home/claude/vinish/g';
 // name in the game: [file, triangles]
-const LIST = { cap: ['baseball-cap', 420], beanie: ['beanie', 420], beret: ['beret', 340], bowler: ['bowler-hat', 420], bucket: ['bucket-hat', 420], cowboy: ['cowboy-hat', 520], fedora: ['fedora', 460], flatcap: ['flat-cap', 380], straw: ['straw-sun-hat', 460], tophat: ['top-hat', 440],
-  greek: ['greek-helmet', 760], viking: ['viking-helmet', 640], hardhat: ['hard-hat', 460], headphones: ['over-ear-headphones', 520],
-  aviator: ['aviator-sunglasses', 420], wire: ['round-wire-glasses', 460], square: ['square-sunglasses', 380], heart: ['heart-sunglasses', 420], goggles: ['flying-goggles', 520], ski: ['ski-goggles', 420], patch: ['old-sea-dog', 260],
+const LIST = { fedora: ['fedora', 460], flatcap: ['flat-cap', 380], tophat: ['top-hat', 440],
+  
+  aviator: ['aviator-sunglasses', 420], wire: ['round-wire-glasses', 460], square: ['square-sunglasses', 380], goggles: ['flying-goggles', 520], ski: ['ski-goggles', 420], patch: ['old-sea-dog', 260],
   backpack: ['school-backpack', 520], satchel: ['leather-satchel', 460], rucksack: ['hiking-rucksack', 560] };
 /** The lining is never seen and shines through once the shell is thin: a face that looks at another wall of the same hat goes. */
 function unline(doc) {

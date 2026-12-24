@@ -102,7 +102,7 @@ export const STAT_NAMES: Record<StatKey, string> = {
   wealth: 'Достаток', knowledge: 'Знания', honor: 'Слава', unity: 'Единство',
 };
 export const STAT_DESC: Record<StatKey, string> = {
-  wealth: 'Еда и запасы. Семья съедает часть каждый ход. Дойдёт до нуля — голод.',
+  wealth: 'Еда и запасы. Семья всё время ест. Дойдёт до нуля — голод.',
   knowledge: 'Нужны для изобретений. Копятся учёными занятиями.',
   honor: 'Имя рода: защищает и зовёт знатных женихов. Без дел забывается.',
   unity: 'Держит семью вместе и само понемногу тает. Мало — ссоры и уходы. Совсем мало — род распадётся.',
@@ -149,15 +149,15 @@ export const HEIRLOOMS: Record<HeirloomId, HeirloomDef> = {
 
 export interface TraditionDef { name: string; desc: string; perTurn: Partial<Record<StatKey, number>> }
 export const TRADITIONS: Record<TraditionId, TraditionDef> = {
-  ancestors: { name: 'Почитание предков', desc: '+1 Единство и +1 Знания каждый ход.', perTurn: { unity: 1, knowledge: 1 } },
-  feast: { name: 'Праздник урожая', desc: '+3 Единство, −1 Достаток каждый ход.', perTurn: { unity: 3, wealth: -1 } },
-  hospitality: { name: 'Гостеприимство', desc: '+2 Слава каждый ход.', perTurn: { honor: 2 } },
-  learning: { name: 'Грамотность', desc: '+3 Знания каждый ход.', perTurn: { knowledge: 3 } },
-  craft: { name: 'Семейное ремесло', desc: '+3 Достаток каждый ход.', perTurn: { wealth: 3 } },
-  valor: { name: 'Воинская доблесть', desc: '+2 Слава, +1 Достаток каждый ход.', perTurn: { honor: 2, wealth: 1 } },
-  stories: { name: 'Сказители', desc: '+1 Знания, +2 Единство каждый ход.', perTurn: { knowledge: 1, unity: 2 } },
-  mercy: { name: 'Милосердие', desc: '+3 Слава, −1 Достаток каждый ход.', perTurn: { honor: 3, wealth: -1 } },
-  hearthkeepers: { name: 'Хранители очага', desc: '+2 Единство каждый ход.', perTurn: { unity: 2 } },
+  ancestors: { name: 'Почитание предков', desc: '+1 Единство и +1 Знания.', perTurn: { unity: 1, knowledge: 1 } },
+  feast: { name: 'Праздник урожая', desc: '+3 Единство, −1 Достаток.', perTurn: { unity: 3, wealth: -1 } },
+  hospitality: { name: 'Гостеприимство', desc: '+2 Слава.', perTurn: { honor: 2 } },
+  learning: { name: 'Грамотность', desc: '+3 Знания.', perTurn: { knowledge: 3 } },
+  craft: { name: 'Семейное ремесло', desc: '+3 Достаток.', perTurn: { wealth: 3 } },
+  valor: { name: 'Воинская доблесть', desc: '+2 Слава, +1 Достаток.', perTurn: { honor: 2, wealth: 1 } },
+  stories: { name: 'Сказители', desc: '+1 Знания, +2 Единство.', perTurn: { knowledge: 1, unity: 2 } },
+  mercy: { name: 'Милосердие', desc: '+3 Слава, −1 Достаток.', perTurn: { honor: 3, wealth: -1 } },
+  hearthkeepers: { name: 'Хранители очага', desc: '+2 Единство.', perTurn: { unity: 2 } },
 };
 
 export const MAX_TRADITIONS = 4;

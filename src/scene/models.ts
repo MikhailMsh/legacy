@@ -55,7 +55,7 @@ const POOLS = [
 const HAIR = ['#6b4228', '#33261f', '#9a5a2e', '#c89a52', '#8a3a20', '#4a3226'];
 const EXTRAS = ['Helmet', 'HelmetVisor', 'Mask', 'Quiver'];
 const hooded = (m: ModelName) => m.startsWith('rogue_hooded');
-export function lookFor(c: Pick<Character, 'sex' | 'look' | 'id'> & { generation?: number }, age: number, era: number): Look3D {
+export function lookFor(c: Pick<Character, 'sex' | 'look' | 'id'> & Partial<Pick<Character, 'traits' | 'nick' | 'vice'>> & { generation?: number }, age: number, era: number): Look3D {
   const child = age < 14, elder = age >= 58;
   const v = c.look.cloth, hair = elder ? -1 : c.look.hair % HAIR.length;
   const gen = c.generation ?? 0;
@@ -72,7 +72,7 @@ export function lookFor(c: Pick<Character, 'sex' | 'look' | 'id'> & { generation
   if (c.sex === 'f') {
     const head = P.fH[(h1 + gen) % P.fH.length];
     const body = elder ? P.elderB : child ? P.fB[0] : P.fB[(h2 + gen) % P.fB.length];
-    return { model: body, head, scale, hide: off(false), tintVariant: v, hair, gear: gearFor(c.id, 'f', age, era, hooded(head)) };
+    return { model: body, head, scale, hide: off(false), tintVariant: v, hair, gear: gearFor(c, age, era, hooded(head)) };
   }
   // boys and youths never get a bearded head
   const young = age < 18;
@@ -81,7 +81,7 @@ export function lookFor(c: Pick<Character, 'sex' | 'look' | 'id'> & { generation
   const bare = elder ? (h2 % 2 ? P.elderB : P.mB[0]) : child ? P.mB[0] : P.mB[(h2 + gen) % P.mB.length];
   // bare chests and furs end with the ancient world
   const body: ModelName = era >= 3 && bare.startsWith('barbarian') ? (P === POOLS[0] ? 'rogue' : h1 % 2 ? 'ranger' : 'rogue2') : bare;
-  const gear = gearFor(c.id, 'm', age, era, hooded(head));
+  const gear = gearFor(c, age, era, hooded(head));
   // the hunter of the stone age may wear the bear he killed
   if (era === 0 && !young && !elder && head === 'barbarian2') return { model: 'barbarian2', head, scale, hide: off(false, true), tintVariant: v, hair, gear: { ...gear, eyes: undefined } };
   const hat = !child && !gear.hat && era <= 1 && h1 % 3 === 0;
@@ -193,12 +193,12 @@ export function instantiate(gltf: GLTF, name: ModelName, look: Look3D, era: numb
 let pr: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
 const portraitCache = new Map<string, string>();
 const pending = new Map<string, Promise<string>>();
-export function portraitKey(c: Pick<Character, 'sex' | 'look' | 'id'>, age: number, era: number) {
+export function portraitKey(c: Pick<Character, 'sex' | 'look' | 'id'> & Partial<Pick<Character, 'traits' | 'nick' | 'vice'>>, age: number, era: number) {
   const l = lookFor(c, age, era);
   return `${l.model}+${l.head}|${l.hair}|${era}|${l.tintVariant}|${l.hide.source}|${gearKey({ ...l.gear, hand: undefined, back: undefined })}|${age < 14 ? 'c' : age >= 58 ? 'e' : 'a'}`;
 }
 export function cachedPortrait(key: string) { return portraitCache.get(key); }
-export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'>, age: number, era: number): Promise<string> {
+export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'> & Partial<Pick<Character, 'traits' | 'nick' | 'vice'>>, age: number, era: number): Promise<string> {
   const key = portraitKey(c, age, era);
   if (portraitCache.has(key)) return Promise.resolve(portraitCache.get(key)!);
   if (pending.has(key)) return pending.get(key)!;

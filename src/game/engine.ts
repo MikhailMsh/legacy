@@ -41,6 +41,8 @@ export const PACE: Record<Step, { name: string; desc: string; turns: string; min
 };
 const pace = (s: GameState) => PACE[stepOf(s)];
 /** What a year brings is less than what ten bring: every income, expense and event is measured by the length of the turn. */
+/** Traditions work on their own once in so many years. */
+export const steadyYears = (s: GameState) => Math.round(1 / pace(s).flow) * stepOf(s);
 export const flowOf = (s: GameState) => pace(s).flow;
 const part = (s: GameState, n: number) => (n ? Math.sign(n) * Math.max(1, Math.round(Math.abs(n) * flowOf(s))) : 0);
 /** Small steady things come once in a few short turns, but whole. */
@@ -276,11 +278,11 @@ export function focusGain(s: GameState, focus: FocusKind): { stat: StatKey; amou
 /** Plain words behind the number under an occupation. */
 export function gainWhy(s: GameState, f: FocusKind): string {
   const g = focusGain(s, f), n = living(s).filter((c) => ageOf(s, c) >= 14 && !c.vice).length; const at = (step: Step) => focusGain({ ...s, step }, f).amount;
-  const bits = [`Весь род занят этим один ход: ${yearsText(stepOf(s))}. ${STAT_NAMES[g.stat]}: +${g.amount}.`];
+  const bits = [`Весь род занят этим ${yearsText(stepOf(s))}. ${STAT_NAMES[g.stat]}: +${g.amount}.`];
   if (g.stat === 'wealth') bits.push(`Рабочих рук: ${n}, чем их больше, тем больше достатка.`);
-  { const tr = tired(s, f); if (tr) bits.push(`Род занят этим ${(s.focusRow ?? 0) + 1}-й ход подряд и устал: −${Math.round(tr * 100)}%. Смените занятие хотя бы на ход, и силы вернутся.`); }
+  { const tr = tired(s, f); if (tr) bits.push(`Род занят этим без перерыва и устал: −${Math.round(tr * 100)}%. Смените занятие на ${yearsText(stepOf(s))}, и силы вернутся.`); }
   if (g.helpers.length) bits.push(`По душе это дело: ${g.helpers.slice(0, 3).join(', ')} (прибавка).`);
-  if (stepOf(s) < 10) bits.push(`За десять лет было бы +${at(10)}: чем короче ход, тем меньше приносит.`);
+  if (stepOf(s) < 10) bits.push(`За десять лет было бы +${at(10)}: за короткий срок и доход меньше.`);
   return bits.join(' ');
 }
 const DIFF = {
@@ -1039,7 +1041,7 @@ export function inventionStatus(s: GameState, d: InventionDef): InventionStatus 
   else if (!unlockedFocus(s).lore && d.cost > 0) why = 'Род ещё не научился копить знания';
   else if (d.needs?.some((n) => !hasInv(s, n))) why = 'Сначала нужно: ' + d.needs.filter((n) => !hasInv(s, n)).map((n) => INV[n].name).join(', ');
   else if (s.phase !== 'play' || s.queue.length) why = 'Сначала завершите текущее событие';
-  else if (s.inventedTurn === s.turn && !(s.collapses ?? 0)) why = 'Одно открытие за ход. Следующее — после хода';
+  else if (s.inventedTurn === s.turn && !(s.collapses ?? 0)) why = `Одно открытие за раз. Следующее — через ${yearsText(stepOf(s))}`;
   else if (remaining > 0) why = `Не хватает ${remaining} знаний`;
   else if (s.stats.wealth < wealth) why = `Нужно ${wealth} достатка на материалы`;
   // knowledge can always be put aside for an invention, even when there is not enough yet
@@ -1348,7 +1350,7 @@ export function eraProgress(s: GameState) {
   const st = eraStatus(s);
   if (st.final) return { value: hasInv(s, 'ai') ? 1 : Math.min(1, (s.inventions ?? []).filter((i) => INV[i.id]?.era === s.era).length / 3), label: 'Последняя эпоха: создайте «Искусственный разум» в мастерской изобретений.' };
   const parts = [st.keyBy === 'family' ? 1 : 0, Math.min(st.prep / Math.max(1, st.prepNeed), 1), Math.min(st.turns / st.minTurns, 1)];
-  return { value: parts.reduce((a, b) => a + b, 0) / 3, label: `Чтобы шагнуть в новую эпоху: изобрести все открытия этой эпохи (${st.prep}/${st.prepNeed}), последним — «${st.keyName}»${st.keyBy === 'world' ? ' (соседи уже знают его — перенять вдвое дешевле)' : ''}, и прожить в ней не меньше ${st.minTurns} ходов (${st.turns}/${st.minTurns}).` };
+  return { value: parts.reduce((a, b) => a + b, 0) / 3, label: `Чтобы шагнуть в новую эпоху: изобрести все открытия этой эпохи (${st.prep}/${st.prepNeed}), последним — «${st.keyName}»${st.keyBy === 'world' ? ' (соседи уже знают его — перенять вдвое дешевле)' : ''}, и прожить в ней не меньше ${yearsText(st.minTurns * stepOf(s))} (прожито ${st.turns * stepOf(s)}).` };
 }
 
 export { relationTo };
@@ -1371,7 +1373,7 @@ export function advice(s: GameState): Advice {
   if (!unlockedFocus(s).lore) return { quiet: true, text: `Знания пока копятся сами, понемногу. Живите, растите детей — новое занятие скоро откроется.` };
   const st = eraStatus(s);
   if (s.era >= FINAL_ERA) return { quiet: true, text: 'Копите знания: последняя работа рода — «Искусственный разум».' };
-  return { quiet: true, text: st.keyBy === 'family' ? `«${st.keyName}» уже в роду. До новой эпохи ещё ${Math.max(0, st.minTurns - st.turns)} ход.` : `Для новой эпохи нужно «${st.keyName}». Знания даёт «${era.focusNames.lore}».` };
+  return { quiet: true, text: st.keyBy === 'family' ? `«${st.keyName}» уже в роду. До новой эпохи ещё ${yearsText(Math.max(0, st.minTurns - st.turns) * stepOf(s))}.` : `Для новой эпохи нужно «${st.keyName}». Знания даёт «${era.focusNames.lore}».` };
 }
 
 /** What actually changed between two states — shown to the player right after a decision. */
@@ -1406,7 +1408,7 @@ export const SHOP: ShopItem[] = [
   // Stone age
   { id: 'cache', eras: [0], stat: 'wealth', cost: 12, name: 'Тайник на зиму', desc: 'Мясо в холодной яме. Лютая зима не съесть запасы.', eff: { winterStore: true }, text: 'Племя прятать мясо и коренья в яму.', need: (s) => (s.boons?.winterStore ? 'Тайник уже полон' : null) },
   { id: 'hunt_feast', eras: [0], stat: 'wealth', cost: 15, name: 'Пир после охоты', desc: 'Все у одного огня. Родня ближе.', eff: { unity: 10, loyalty: 8 }, text: 'Мясо жарить до утра. Петь, плясать у огня.' },
-  { id: 'shaman', eras: [0, 1], stat: 'honor', cost: 12, name: 'Позвать шамана', desc: 'Шаман лечить. Десять лет смертей вдвое меньше.', eff: { healer: true }, text: 'Шаман жечь травы, обходить больных.' },
+  { id: 'shaman', eras: [0, 1], stat: 'honor', cost: 12, name: 'Позвать шамана', desc: 'Шаман лечить. Ближайшие годы смертей вдвое меньше.', eff: { healer: true }, text: 'Шаман жечь травы, обходить больных.' },
   { id: 'gifts', eras: [0, 1], stat: 'honor', cost: 15, name: 'Дары соседям', desc: 'Соседи дать шкуры и кремень в ответ.', eff: { wealth: 18 }, text: 'Племя у реки принести шкуры и кремень.' },
   // First settlements
   { id: 'granary_build', eras: [1], stat: 'wealth', cost: 20, name: 'Построить амбар', desc: 'Зерно про запас. Голод не страшен.', eff: { flag: 'granary' }, text: 'Амбар на столбах стоять у дома.', need: (s) => (s.flags.granary ? 'Амбар уже есть' : null) },
@@ -1418,7 +1420,7 @@ export const SHOP: ShopItem[] = [
   { id: 'court', eras: [2, 3], stat: 'honor', cost: 25, name: 'Покровитель при дворе', desc: 'Отведёт следующую беду от рода.', eff: { patron: true }, text: 'Влиятельный вельможа взял род под защиту.', need: (s) => (s.boons?.patron ? 'Покровитель уже есть' : null) },
   { id: 'trade_rights', eras: [2], stat: 'honor', cost: 18, name: 'Торговые права', desc: '+Достаток: рынок открыт для рода.', eff: { wealth: 25 }, text: 'Роду позволили торговать на главной площади.' },
   // Middle ages
-  { id: 'herbalist', eras: [3], stat: 'wealth', cost: 25, name: 'Травница в доме', desc: 'Весь следующий ход смертей вдвое меньше — и мор не так страшен.', eff: { healer: true }, text: 'В доме поселилась травница.' },
+  { id: 'herbalist', eras: [3], stat: 'wealth', cost: 25, name: 'Травница в доме', desc: 'Ближайшие годы смертей вдвое меньше — и мор не так страшен.', eff: { healer: true }, text: 'В доме поселилась травница.' },
   { id: 'guild_fee', eras: [3], stat: 'wealth', cost: 30, name: 'Взнос в гильдию', desc: 'Род в цехе: придут большие заказы.', eff: { flag: 'guild' }, text: 'Имя рода вписали в цеховую книгу.', need: (s) => (s.flags.guild ? 'Род уже в гильдии' : null) },
   { id: 'pilgrimage', eras: [3], stat: 'honor', cost: 18, name: 'Паломничество семьи', desc: '+Единство, люди теплеют друг к другу.', eff: { unity: 12, loyalty: 10 }, text: 'Семья вместе дошла до святых мест и вернулась другой.' },
   { id: 'noble', eras: [2, 3, 4], stat: 'honor', cost: 20, name: 'Знатное сватовство', desc: 'Следующая партия — из знатной семьи.', eff: { noble: true }, text: 'Сваты поехали к знатной семье.', need: (s) => (s.boons?.noble ? 'Сваты уже в пути' : null) },
@@ -1432,7 +1434,7 @@ export const SHOP: ShopItem[] = [
   { id: 'vacation', eras: [5], stat: 'wealth', cost: 20, name: 'Семейный отпуск', desc: '+Единство: все вместе, без телефонов.', eff: { unity: 14, loyalty: 8 }, text: 'Две недели у моря. Впервые за годы все за одним столом.' },
   { id: 'ministry', eras: [5, 6], stat: 'honor', cost: 25, name: 'Связи в министерстве', desc: '+Достаток: контракты для семейного дела.', eff: { wealth: 30 }, text: 'Звонок нужному человеку принёс большой контракт.' },
   // Future
-  { id: 'gene', eras: [6], stat: 'wealth', cost: 35, name: 'Генная терапия', desc: 'Весь следующий ход смертей вдвое меньше.', eff: { healer: true }, text: 'Врачи переписали семье слабые гены.' },
+  { id: 'gene', eras: [6], stat: 'wealth', cost: 35, name: 'Генная терапия', desc: 'Ближайшие годы смертей вдвое меньше.', eff: { healer: true }, text: 'Врачи переписали семье слабые гены.' },
   { id: 'vr_reunion', eras: [6], stat: 'wealth', cost: 20, name: 'Встреча рода в виртуальности', desc: '+Единство: все ветви в одной комнате.', eff: { unity: 14, loyalty: 10 }, text: 'Родные со всех колоний собрались в одной виртуальной комнате.' },
   { id: 'grant', eras: [6], stat: 'honor', cost: 25, name: 'Грант на исследования', desc: '+Знания для последней работы рода.', eff: { knowledge: 18 }, text: 'Фонд дал роду грант — лаборатория заработала.' },
   // any era
@@ -1609,7 +1611,7 @@ export function wage(prev: GameState, id: WarOption['id']): GameState {
 
 // ───────── Every era has its own rule of life ─────────
 export const ERA_MECHANIC: { name: string; desc: string }[] = [
-  { name: 'Суровые зимы', desc: 'Каждый третий ход — лютая зима: пропитание вдвое дороже. Горшок и игла смягчают её.' },
+  { name: 'Суровые зимы', desc: 'Раз в {3} — лютая зима: пропитание вдвое дороже. Горшок и игла смягчают её.' },
   { name: 'Урожайные годы', desc: 'Доход поля зависит от погоды: щедрый год, тощий год. Орошение выравнивает.' },
   { name: 'Подати', desc: 'Правитель берёт десятину. Слава 40+ — платите вполовину.' },
   { name: 'Моровые поветрия', desc: 'Иногда приходит мор: смертность вдвое выше. Травник и водопровод спасают.' },
@@ -1617,6 +1619,8 @@ export const ERA_MECHANIC: { name: string; desc: string }[] = [
   { name: 'Рынок', desc: 'Подъём удваивает доход от дела, кризис съедает. Страховка смягчает спад.' },
   { name: 'Автоматизация', desc: 'Машины работают за людей: ремесло слабее, знания сильнее. Единство тает.' },
 ];
+/** The rule of the age in years, whatever the length of a step is. */
+export const mechanicText = (era: number, s?: GameState | null) => ERA_MECHANIC[era].desc.replace(/\{(\d)\}/, (_m, n) => yearsText(+n * (s ? stepOf(s) : 10)));
 
 function eraMechanic(s: GameState, lines: string[]) {
   const say = (t: string) => { lines.push(t); };
@@ -1727,17 +1731,17 @@ export function recallFor(s: GameState, eventId: string): string | null {
 // ───────── The rules in plain words. The only place where they are written: hints on the screen and the page «Как играть» both read from here ─────────
 export interface Tip { id: string; target?: string; title: string; text: string }
 export const TIPS: Record<string, Tip> = Object.fromEntries(([
-  ['focus', 'focus', 'Чем занят род', 'Выберите одно занятие. Число внизу — сколько оно принесёт за ход.'],
-  ['advance', 'advance', 'Прожить время', 'Нажмите, и пройдёт один ход. Прогноз виден, если навести на кнопку.'],
-  ['goal', 'goal', 'Новая эпоха', 'Сделайте все открытия эпохи и проживите нужное число ходов. На полоске видно, что осталось.'],
+  ['focus', 'focus', 'Чем занят род', 'Выберите одно занятие. Число внизу — сколько оно принесёт за эти годы.'],
+  ['advance', 'advance', 'Прожить время', 'Нажмите, и пройдут годы. Прогноз виден, если навести на кнопку.'],
+  ['goal', 'goal', 'Новая эпоха', 'Сделайте все открытия эпохи и проживите в ней нужное число лет. На полоске видно, что осталось.'],
   ['wealth', 'stat-wealth', 'Достаток', STAT_DESC.wealth], ['knowledge', 'stat-knowledge', 'Знания', STAT_DESC.knowledge], ['honor', 'stat-honor', 'Слава', STAT_DESC.honor], ['unity', 'stat-unity', 'Единство', STAT_DESC.unity],
-  ['deeds', 'deeds', 'Поход, стройка, учёба', 'Кроме занятия, можно взять одно дело на ход. Поход — добыча и риск. Стройка — дом крепче. Учёба — новая черта у ребёнка.'],
-  ['inv', 'inv', 'Изобретения', 'Здесь тратят Знания. Одно открытие за ход. Каждое облегчает жизнь.'],
+  ['deeds', 'deeds', 'Поход, стройка, учёба', 'Кроме занятия, можно взять ещё одно дело. Поход — добыча и риск. Стройка — дом крепче. Учёба — новая черта у ребёнка.'],
+  ['inv', 'inv', 'Изобретения', 'Здесь тратят Знания. За раз — одно открытие. Каждое облегчает жизнь.'],
   ['shop', 'shop', 'Влияние', 'Здесь тратят Достаток и Славу: праздник, лекарь, союз, мир с врагом.'],
   ['shelf', 'shelf', 'Полка рода', 'Реликвии и открытия. Нажмите на предмет: почтить, продать или подарить.'],
   ['family', 'family', 'Семья', 'Нажмите на лицо, чтобы узнать характер и судьбу.'],
   ['omen', 'omen', 'Беда (красная плашка)', 'Накопите к сроку то, что на ней написано. Не успеете — рискуете жизнью родича.'],
-  ['sign', 'sign', 'Знамение (синяя плашка)', 'Следующий ход особенный: что-то выгоднее, что-то опаснее.'],
+  ['sign', 'sign', 'Знамение (синяя плашка)', 'Ближайшие годы особенные: что-то выгоднее, что-то опаснее.'],
   ['vow', 'vow', 'Клятва (фиолетовая плашка)', 'Обещание умершему главе. Успеете — награда, не успеете — стыд.'],
   ['era', 'era', 'Эпоха готова', 'Можно шагнуть дальше. Или задержаться и окрепнуть.'],
 ] as [string, string, string, string][]).map(([id, target, title, text]) => [id, { id, target, title, text }]));
@@ -1924,7 +1928,7 @@ export function deedStatus(s: GameState, k: DeedKind): { ok: boolean; why?: stri
   const name = DEED_NAMES[k][s.era];
   const u = unlockedStats(s);
   let why: string | undefined;
-  if (k === 'explore') { if (s.turn < 1) why = 'Поход откроется со следующего хода'; else if (!defaultParty(s).length && !partyOptions(s).some((o) => o.ok)) why = 'Главе одному нельзя: нужен ещё один взрослый'; else if (s.stats.wealth < c.n) why = `Нужно ${c.n} достатка на припасы${s.flags.explored_last ? '. Второй поход подряд стоит вдвое дороже' : ''}`; }
+  if (k === 'explore') { if (s.turn < 1) why = 'Поход откроется чуть позже'; else if (!defaultParty(s).length && !partyOptions(s).some((o) => o.ok)) why = 'Главе одному нельзя: нужен ещё один взрослый'; else if (s.stats.wealth < c.n) why = `Нужно ${c.n} достатка на припасы${s.flags.explored_last ? '. Второй поход подряд стоит вдвое дороже' : ''}`; }
   if (k === 'build') { if (!u.wealth) why = 'Откроется с Достатком'; else if (houseLevel(s) >= 3) why = 'Дом уже лучший в эпохе'; else if (s.stats.wealth < c.n) why = `Нужно ${c.n} достатка`; }
   if (k === 'teach') { if (!u.knowledge) why = 'Откроется со Знаниями'; }
   return { ok: !why, why, cost, name };

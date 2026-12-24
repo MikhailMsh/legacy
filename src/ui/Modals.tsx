@@ -33,6 +33,7 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
   const actor = p.actorId ? g.characters[p.actorId] : undefined;
   return (
     <div className={'modal event-modal' + (def.crisis ? ' crisis' : '')} role="dialog" aria-label={def.title}>
+      <YearsLine g={g} />
       <div className="modal-kicker">{def.id === 'settle' || def.id.startsWith('law_') ? <span className="fun-tag">Навсегда</span> : def.id.startsWith('will_') ? <span className="fun-tag">Клятва</span> : def.id.startsWith('omen_') ? <span className="crisis-tag">Беда пришла</span> : def.crisis ? <span className="crisis-tag">Кризис</span> : def.id.startsWith('fun_') ? <span className="fun-tag">Казус</span> : null}{ERAS[g.era].name} · год рода {g.year}</div>
       <h2>{def.title}</h2>
       {actor && (
@@ -66,6 +67,7 @@ function MarriageCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'mar
   const who = g.characters[p.actorId];
   return (
     <div className="modal" role="dialog" aria-label="Сватовство">
+      <YearsLine g={g} />
       <div className="modal-kicker">Сватовство</div>
       <h2>{E.known(who)} ищет {who.sex === 'm' ? 'невесту' : 'жениха'}</h2>
       <p className="story">{who.id === g.headId && !Object.values(g.characters).some((c) => c.spouseId === who.id) && g.turn <= 2
@@ -96,6 +98,7 @@ function SuccessionCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 's
   const dead = g.characters[p.deceasedId];
   return (
     <div className="modal wide" role="dialog" aria-label="Наследие">
+      <YearsLine g={g} />
       <div className="modal-kicker">Смена поколений</div>
       <h2>{E.known(dead)} {dead.sex === 'm' ? 'ушёл' : 'ушла'} из жизни</h2>
       <div className="actor-line">
@@ -175,6 +178,15 @@ function FinaleCard({ g }: { g: GameState }) {
   );
 }
 
+/** A thin line on top of every card of these years: it fills as the family gets through what has happened. */
+const line = { turn: -1, done: 0, key: '' };
+function YearsLine({ g }: { g: GameState }) {
+  const p = g.queue[0], key = `${g.queue.length}:${p?.kind}:${p && 'eventId' in p ? p.eventId : ''}`;
+  if (line.turn !== g.turn) { line.turn = g.turn; line.done = 0; line.key = key; } else if (line.key !== key) { line.done++; line.key = key; }
+  const all = line.done + Math.max(1, g.queue.length), from = line.done / all, to = (line.done + 1) / all; const [w, setW] = useState(from);
+  useEffect(() => { const id = requestAnimationFrame(() => requestAnimationFrame(() => setW(to))); return () => cancelAnimationFrame(id); }, [to]);
+  return <i className="years-line" role="progressbar" aria-label="События этих лет" aria-valuenow={Math.round(to * 100)}><b style={{ width: `${w * 100}%` }} /></i>;
+}
 export function QueueModal() {
   const g = useStore((s) => s.game);
   const trip = useStore((s) => s.trip);

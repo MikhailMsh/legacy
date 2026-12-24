@@ -1,4 +1,6 @@
 import { OMEN_NAME } from '../game/data/omens';
+import { wearing } from '../scene/gear';
+import { lookFor } from '../scene/models';
 import { HOMES } from '../game/data/homes';
 import { modText } from '../game/data/fate';
 import { useEffect, useRef, useState } from 'react';
@@ -6,7 +8,7 @@ import type React from 'react';
 import { useStore } from '../store';
 import * as E from '../game/engine';
 import { ERAS, ERA_GOALS, FOCUS_ORDER, FOCUS_STAT, HEIRLOOMS, STAT_DESC, STAT_NAMES, TRADITIONS, TRAITS } from '../game/data/core';
-import type { GameState, StatKey } from '../game/types';
+import type { Character, GameState, StatKey } from '../game/types';
 import { FocusIcon, Icon, Portrait, PropIcon, StatIcon } from './icons';
 import { RELIC_PROP } from '../scene/relic-props';
 import { ageWord } from '../scene/Character';
@@ -56,6 +58,7 @@ function usePrev<T>(v: T) {
   return p;
 }
 
+const worn = (c: Character, age: number, era: number) => wearing(c, age, era, lookFor(c, age, era).gear);
 export function Hud() {
   const shopOpen = useStore((st) => st.shop);
   const setShop = useStore((st) => st.setShop);
@@ -87,7 +90,7 @@ export function Hud() {
 
   const help = useStore((s) => s.help);
   const shelfN = E.relics(g).length;
-  const lawTip = [`Глава: ${E.known(h)}. Поколений: ${gen}.`, g.home && g.era > 0 ? `Живём ${HOMES[g.home].at}: ${modText(HOMES[g.home].mod)}.` : '', `${E.ERA_MECHANIC[g.era].name}: ${E.ERA_MECHANIC[g.era].desc}`, ...E.lawList(g).map((l) => `«${l.name}»: ${l.text}.`), g.traditions.length ? `Традиции: ${g.traditions.map((x) => TRADITIONS[x].name).join(', ')}.` : ''].filter(Boolean).join(' ');
+  const lawTip = [`Глава: ${E.known(h)}. Поколений: ${gen}.`, g.home && g.era > 0 ? `Живём ${HOMES[g.home].at}: ${modText(HOMES[g.home].mod)}.` : '', `${E.ERA_MECHANIC[g.era].name}: ${E.mechanicText(g.era, g)}`, ...E.lawList(g).map((l) => `«${l.name}»: ${l.text}.`), g.traditions.length ? `Традиции: ${g.traditions.map((x) => TRADITIONS[x].name).join(', ')}.` : ''].filter(Boolean).join(' ');
   return (
     <div className="hud">
       <div className="hud-top">
@@ -100,7 +103,7 @@ export function Hud() {
             </div>
           </div>
           <div className="goal">
-            <div className="era-progress" data-tour="goal" data-tip={`${prog.label}${g.era < 6 ? ` Дальше: «${ERAS[g.era + 1].name}».` : ''}`}><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? <>{es.keyBy === 'family' ? '✓ ' : ''}{es.keyName}<em>{es.turns < es.minTurns ? `ещё ${es.minTurns - es.turns} ${es.minTurns - es.turns === 1 ? 'ход' : es.minTurns - es.turns < 5 ? 'хода' : 'ходов'}` : es.keyBy === 'family' ? 'готово' : 'изобретите'}</em></> : g.flags.noAI ? 'Технология будущего' : 'Искусственный разум'}</span></div>
+            <div className="era-progress" data-tour="goal" data-tip={`${prog.label}${g.era < 6 ? ` Дальше: «${ERAS[g.era + 1].name}».` : ''}`}><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? <>{es.keyBy === 'family' ? '✓ ' : ''}{es.keyName}<em>{es.turns < es.minTurns ? `ещё ${E.yearsText((es.minTurns - es.turns) * E.stepOf(g))}` : es.keyBy === 'family' ? 'готово' : 'изобретите'}</em></> : g.flags.noAI ? 'Технология будущего' : 'Искусственный разум'}</span></div>
             <Fate g={g} />
             {g.eraReady && <button data-tour="era" className="btn primary era-go" disabled={blocked} onClick={() => act(E.proposeEra, 'click')}>В новую эпоху</button>}
           </div>
@@ -172,18 +175,18 @@ export function Hud() {
 function Fate({ g }: { g: GameState }) {
   const s = E.signView(g), v = E.vowView(g), o = g.omen;
   const tell = (title: string, text: string, chips: { text: string; good: boolean }[]) => { audio.sfx('click'); useStore.setState({ story: { title, text, ids: [], chips } }); };
-  const turns = (n: number) => `${n} ${n % 10 === 1 && n % 100 !== 11 ? 'ход' : n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'хода' : 'ходов'}`;
+  const turns = (n: number) => E.yearsText(n * E.stepOf(g));
   return (
     <>
       {o && (() => {
         const need = E.omenNeed(g), have = Math.round(g.stats[o.stat]), ok = have >= need, left = Math.max(1, o.at - g.turn), name = OMEN_NAME(o.stat, g.era), stat = STAT_NAMES[o.stat]; const by = g.era >= 0 ? ERAS[g.era].focusNames[({ wealth: 'craft', honor: 'community', unity: 'hearth' } as const)[o.stat]] : '';
-        return <button data-tour="omen" className={'fate-chip woe' + (ok ? ' ok' : '')} onClick={() => tell(`Идёт беда: ${name}`, `Она придёт через ${turns(left)} (${E.yearsText(left * E.stepOf(g))}).\n\nЧто делать: к этому сроку нужно ${need} (${stat.toLowerCase()}), сейчас ${have}. Быстрее всего помогает занятие «${by}».\n\nХватит — откупитесь почти без потерь. Не хватит — придётся рискнуть жизнью родича или многое потерять.`, [{ text: `${stat}: ${have} из ${need}`, good: ok }])}>
+        return <button data-tour="omen" className={'fate-chip woe' + (ok ? ' ok' : '')} onClick={() => tell(`Идёт беда: ${name}`, `Она придёт через ${turns(left)}.\n\nЧто делать: к этому сроку нужно ${need} (${stat.toLowerCase()}), сейчас ${have}. Быстрее всего помогает занятие «${by}».\n\nХватит — откупитесь почти без потерь. Не хватит — придётся рискнуть жизнью родича или многое потерять.`, [{ text: `${stat}: ${have} из ${need}`, good: ok }])}>
           <StatIcon k={o.stat} size={18} /><small>Беда через {turns(left)}</small><b>{name}</b><span>{ok ? `Готовы: ${stat} ${have} из ${need}` : `Накопите: ${stat} ${have} из ${need}`}</span><i style={{ width: `${Math.min(100, (have / need) * 100)}%` }} /></button>;
       })()}
-      {s && <button data-tour="sign" className={'fate-chip sign' + (s.good ? '' : ' odd')} onClick={() => tell(`Знамение: ${s.name}`, `${s.say}\n\nТолько этот ход. Числа под занятиями уже это учитывают.`, s.hints)}>
-        <Icon name="dice" size={18} /><small>Знамение, только этот ход</small><b>{s.name}</b><span>{s.hints.map((h) => <em key={h.text} className={h.good ? 'up' : 'down'}>{h.text}</em>)}</span></button>}
-      {v && <button data-tour="vow" className={'fate-chip vow' + (v.done ? ' ok' : '')} onClick={() => tell('Клятва предку', `${v.from} на смертном ложе просил${Object.values(g.characters).find((c) => c.name === v.from)?.sex === 'f' ? 'а' : ''}: ${v.goal}. Вы поклялись.\n\nСколько осталось: ${turns(Math.max(1, v.left))}. Сделано: ${v.have} из ${v.need}.`, [{ text: 'Сдержать: Единство +12, Слава +12', good: true }, { text: 'Нарушить: Единство −10, Слава −8', good: false }])}>
-        <Icon name="scroll" size={18} /><small>{v.done ? 'Клятва исполнена' : v.left <= 1 ? 'Клятва, последний ход' : `Клятва, осталось: ${turns(v.left)}`}</small><b>{v.goal[0].toUpperCase() + v.goal.slice(1)}</b><span>{v.done ? 'Награда придёт в конце хода' : `Сделано: ${v.have} из ${v.need}`}</span><i style={{ width: `${Math.min(100, (v.have / v.need) * 100)}%` }} /></button>}
+      {s && <button data-tour="sign" className={'fate-chip sign' + (s.good ? '' : ' odd')} onClick={() => tell(`Знамение: ${s.name}`, `${s.say}\n\nЭто продлится ${E.yearsText(E.stepOf(g))}. Числа под занятиями уже это учитывают.`, s.hints)}>
+        <Icon name="dice" size={18} /><small>Знамение на {E.yearsText(E.stepOf(g))}</small><b>{s.name}</b><span>{s.hints.map((h) => <em key={h.text} className={h.good ? 'up' : 'down'}>{h.text}</em>)}</span></button>}
+      {v && <button data-tour="vow" className={'fate-chip vow' + (v.done ? ' ok' : '')} onClick={() => tell('Клятва предку', `${v.from} на смертном ложе просил${Object.values(g.characters).find((c) => E.known(c) === v.from || c.name === v.from)?.sex === 'f' ? 'а' : ''}: ${v.goal}. Вы поклялись.\n\nСколько осталось: ${turns(Math.max(1, v.left))}. Сделано: ${v.have} из ${v.need}.`, [{ text: 'Сдержать: Единство +12, Слава +12', good: true }, { text: 'Нарушить: Единство −10, Слава −8', good: false }])}>
+        <Icon name="scroll" size={18} /><small>{v.done ? 'Клятва исполнена' : `Клятва, осталось: ${turns(Math.max(1, v.left))}`}</small><b>{v.goal[0].toUpperCase() + v.goal.slice(1)}</b><span>{v.done ? 'Награда придёт, когда пройдут эти годы' : `Сделано: ${v.have} из ${v.need}`}</span><i style={{ width: `${Math.min(100, (v.have / v.need) * 100)}%` }} /></button>}
     </>
   );
 }
@@ -232,8 +235,8 @@ function TurnReport({ hidden }: { hidden: boolean }) {
           </button>
           {open && (
             <>
-              {L.carried.length > 0 && <><div className="ledger-sub">Решения после прошлого хода · {sum(L.carried) >= 0 ? '+' : ''}{sum(L.carried)}</div><ul>{L.carried.map(row)}</ul></>}
-              <div className="ledger-sub">За этот ход · {sum(L.items) >= 0 ? '+' : ''}{sum(L.items)}</div>
+              {L.carried.length > 0 && <><div className="ledger-sub">Решения перед этим · {sum(L.carried) >= 0 ? '+' : ''}{sum(L.carried)}</div><ul>{L.carried.map(row)}</ul></>}
+              <div className="ledger-sub">За эти годы · {sum(L.items) >= 0 ? '+' : ''}{sum(L.items)}</div>
               <ul>{L.items.map(row)}</ul>
             </>
           )}
@@ -267,6 +270,7 @@ export function CharacterInfo({ id, readOnly = false }: { id: string; readOnly?:
       </div>
       {c.status === 'alive' && <q className="thought">{thought(g, c)}</q>}
       <div className="traits">{c.traits.length ? c.traits.map((t) => <span key={t} className={'trait' + (t === 'frail' || t === 'restless' ? ' bad' : '')} data-tip={TRAITS[t].desc}>{TRAITS[t].name}</span>) : <span className="muted small">Черты ещё не проявились</span>}</div>
+      {c.status === 'alive' && worn(c, a, g.era).length > 0 && <div className="muted small">{worn(c, a, g.era).join(' · ')}</div>}
       {c.status === 'alive' && c.id !== g.headId && (
         <div className="loyal-row"><span>Доверие к главе</span><div className="loyal"><i style={{ width: `${(c.loyalty + 100) / 2}%` }} /></div></div>
       )}
@@ -285,7 +289,7 @@ export function CharacterInfo({ id, readOnly = false }: { id: string; readOnly?:
       {c.notes.length > 0 && <ul className="notes">{c.notes.slice(-5).map((n, i) => <li key={i}><span>{n.year}</span>{n.text}</li>)}</ul>}
       {!readOnly && inter && (
         <button className="btn interact" disabled={g.interactedThisTurn || g.queue.length > 0} onClick={() => apply((s) => E.interact(s, c.id), 'choice')} data-tip={inter.desc}>
-          {g.interactedThisTurn ? 'Время с семьёй в этом ходу уже потрачено' : inter.label}
+          {g.interactedThisTurn ? 'Время с семьёй в эти годы уже потрачено' : inter.label}
         </button>
       )}
       {!readOnly && c.status === 'alive' && <FamilyActions id={c.id} />}
@@ -396,7 +400,7 @@ function RelicPanel() {
         </div>
       ) : (
         <div className="relic-actions">
-          <button className="btn" disabled={honored || busy} onClick={() => act(v.id, 'honor')} data-tip="Раз в ход: +Единство, родня теплеет">{honored ? 'Уже чтили в эти годы' : 'Почтить память'}</button>
+          <button className="btn" disabled={honored || busy} onClick={() => act(v.id, 'honor')} data-tip="Один раз за эти годы: +Единство, родня теплеет">{honored ? 'Уже чтили в эти годы' : 'Почтить память'}</button>
           {!inv && <>
             <button className="btn" disabled={busy || !ust.wealth} onClick={() => setConfirm('sell')}>Продать · +{E.relicPrice(g)}</button>
             <button className="btn" disabled={busy || !ust.honor} onClick={() => setConfirm('gift')} data-tip={ust.honor ? '' : 'Слава ещё не открыта'}>Поднести в дар</button>

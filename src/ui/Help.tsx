@@ -21,7 +21,7 @@ function nextStep(g: NonNullable<ReturnType<typeof useStore.getState>['game']>):
   if (a.focus) return { sel: `[data-focus="${a.focus}"]`, text: a.text };
   if (g.omen && g.stats[g.omen.stat] < E.omenNeed(g)) { const f = ({ wealth: 'craft', honor: 'community', unity: 'hearth' } as const)[g.omen.stat]; if (E.unlockedFocus(g)[f]) return { sel: `[data-focus="${f}"]`, text: 'Скоро беда. Это занятие быстрее всего поможет к ней подготовиться.' }; }
   if (/изобрести/.test(a.text)) return { sel: '[data-tour="inv"]', text: a.text };
-  return { sel: '[data-tour="advance"]', text: a.quiet ? 'Всё готово. Можно прожить ход.' : a.text };
+  return { sel: '[data-tour="advance"]', text: a.quiet ? `Всё готово. Можно прожить ${E.yearsText(E.stepOf(g))}.` : a.text };
 }
 
 export function HelpMode() {
@@ -65,7 +65,7 @@ export function Guide() {
           {inGame && g && <button className="show" onClick={() => { useStore.getState().apply(E.restartTour, 'click'); useStore.getState().setHelp(true); close(); }}>Показать на экране</button>}</nav>
         <div className="guide-body" key={find ? 'find' : page.id}><h2>{find ? 'Найдено' : page.title}</h2><p className="lead">{find ? (items.length ? `Статей: ${items.length}` : 'Ничего не нашлось. Попробуйте другое слово.') : page.intro}</p>
           {items.map((e, i) => <article key={e.title + i} className={e.mark ? 'own' : ''}><h4>{e.title}{e.mark && <em>{e.mark}</em>}</h4><p>{e.text}</p>{e.chips && <div className="hints">{e.chips.map((c) => <span key={c.text} className={'hint ' + (c.good ? 'good' : 'bad')}>{c.text}</span>)}</div>}</article>)}
-          {!find && page.id === 'turn' && <ul className="controls"><li><b>Пробел</b> прожить ход</li><li><b>1–4</b> занятие</li><li><b>H</b> подсказки на экране</li><li><b>Колесо</b> ближе и дальше</li><li><b>T</b> древо</li><li><b>L</b> летопись</li><li><b>Esc</b> меню</li></ul>}
+          {!find && page.id === 'turn' && <ul className="controls"><li><b>Пробел</b> прожить годы</li><li><b>1–4</b> занятие</li><li><b>H</b> подсказки на экране</li><li><b>Колесо</b> ближе и дальше</li><li><b>T</b> древо</li><li><b>L</b> летопись</li><li><b>Esc</b> меню</li></ul>}
         </div>
       </div>
     </div>
