@@ -13,6 +13,18 @@ const LABEL: Record<ModKey, [string, boolean]> = {
 export const modHints = (m: Mod): { text: string; good: boolean }[] => (Object.entries(m) as [ModKey, number][]).map(([k, v]) => ({ text: `${LABEL[k][0]} ${v > 1 ? '+' : '−'}${Math.round(Math.abs(v - 1) * 100)}%`, good: v > 1 === LABEL[k][1] }));
 export const modText = (m: Mod) => modHints(m).map((h) => h.text).join(', ');
 
+// ───────── Oaths of an age: a burden the family takes by its own will when it enters a new age, for a prize at its end ─────────
+interface Oath { id: string; name: [string, string, string]; mod: Mod; noShop?: boolean }
+export const OATHS: Oath[] = [
+  { id: 'purse', name: ['Чужое не брать', 'Без милостей и даров', 'Без покупок'], mod: {}, noShop: true },
+  { id: 'table', name: ['Кормить всех', 'Открытый стол', 'Двери открыты'], mod: { upkeep: 1.25 } },
+  { id: 'storm', name: ['Не прятаться', 'Вызов судьбе', 'Без страховки'], mod: { crisis: 1.4 } },
+  { id: 'poor', name: ['Жить малым', 'Обет бедности', 'Скромная жизнь'], mod: { craft: 0.75 } },
+  { id: 'healer', name: ['Без знахаря', 'Без лекаря', 'Без врачей'], mod: { death: 1.25 } },
+];
+export const OATH = Object.fromEntries(OATHS.map((o) => [o.id, o])) as Record<string, Oath>;
+export const oathText = (o: Oath) => (o.noShop ? '«Влияние» закрыто' : modText(o.mod));
+
 // ───────── Laws: one of three random ones in every age, for good ─────────
 interface Law { id: string; name: string; say: string; mod: Mod }
 const law = (id: string, name: string, say: string, mod: Mod): Law => ({ id, name, say, mod });

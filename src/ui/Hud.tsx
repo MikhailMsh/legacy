@@ -173,7 +173,7 @@ export function Hud() {
 }
 /** What is coming, what is special about this turn, and what was promised. Every plate says in words what to do; a click explains it in full. */
 function Fate({ g }: { g: GameState }) {
-  const s = E.signView(g), v = E.vowView(g), o = g.omen;
+  const s = E.signView(g), v = E.vowView(g), o = g.omen, oath = E.oathView(g);
   const tell = (title: string, text: string, chips: { text: string; good: boolean }[]) => { audio.sfx('click'); useStore.setState({ story: { title, text, ids: [], chips } }); };
   const turns = (n: number) => E.yearsText(n * E.stepOf(g));
   return (
@@ -187,6 +187,7 @@ function Fate({ g }: { g: GameState }) {
         <Icon name="dice" size={18} /><small>Знамение на {E.yearsText(E.stepOf(g))}</small><b>{s.name}</b><span>{s.hints.map((h) => <em key={h.text} className={h.good ? 'up' : 'down'}>{h.text}</em>)}</span></button>}
       {v && <button data-tour="vow" className={'fate-chip vow' + (v.done ? ' ok' : '')} onClick={() => tell('Клятва предку', `${v.from} на смертном ложе просил${Object.values(g.characters).find((c) => E.known(c) === v.from || c.name === v.from)?.sex === 'f' ? 'а' : ''}: ${v.goal}. Вы поклялись.\n\nСколько осталось: ${turns(Math.max(1, v.left))}. Сделано: ${v.have} из ${v.need}.`, [{ text: 'Сдержать: Единство +12, Слава +12', good: true }, { text: 'Нарушить: Единство −10, Слава −8', good: false }])}>
         <Icon name="scroll" size={18} /><small>{v.done ? 'Клятва исполнена' : `Клятва, осталось: ${turns(Math.max(1, v.left))}`}</small><b>{v.goal[0].toUpperCase() + v.goal.slice(1)}</b><span>{v.done ? 'Награда придёт, когда пройдут эти годы' : `Сделано: ${v.have} из ${v.need}`}</span><i style={{ width: `${Math.min(100, (v.have / v.need) * 100)}%` }} /></button>}
+      {oath && <button className="fate-chip oath" onClick={() => tell('Испытание эпохи', `«${oath.name}». Вы взяли его сами и несёте до следующей эпохи.`, [{ text: oath.text, good: false }, { text: `В конце эпохи: реликвия и Слава +${E.OATH_HONOR}`, good: true }])}><Icon name="crown" size={18} /><small>Испытание эпохи</small><b>{oath.name}</b><span>{oath.text}</span></button>}
     </>
   );
 }

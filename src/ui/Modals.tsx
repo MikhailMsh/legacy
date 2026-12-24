@@ -138,8 +138,8 @@ function SuccessionCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 's
 
 function EraCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'era' }> }) {
   const apply = useStore((s) => s.apply);
-  const e = ERAS[p.to];
-  const newInv = INVENTIONS.filter((d) => d.era === p.to && !d.branch).slice(0, 3).map((d) => `${d.icon} ${d.name}`);
+  const e = ERAS[p.to], offer = E.oathOffer(g, p.to), now = E.oathView(g); const [oath, setOath] = useState<string | undefined>();
+  const newInv = INVENTIONS.filter((d) => d.era === p.to && !d.branch).slice(0, 3).map((d) => d.name);
   return (
     <div className="era-overlay" role="dialog" aria-label="Новая эпоха открыта">
       <div className="era-card compact" data-era={p.to}>
@@ -150,9 +150,14 @@ function EraCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'era' }> 
         <div className="era-new">
           <div><span>Впереди</span><b>{newInv.join(' · ')}</b></div>
         </div>
+        {now && <p className="oath-done">Испытание «{now.name}» пройдено. Награда ждёт за порогом.</p>}
+        {offer.length > 0 && <fieldset className="oaths"><legend>Испытание на всю эпоху, если хотите</legend>
+          <div>{offer.map((o) => <button key={o.id} aria-pressed={oath === o.id} className={'oath' + (oath === o.id ? ' on' : '')} onClick={() => setOath(oath === o.id ? undefined : o.id)}><b>{o.name}</b><small>{o.text}</small></button>)}</div>
+          <p>{oath ? 'Снять его до конца эпохи нельзя. ' : ''}Награда в конце эпохи: реликвия и Слава +{E.OATH_HONOR}</p>
+        </fieldset>}
         <div className="row-center">
           <button className="btn ghost big" onClick={() => apply((s) => E.declineEra(s), 'click')}>Пока остаться</button>
-          <button className="btn primary big" onClick={() => apply((s) => E.resolveEra(s), 'era')}>Да, перейти</button>
+          <button className="btn primary big" onClick={() => apply((s) => E.resolveEra(s, oath), 'era')}>{oath ? 'Перейти с испытанием' : 'Да, перейти'}</button>
         </div>
       </div>
     </div>

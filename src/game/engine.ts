@@ -1,7 +1,7 @@
 import { FUNNY_DEATHS } from './data/casus';
 import { OMEN_NAME, OMEN_NEED } from './data/omens';
 import { HOMES } from './data/homes';
-import { BETTER, LAW, LAW_TRIOS, LAW_TITLE, modHints, modText, QUIET_ENDS, SIGN, SIGNS, VOW_GOAL, VOW_LOSE, VOW_TIME, VOW_WIN, voiceOf, WORSE, type ModKey, type VowKind } from './data/fate';
+import { BETTER, OATH, OATHS, oathText, LAW, LAW_TRIOS, LAW_TITLE, modHints, modText, QUIET_ENDS, SIGN, SIGNS, VOW_GOAL, VOW_LOSE, VOW_TIME, VOW_WIN, voiceOf, WORSE, type ModKey, type VowKind } from './data/fate';
 import { DARE, JACKPOT, MEAGRE, NICK, TWIST } from './data/heroes';
 import type {
   Candidate, Character, Choice, Effect, FocusKind, GameEventDef, GameState, HeirloomId,
@@ -252,7 +252,18 @@ export function chooseFounder(prev: GameState, founderId: string): GameState {
 
 // ───────── Focus / turn ─────────
 /** Everything that bends the rules now: the laws of the family and the sign of this decade. */
-export function modOf(s: GameState, k: ModKey, sign = s.sign): number { let x = 1; for (const id of s.laws ?? []) x *= LAW[id]?.mod[k] ?? 1; if (s.home) x *= HOMES[s.home].mod[k] ?? 1; return x * (sign ? SIGN[sign]?.mod[k] ?? 1 : 1); }
+export function modOf(s: GameState, k: ModKey, sign = s.sign): number { let x = 1; for (const id of s.laws ?? []) x *= LAW[id]?.mod[k] ?? 1; if (s.oath) x *= OATH[s.oath.id]?.mod[k] ?? 1; if (s.home) x *= HOMES[s.home].mod[k] ?? 1; return x * (sign ? SIGN[sign]?.mod[k] ?? 1 : 1); }
+/** Three burdens to choose from at the gate of an age; the last age is a trial by itself. */
+export const OATH_HONOR = 15;
+const oathCard = (id: string, era: number) => ({ id, name: OATH[id].name[voiceOf(era)], text: oathText(OATH[id]) });
+export const oathOffer = (s: GameState, era: number) => (era < 1 || era > 5 ? [] : [0, 1, 2].map((k) => oathCard(OATHS[(s.year + era + k * 2) % OATHS.length].id, era)));
+export const oathView = (s: GameState) => (s.oath && OATH[s.oath.id] ? oathCard(s.oath.id, s.era) : undefined);
+/** The age is over and the burden was carried: a relic for the shelf and honour. */
+function payOath(s: GameState) {
+  const o = oathView(s); if (!o) return; s.oath = undefined; s.oathsKept = (s.oathsKept ?? 0) + 1; addStat(s, 'honor', OATH_HONOR, `Испытание: ${o.name}`);
+  const free = unownedRelics(s); let won = ''; if (free.length) { const rid = pick(s, free); s.heirlooms.push({ id: rid, year: s.year, era: s.era, by: head(s).name }); won = ` На полке новая реликвия: «${HEIRLOOMS[rid].name}».`; }
+  log(s, `Испытание «${o.name}» пройдено.${won}`, 'era');
+}
 export const lawList = (s: GameState) => (s.laws ?? []).filter((id) => LAW[id]).map((id) => ({ era: +id.split(':')[0], name: LAW[id].name, text: modText(LAW[id].mod) }));
 export function signView(s: GameState) { const x = s.sign ? SIGN[s.sign] : undefined; const v = voiceOf(s.era); return x ? { id: x.id, name: x.name[v], say: x.say[v], good: x.good, hints: modHints(x.mod), text: modText(x.mod) } : null; }
 /** The same work turn after turn brings less: people tire, game leaves, ideas run dry. */
@@ -983,18 +994,20 @@ export function resolveSuccession(prev: GameState, heirId: string, testament: Te
   return s;
 }
 
-export function resolveEra(prev: GameState): GameState {
+export function resolveEra(prev: GameState, oath?: string): GameState {
   const top = prev.queue[0];
   if (!top || top.kind !== 'era' || !eraStatus(prev).ready) return prev;
   const s = structuredClone(prev);
   s.queue.shift();
   const key = KEY_INVENTION(top.from);
   if (!s.discoveries.some((d) => d.name === key.name)) s.discoveries.push({ name: key.name, by: 'другие народы', year: s.year, era: top.from });
+  payOath(s); const mine = oathOffer(s, top.to).find((o) => o.id === oath);
   s.era = top.to;
   s.turnsInEra = 0;
   s.eraReady = false;
   log(s, `Род вошёл в новую эпоху: «${ERAS[s.era].name}». Дом изменился вместе с миром; семья, реликвии и изобретения остались с ней.`, 'era');
   if (s.era >= 4 && !s.surname) { chooseSurname(s); log(s, `${s.surnameWhy} Теперь это ${familyTitle(s).toLowerCase()}.`, 'era'); }
+  if (mine) { s.oath = { id: mine.id, era: s.era }; log(s, `Род взял испытание: «${mine.name}» (${mine.text}).`, 'era'); }
   askHome(s); askLaw(s); s.sign = undefined;
   return s;
 }
@@ -1454,6 +1467,7 @@ export function canBuy(s: GameState, it: ShopItem): string | null {
   if (s.phase !== 'play') return 'Сейчас не время';
   if (it.eras && !it.eras.includes(s.era)) return 'Не в эту эпоху';
   if (!unlockedStats(s)[it.stat]) return `«${STAT_NAMES[it.stat]}» ещё не открыт`;
+  if (s.oath && OATH[s.oath.id]?.noShop) return 'Род взял испытание: в эту эпоху ничего не покупать';
   if (s.bought?.includes(it.id)) return 'Уже сделано в эти годы';
   const cost = priceOf(s, it);
   if (s.stats[it.stat] < cost) return `Нужно ${cost} (${STAT_NAMES[it.stat].toLowerCase()})`;
@@ -1595,7 +1609,7 @@ export function wage(prev: GameState, id: WarOption['id']): GameState {
     if (s.collapses >= 2) { s.phase = 'ending'; s.ending = { kind: 'ashes', era: s.era, year: s.year }; s.queue = []; }
     const dead: string[] = [];
     for (const c of living(s)) if (c.id !== s.headId && rand(s) < 0.45) { killCharacter(s, c, c.sex === 'm' ? 'погиб в ядерной зиме' : 'погибла в ядерной зиме'); dead.push(c.name); }
-    s.era = 0; s.turnsInEra = 0; s.eraReady = false;
+    s.oath = undefined; s.era = 0; s.turnsInEra = 0; s.eraReady = false;
     s.world = { known: [], news: [{ year: s.year, era: 0, text: 'Города погасли. Мир снова живёт у костров.' }] };
     withSrc('Ядерная зима', () => addStat(s, 'wealth', Math.min(0, 12 - s.stats.wealth))); s.stats.honor = 0; addStat(s, 'unity', -15);
     s.heirlooms = s.heirlooms.filter(() => rand(s) < 0.5);

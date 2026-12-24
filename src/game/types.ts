@@ -140,6 +140,8 @@ export interface GameState {
   /** A promise to a dying head: what, how much, by which turn, and where the count began. */
   vow?: { kind: 'trips' | 'kids' | 'invent' | 'honor' | 'wealth' | 'unity' | 'house'; need: number; due: number; from: string; base: number };
   vowsKept?: number;
+  oath?: { id: string; era: number }; // the burden taken for this age (see OATHS)
+  oathsKept?: number;
   willOf?: string;
   willSex?: Sex;
   trips?: number;

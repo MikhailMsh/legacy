@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import * as E from './engine';
 import { EVENT_MAP } from './data/events';
 import { LAWS, LAW_TRIOS, SIGNS, WILL_EVENTS } from './data/fate';
+import { INVENTIONS } from './data/inventions';
 import { NAMES } from './data/core';
 import type { GameState } from './types';
 const begin = (seed = 5): GameState => { const s = E.createGame(seed, 'С'); let g = E.chooseFounder(s, Object.keys(s.characters)[0]); g = E.resolveEvent(g, 0); g.characters[g.headId].birthYear = 35; return { ...g, queue: [], turn: 6, year: 60, flags: { ...g.flags, lore: true, community: true, noTutorial: true }, stats: { wealth: 80, knowledge: 20, honor: 20, unity: 55 } }; };
@@ -57,5 +58,19 @@ describe('bynames', () => {
     expect(E.fillText(s, '{actor} встал. {actor} пошёл.', c.id)).toBe(`${c.name} Бесстрашный встал. ${c.name} пошёл.`);
     const t = E.migrate(structuredClone(s)); expect(t.characters[c.id].nick).toBe('Бесстрашный');
     E.killCharacter(s, c, 'старость'); expect(s.chronicle.slice(-3).map((x) => x.text).join()).toContain(`${c.name} Бесстрашный`);
+  });
+});
+describe('испытания эпохи', () => {
+  const gate = (era = 1) => { const s = begin(); return { ...s, era, turnsInEra: 20, eraReady: true, inventions: INVENTIONS.filter((d) => d.era === era).map((d) => ({ id: d.id, year: 0, era, by: 'x', gen: 0 })), queue: [{ kind: 'era', from: era, to: era + 1 }] } as GameState; };
+  it('берут по желанию, несут всю эпоху и получают реликвию', () => {
+    const s = gate(), ids = E.oathOffer(s, 2).map((o) => o.id); expect(new Set(ids).size).toBe(3);
+    expect(E.resolveEra(s).oath).toBeUndefined(); expect(E.resolveEra(s, 'чужое').oath).toBeUndefined();
+    const a = E.resolveEra(s, ids[0]); expect(a.era).toBe(2); expect(a.oath).toEqual({ id: ids[0], era: 2 });
+    const b = E.resolveEra({ ...gate(2), oath: a.oath }); expect(b.era).toBe(3); expect(b.oath).toBeUndefined(); expect(b.oathsKept).toBe(1);
+    expect(b.heirlooms.length).toBe(s.heirlooms.length + 1); expect(b.stats.honor).toBeGreaterThan(20);
+  });
+  it('каждое испытание правда мешает', () => {
+    const s = { ...begin(), era: 3 }; expect(E.modOf({ ...s, oath: { id: 'table', era: 3 } }, 'upkeep')).toBeCloseTo(E.modOf(s, 'upkeep') * 1.25); expect(E.modOf({ ...s, oath: { id: 'storm', era: 3 } }, 'crisis')).toBeCloseTo(E.modOf(s, 'crisis') * 1.4);
+    const rich = { ...s, stats: { wealth: 999, knowledge: 99, honor: 999, unity: 60 } }, it0 = E.SHOP.find((i) => !E.canBuy(rich, i))!; expect(E.canBuy({ ...rich, oath: { id: 'purse', era: 3 } }, it0)).toBeTruthy();
   });
 });
