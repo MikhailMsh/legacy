@@ -142,6 +142,10 @@ export interface GameState {
   vowsKept?: number;
   oath?: { id: string; era: number }; // the burden taken for this age (see OATHS)
   oathsKept?: number;
+  gifts?: { ids: [string, string]; head: string }; // two ancestors behind the family, chosen once by every head
+  giftYears?: Record<string, number>;
+  wish?: { who: string; id: string }; // an idea of a relative waiting for an answer
+  wishSeen?: string[];
   willOf?: string;
   willSex?: Sex;
   trips?: number;

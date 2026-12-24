@@ -14,6 +14,8 @@ import {
 import { EVENTS, EVENT_MAP, eventDef } from './data/events';
 import { ERA_DANGER, FIND, FINDS, LANDS, WEATHER, type Find, type FindChoice, type Weather } from './data/places';
 import { needsMet } from './needs';
+import { WISHES } from './data/wishes';
+import { VIRTUE, VIRTUE_OF, pairOf, type Virtue } from './data/gifts';
 import { INV, INVENTIONS, KEY_INVENTION, PREP_INVENTIONS, effectText, type InventionDef, type InventionEffect } from './data/inventions';
 
 export const SAVE_VERSION = 1;
@@ -252,7 +254,7 @@ export function chooseFounder(prev: GameState, founderId: string): GameState {
 
 // ───────── Focus / turn ─────────
 /** Everything that bends the rules now: the laws of the family and the sign of this decade. */
-export function modOf(s: GameState, k: ModKey, sign = s.sign): number { let x = 1; for (const id of s.laws ?? []) x *= LAW[id]?.mod[k] ?? 1; if (s.oath) x *= OATH[s.oath.id]?.mod[k] ?? 1; if (s.home) x *= HOMES[s.home].mod[k] ?? 1; return x * (sign ? SIGN[sign]?.mod[k] ?? 1 : 1); }
+export function modOf(s: GameState, k: ModKey, sign = s.sign): number { let x = 1; for (const id of s.laws ?? []) x *= LAW[id]?.mod[k] ?? 1; if (s.oath) x *= OATH[s.oath.id]?.mod[k] ?? 1; if (s.gifts) x *= giftPair(s)?.mod[k] ?? 1; if (s.home) x *= HOMES[s.home].mod[k] ?? 1; return x * (sign ? SIGN[sign]?.mod[k] ?? 1 : 1); }
 /** Three burdens to choose from at the gate of an age; the last age is a trial by itself. */
 export const OATH_HONOR = 15;
 const oathCard = (id: string, era: number) => ({ id, name: OATH[id].name[voiceOf(era)], text: oathText(OATH[id]) });
@@ -263,6 +265,44 @@ function payOath(s: GameState) {
   const o = oathView(s); if (!o) return; s.oath = undefined; s.oathsKept = (s.oathsKept ?? 0) + 1; addStat(s, 'honor', OATH_HONOR, `Испытание: ${o.name}`);
   const free = unownedRelics(s); let won = ''; if (free.length) { const rid = pick(s, free); s.heirlooms.push({ id: rid, year: s.year, era: s.era, by: head(s).name }); won = ` На полке новая реликвия: «${HEIRLOOMS[rid].name}».`; }
   log(s, `Испытание «${o.name}» пройдено.${won}`, 'era');
+}
+// ───────── Gifts of the ancestors: two of the dead stand behind the family, and together their characters make a new strength ─────────
+export interface Ancestor { c: Character; virtue: Virtue; served: number; story: string[]; more: number }
+/** Heads of the past and everyone who won a byname. */
+export function ancestors(s: GameState): Ancestor[] {
+  return Object.values(s.characters).filter((c) => c.status === 'dead' && c.id !== s.headId && (c.wasHead || c.nick)).flatMap((c) => {
+    const t = c.traits.find((x) => VIRTUE_OF[x]); if (!t) return [];
+    const served = s.giftYears?.[c.id] ?? 0, open = 2 + Math.floor(served / 20); // the longer he helps, the more of his life is told
+    return [{ c, virtue: VIRTUE_OF[t]!, served, story: c.notes.slice(0, open).map((n) => `${n.year} год. ${n.text}`), more: Math.max(0, c.notes.length - open) }];
+  });
+}
+export function giftPair(s: GameState, ids = s.gifts?.ids) {
+  if (!ids) return undefined; const [a, b] = ids.map((id) => s.characters[id]?.traits.map((t) => VIRTUE_OF[t]).find(Boolean)); return a && b ? pairOf(a, b) : undefined;
+}
+export const giftView = (s: GameState, ids = s.gifts?.ids) => { const p = giftPair(s, ids); return p ? { name: p.name, text: modText(p.mod), hints: modHints(p.mod) } : undefined; };
+/** The choice is made once by every head of the family. */
+export const giftOpen = (s: GameState) => s.gifts?.head !== s.headId && ancestors(s).length >= 2;
+export function chooseGifts(prev: GameState, ids: [string, string]): GameState {
+  if (!giftOpen(prev) || ids[0] === ids[1] || !ids.every((id) => ancestors(prev).some((a) => a.c.id === id))) return prev;
+  const s = structuredClone(prev); s.gifts = { ids, head: s.headId }; const v = giftView(s)!;
+  log(s, `За родом встали ${ids.map((id) => known(s.characters[id])).join(' и ')}: «${v.name}» (${v.text}).`, 'head'); return s;
+}
+
+// ───────── Ideas of the family: somebody wants something of his own ─────────
+export const wishView = (s: GameState) => { const w = s.wish && WISHES.find((x) => x.id === s.wish!.id), c = s.wish && s.characters[s.wish.who]; return w && c?.status === 'alive' ? { who: c, title: w.title[voiceOf(s.era)] } : undefined; };
+export function openWish(prev: GameState): GameState {
+  if (prev.phase !== 'play' || prev.queue.length || !wishView(prev)) return prev;
+  const s = structuredClone(prev), w = s.wish!; s.wish = undefined; s.queue.push({ kind: 'event', eventId: `wish_${w.id}_${voiceOf(s.era)}`, actorId: w.who }); return s;
+}
+/** An idea nobody listened to turns into an offence. */
+function wishMissed(s: GameState, lines: string[]) {
+  const w = wishView(s); s.wish = undefined; if (!w) return; w.who.loyalty = clamp(w.who.loyalty - 6, -100, 100); lines.push(`${w.who.name} в обиде: затею «${w.title}» никто не услышал.`);
+}
+function wishTick(s: GameState) {
+  if (s.phase !== 'play' || rand(s) > 0.6) return; const seen = s.wishSeen ?? [];
+  const all = living(s).filter((c) => c.id !== s.headId && ageOf(s, c) >= 14 && ageOf(s, c) < 75).flatMap((c) => WISHES.filter((w) => c.traits.includes(w.trait) && !seen.includes(w.id)).map((w) => ({ who: c.id, id: w.id })));
+  if (!all.length) { if (seen.length > 5) s.wishSeen = seen.slice(-5); return; }
+  s.wish = pick(s, all); s.wishSeen = [...seen, s.wish.id];
 }
 export const lawList = (s: GameState) => (s.laws ?? []).filter((id) => LAW[id]).map((id) => ({ era: +id.split(':')[0], name: LAW[id].name, text: modText(LAW[id].mod) }));
 export function signView(s: GameState) { const x = s.sign ? SIGN[s.sign] : undefined; const v = voiceOf(s.era); return x ? { id: x.id, name: x.name[v], say: x.say[v], good: x.good, hints: modHints(x.mod), text: modText(x.mod) } : null; }
@@ -280,7 +320,7 @@ export function focusGain(s: GameState, focus: FocusKind): { stat: StatKey; amou
     const n = c.traits.filter((t) => TRAITS[t].focus === focus).length;
     if (n) { bonus += 2 * n; helpers.push(c.name); }
   }
-  const base = stat === 'knowledge' ? 5 : stat === 'honor' ? 5 : stat === 'unity' ? 6 : 8;
+  const base = stat === 'knowledge' ? 5 : stat === 'honor' ? 5 : stat === 'unity' ? 6 : 7;
   const workers = Math.min(adults.length, 10);
   const amount = Math.round((base + Math.min(bonus * 0.75, 8) + (stat === 'wealth' ? Math.round(workers) : 0) + invGain(s, focus)) * diff(s).gain * flowOf(s) * (stepOf(s) === 1 ? 1.12 : 1) * modOf(s, focus) * (1 - tired(s, focus)));
   return { stat, amount, helpers };
@@ -297,15 +337,17 @@ export function gainWhy(s: GameState, f: FocusKind): string {
   return bits.join(' ');
 }
 const DIFF = {
-  easy: { death: 0.5, upkeep: 0.7, gain: 1.3, risk: 0.5, crisis: 0.5, birth: 1, spread: 0.4, mercy: true },
-  normal: { death: 1, upkeep: 1.08, gain: 1, risk: 1.12, crisis: 1.08, birth: 1, spread: 0.55, mercy: true },
-  hard: { death: 1.3, upkeep: 1.35, gain: 0.85, risk: 1.3, crisis: 1.5, birth: 0.9, spread: 0.2, mercy: false },
+  easy: { death: 0.5, upkeep: 0.8, gain: 1.3, risk: 0.5, crisis: 0.5, birth: 1, spread: 0.4, mercy: true },
+  normal: { death: 1, upkeep: 1, gain: 1, risk: 1.12, crisis: 1.08, birth: 1, spread: 0.55, mercy: true },
+  hard: { death: 1.3, upkeep: 1.2, gain: 0.85, risk: 1.3, crisis: 1.5, birth: 0.9, spread: 0.2, mercy: false },
 } as const;
 export const diff = (s: GameState) => DIFF[s.difficulty ?? 'normal'];
 
+/** Everyone eats one, big and small (one for two when a turn is a single year); the house itself asks for more with every age. */
+export const mouthOf = (s: GameState) => (stepOf(s) === 1 ? 0.5 : 1);
 export function upkeep(s: GameState) {
   const n = living(s).length;
-  return Math.round(n * 1.2 * (1 + s.era * 0.07) * diff(s).upkeep * invMult(s, 'upkeep') * (1 - 0.08 * houseLevel(s)) * flowOf(s) * modOf(s, 'upkeep'));
+  return Math.round((n * mouthOf(s) + s.era * flowOf(s)) * diff(s).upkeep * invMult(s, 'upkeep') * (1 - 0.08 * houseLevel(s)) * modOf(s, 'upkeep'));
 }
 
 export function canAdvance(s: GameState) {
@@ -469,6 +511,7 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   if (s.boons) s.boons.healer = false;
   s.lastResult = undefined;
   const lines: string[] = [];
+  wishMissed(s, lines); if (s.gifts) for (const id of s.gifts.ids) (s.giftYears ??= {})[id] = (s.giftYears[id] ?? 0) + stepOf(s);
   const carried = s.ledger ?? [];
   s.ledger = [];
   const startWealth = s.stats.wealth;
@@ -533,9 +576,10 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   // 4. Births
   const crowd = living(s).filter((c) => ageOf(s, c) < 60).length; // grandparents never stop children from being born
   for (const m of fertileCouples(s)) {
-    let p = 0.7 * (0.7 + s.stats.unity / 200) * diff(s).birth * invMult(s, 'birth') * modOf(s, 'birth');
+    let p = 0.55 * (0.7 + s.stats.unity / 200) * diff(s).birth * invMult(s, 'birth') * modOf(s, 'birth');
     if (livingBlood(s).length <= 5) p *= 2;
     if (livingBlood(s).length <= 1) p = Math.max(p, 0.85); // the founder's line must get its chance
+    if (crowd >= 7) p *= 0.6;
     if (crowd >= 10) p *= 0.5;
     if (crowd >= 13) p = 0;
     // one roll per five years, so families grow as fast as before
@@ -596,7 +640,7 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   const ev = fun ? fun : ((crisis || s.queue.some((q) => q.kind === 'event')) && rand(s) < 0.5) || (s.turn > 5 && rand(s) < 1.1 - pace(s).ev) ? null : pickEvent(s);
   if (ev) s.queue.push(ev);
   for (let k = 0; k < stepOf(s) / 5; k++) { const mar = stepOf(s) === 1 && livingBlood(s).length > 1 && rand(s) > 0.3 ? null : pickMarriage(s); if (mar) s.queue.push(mar); }
-  signTick(s);
+  signTick(s); wishTick(s);
   s.lastLedger = { items: s.ledger, carried, start: startWealth - carried.reduce((a, x) => a + x.v, 0), end: s.stats.wealth };
   s.ledger = [];
   return s;
@@ -785,7 +829,7 @@ export function effectHints(ch: Choice, s?: GameState): { text: string; good: bo
     else if (e.t === 'home') out.push(...modHints(HOMES[e.id].mod));
     else if (e.t === 'law') out.push(...modHints(LAW[e.id].mod));
     else if (e.t === 'vow') { const v = s ? makeVow(s, e.id) : null; out.push({ text: v ? `Надо ${VOW_GOAL[e.id](v.need)}, срок ${yearsText((v.due - s!.turn) * stepOf(s!))}` : 'Клятва', good: true }, { text: 'Исполнить: +Единство, Слава, Достаток', good: true }, { text: 'Нарушить: −Единство, Слава', good: false }); }
-    else if (e.t === 'stake') out.push(e.mult > 1 ? { text: `Весь достаток ×${String(e.mult).replace('.', ',')}`, good: true } : { text: e.mult === 0 ? 'Сгорит всё' : `Уйдёт ${Math.round((1 - e.mult) * 100)}% достатка`, good: false });
+    else if (e.t === 'stake') out.push(e.mult > 1 ? { text: `Весь достаток +${Math.round((e.mult - 1) * 100)}%`, good: true } : { text: e.mult === 0 ? 'Сгорит всё' : `Уйдёт ${Math.round((1 - e.mult) * 100)}% достатка`, good: false });
     else if (e.t === 'repay') out.push({ text: `Долг ×${e.mult}`, good: true });
     else if (e.t === 'heirloom') out.push({ text: 'Реликвия', good: true });
     else if (e.t === 'tradition') out.push({ text: 'Традиция', good: true });

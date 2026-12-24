@@ -450,7 +450,7 @@ export function PlaceHud() {
                 return (
                   <button key={i} className="find-choice" disabled={short} data-tip={o.helps.join(' · ') || undefined} onClick={() => decide(f.id, i)}>
                     <b>{c.label}</b>
-                    <span className="gains">{chip(o.cost, -1)}{chip(o.eff)}{c.stake && <span className="gain up"><StatIcon k="wealth" size={15} />весь достаток ×{String(c.stake).replace('.', ',')}</span>}{c.relic && <span className="gain up">реликвия</span>}{short && <span className="gain down">не хватает достатка</span>}</span>
+                    <span className="gains">{chip(o.cost, -1)}{chip(o.eff)}{c.stake && <span className="gain up"><StatIcon k="wealth" size={15} />весь достаток +{Math.round((c.stake - 1) * 100)}%</span>}{c.relic && <span className="gain up">реликвия</span>}{short && <span className="gain down">не хватает достатка</span>}</span>
                     {c.risk ? <span className={'risk ' + (v.weather === 'fog' ? 'mid' : lvl)}><i style={{ width: v.weather === 'fog' ? '50%' : `${Math.round(o.p * 100)}%` }} /><em>{v.weather === 'fog' ? 'риск не виден' : `риск ${Math.round(o.p * 100)}%`} · {c.stake ? 'сгорит всё' : HARM[c.risk.harm]}</em></span> : <span className="risk none"><em>безопасно, но добыча бывает разной</em></span>}
                   </button>
                 );
