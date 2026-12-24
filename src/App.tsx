@@ -4,7 +4,7 @@ import { World } from './scene/World';
 import { TitleScene } from './scene/Title';
 import { Hud, MuteButton } from './ui/Hud';
 import { LossCard, QueueModal, StoryCard, TimeWarp, TipCard, TravelCard, PlaceHud, Veil, Outfit, NameCard } from './ui/Modals';
-import { About, Chronicle, Ending, FamilyTree, HowTo, MainMenu, NewGame, Pause, Settings, Runs, Credits } from './ui/Screens';
+import { About, Chronicle, Ending, FamilyTree, MainMenu, NewGame, Pause, Settings, Runs, Credits } from './ui/Screens';
 import { Passing } from './ui/Passing';
 import { FOCUS_ORDER } from './game/data/core';
 import { audio } from './audio/audio';
@@ -53,6 +53,7 @@ function Tooltip() {
   return <div ref={box} className="tooltip" role="tooltip">{tip.text}</div>;
 }
 
+import { Guide, HelpMode } from './ui/Help';
 export default function App() {
   const loading = useStore((s) => s.loading);
   const screen = useStore((s) => s.screen);
@@ -79,12 +80,13 @@ export default function App() {
       if (s.screen !== 'game' || !s.game) return;
       if (e.key === 'Escape') {
         // Esc always takes one step out to the game itself, never back through a chain of windows
-        if (s.story) s.closeStory(); else if (s.losses.length) s.closeLosses(); else if (s.overlay) s.setOverlay(null);
+        if (s.story) s.closeStory(); else if (s.losses.length) s.closeLosses(); else if (s.overlay) s.setOverlay(null); else if (s.help) s.setHelp(false);
         else if (s.inv || s.shop || s.shelf || s.relic || s.selectedId) s.closeAll();
         else if (!s.spot && s.outcome < 0) s.setOverlay('pause');
         return;
       }
       if (e.code === 'Space' && (s.story || s.losses.length)) { e.preventDefault(); if (s.story) s.closeStory(); else s.closeLosses(); return; }
+      if (['h', 'H', 'р', 'Р', '?'].includes(e.key) && !s.overlay) { s.setHelp(!s.help); return; }
       if (s.overlay || s.game.phase !== 'play') return;
       if (e.code === 'Space') { e.preventDefault(); s.advance(); }
       else if (e.key === 't' || e.key === 'T' || e.key === 'е' || e.key === 'Е') s.setOverlay('tree');
@@ -94,6 +96,7 @@ export default function App() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
+  const help = useStore((s) => s.help);
 
   const inGame = screen === 'game' && !!game;
   const ended = inGame && game!.phase === 'ending';
@@ -121,7 +124,8 @@ export default function App() {
       {inGame && <PlaceHud />}
       {inGame && <Passing />}
       <Veil />
-      {overlay === 'howto' && <HowTo />}
+      {overlay === 'howto' && <Guide />}
+      {inGame && !ended && help && !overlay && !passing && <HelpMode />}
       <TimeWarp />
       {!(inGame && !ended) && <MuteButton floating />}
       {toast && <div className="toast">{toast}</div>}

@@ -83,6 +83,8 @@ export async function dress(inst: THREE.Object3D, g: Gear, era = 0): Promise<THR
 
 /** Work is done with a tool, a walk with one's own thing, and everything else with empty hands. */
 const TOOL: Record<string, string> = { Chopping: 'axe_1handed', Hammering: 'mallet', Pickaxing: 'pickaxe', Sawing: 'saw', Digging: 'shovel' };
+/** The tools people work with in an age (see WORK in Character.tsx): the loader keeps them in the file of that age. */
+export const TOOL_OF_ERA = (era: number) => [['axe_1handed'], ['shovel'], ['mallet'], ['mallet', 'saw'], ['mallet'], [], []][era];
 const OWN = /^(Idle|Walking|Running)/;
 export function holdFor(h: { own: THREE.Object3D | null; tools: Map<string, THREE.Object3D | null>; inst: THREE.Object3D }, clip: string) {
   const tool = TOOL[clip]; if (h.own) h.own.visible = OWN.test(clip); for (const [k, o] of h.tools) if (o) o.visible = k === tool;

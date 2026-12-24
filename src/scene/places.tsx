@@ -3,6 +3,7 @@ import { Html } from '@react-three/drei';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
+import { known } from '../game/engine';
 import { dress } from './gear';
 import { useStore } from '../store';
 import { FIND, LANDS, type Find } from '../game/data/places';
@@ -237,7 +238,7 @@ function Traveller({ c, age, era, i, lead, onPick }: { c: Character; age: number
       <mesh visible={false} position={[0, H / 2, 0]}><cylinderGeometry args={[0.55, 0.55, H, 8]} /></mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.025, 0]} material={mat('#000000', { basic: true, opacity: 0.25 })}><circleGeometry args={[0.4, 18]} /></mesh>
       <group ref={holder} />
-      <Html position={[0, H + 0.35, 0]} center zIndexRange={[6, 5]} style={{ pointerEvents: 'none' }}><div className={'walker-tag' + (lead ? ' lead' : '') + (hover ? ' on' : '')}>{c.name}</div></Html>
+      <Html position={[0, H + 0.35, 0]} center zIndexRange={[6, 5]} style={{ pointerEvents: 'none' }}><div className={'walker-tag' + (lead ? ' lead' : '') + (hover ? ' on' : '')}>{known(c)}</div></Html>
     </group>
   );
 }

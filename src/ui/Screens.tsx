@@ -26,7 +26,7 @@ export function MainMenu() {
         <nav className="menu-links">
           {loadRuns().length > 0 && <button onClick={() => { audio.init(); s.setOverlay('runs'); }}>Летопись родов</button>}
           <button onClick={() => { audio.init(); s.setOverlay('settings'); }}>Настройки</button>
-          <button onClick={() => { audio.init(); s.setOverlay('howto'); }}>Как играть</button>
+          <button onClick={() => { audio.init(); s.setOverlay('howto'); }}>Энциклопедия</button>
           <button onClick={() => { audio.init(); s.setOverlay('about'); }}>Об игре</button>
           <button onClick={() => { audio.init(); s.setOverlay('credits'); }}>Авторы</button>
         </nav>
@@ -95,26 +95,6 @@ export function NewGame() {
 }
 
 // ───────── Intro / onboarding ─────────
-/** The rules on one page. The words are the same as in the hints on the screen, because they are the very same words. */
-export function HowTo() {
-  const s = useStore();
-  return (
-    <div className="modal-wrap dim">
-      <div className="modal howto">
-        <h2>Как играть</h2>
-        <div className="howto-grid">
-          {E.HOW_TO.map(([title, ids]) => <section key={title}><h3>{title}</h3>{ids.map((id) => <p key={id}><b>{E.TIPS[id].title}</b>{E.TIPS[id].text}</p>)}</section>)}
-        </div>
-        <ul className="controls"><li><b>Пробел</b> прожить ход</li><li><b>1–4</b> занятие</li><li><b>Колесо</b> ближе и дальше</li><li><b>T</b> древо</li><li><b>L</b> летопись</li><li><b>Esc</b> меню</li></ul>
-        <div className="row-end">
-          {s.game && s.screen === 'game' && <button className="btn ghost" onClick={() => { s.apply(E.restartTour, 'click'); s.setOverlay(null); }}>Показать подсказки заново</button>}
-          <button className="btn primary" onClick={() => s.setOverlay(null)}>Понятно</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ───────── Family tree ─────────
 interface Node { c: Character; x: number; y: number }
 function layoutTree(g: GameState) {
@@ -185,7 +165,7 @@ export function FamilyTree() {
                 <g key={c.id} transform={`translate(${n.x},${n.y})`} className={'tn ' + c.status + (headSet.has(c.id) ? ' wasHead' : '') + (sel === c.id ? ' sel' : '')} onClick={() => { audio.sfx('click'); setSel(c.id); }}>
                   <rect x={-62} y={-34} width={124} height={68} rx={10} />
                   <foreignObject x={-58} y={-26} width={40} height={40}><Portrait c={c} age={a} era={Math.min(g.era, 6)} size={38} dead={c.status === 'dead'} /></foreignObject>
-                  <text x={-14} y={-8} className="tn-name">{c.name}{c.status === 'dead' ? ' †' : ''}</text>
+                  <text x={-14} y={-8} className="tn-name">{E.known(c)}{c.status === 'dead' ? ' †' : ''}</text>
                   <text x={-14} y={10} className="tn-sub">{c.status === 'left' ? 'ветвь' : c.status === 'dead' ? `${a} ${ageWord(a)}` : `${a} ${ageWord(a)}`}</text>
                   {headSet.has(c.id) && <text x={-14} y={26} className="tn-head">глава {g.heads.indexOf(c.id) + 1}</text>}
                 </g>
@@ -235,7 +215,7 @@ export function Chronicle() {
           <h3>Традиции</h3>
           {g.traditions.length ? g.traditions.map((t) => <div key={t} className="relic-row"><b>{TRADITIONS[t].name}</b><span>{TRADITIONS[t].desc}</span></div>) : <p className="muted small">Пока нет.</p>}
           <h3>Главы рода</h3>
-          <ol className="heads">{g.heads.map((id) => <li key={id}>{g.characters[id].name}</li>)}</ol>
+          <ol className="heads">{g.heads.map((id) => <li key={id}>{E.known(g.characters[id])}</li>)}</ol>
         </div>
       </div>
     </div>
@@ -255,7 +235,7 @@ export function Pause() {
           <button className="btn" onClick={() => s.manualSave()}><Icon name="save" size={16} /> Сохранить</button>
           <button className="btn" onClick={() => { s.continueGame(); s.showToast('Загружено последнее сохранение'); }}>Загрузить сохранение</button>
           <button className="btn" onClick={() => s.setOverlay('settings')}>Настройки</button>
-          <button className="btn" onClick={() => s.setOverlay('howto')}>Как играть</button>
+          <button className="btn" onClick={() => s.setOverlay('howto')}>Энциклопедия</button>
           <button className="btn" onClick={() => s.setOverlay('runs')}>Летопись родов</button>
           <button className="btn" onClick={() => s.setOverlay('credits')}>Авторы</button>
           {!confirm ? <button className="btn ghost" onClick={() => setConfirm(true)}>Выйти в главное меню</button>
@@ -302,7 +282,7 @@ export function About() {
       <div className="modal">
         <h2>Об игре</h2>
         <p className="story">LEGACY — игра о роде, проходящем через семь эпох: каменный век, первые поселения, древний мир, средневековье, индустриальную эпоху, новое время и будущее.</p>
-        <button className="btn" onClick={() => s.setOverlay('howto')}>Как играть</button>
+        <button className="btn" onClick={() => s.setOverlay('howto')}>Энциклопедия</button>
         <div className="row-end"><button className="btn primary" onClick={() => s.setOverlay(null)}>Закрыть</button></div>
       </div>
     </div>

@@ -8,13 +8,14 @@ import { OBJ_EARLY } from '../src/game/data/places-early';
 import { OBJ_LATE } from '../src/game/data/places-late';
 import { OBJ_LIVE, LIVE_TWIN } from '../src/game/data/places-live';
 import { EARNED, BUILD } from '../src/scene/earned';
+import { TOOL_OF_ERA, WEAR } from '../src/scene/gear';
 
 const names = fs.readdirSync('src/assets/props').filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4));
 const used = new Map(names.map((n) => [n, new Set()]));
 /** Every name met in a piece of data or code belongs to that age. */
 const mark = (text, era) => { for (const [, n] of text.matchAll(/['"`]([A-Za-z0-9_]+)['"`]/g)) used.get(n)?.add(era); };
 const data = (v, era) => mark(JSON.stringify(v ?? null), era);
-for (let e = 0; e < 7; e++) { data(LANDS[e], e); data(OBJ_EARLY[e], e); data(OBJ_LATE[e - 4], e); data(OBJ_LIVE[e], e); data(EARNED[e], e); data(BUILD[e], e); }
+for (let e = 0; e < 7; e++) { data(LANDS[e], e); data(OBJ_EARLY[e], e); data(OBJ_LATE[e - 4], e); data(OBJ_LIVE[e], e); data(EARNED[e], e); data(BUILD[e], e); data(WEAR[e], e); data(TOOL_OF_ERA(e), e); }
 for (const [k, v] of Object.entries(LIVE_TWIN)) data(v, +k.split(':')[0]);
 
 /** Cuts the block that starts with `head` and ends at the first closing line `tail`; marks it for `era`. */
@@ -29,7 +30,7 @@ for (const f of fs.readdirSync('src', { recursive: true })) {
   if (!/\.tsx?$/.test(f) || /test/.test(f)) continue;
   const file = f.split(path.sep).join('/'); let src = fs.readFileSync(path.join('src', f), 'utf8');
   // the finds are marked by age above; the shelf, the heirlooms and the building scenes fetch a model when they show it
-  if (/game\/data\/places-(early|late)\.ts$|scene\/(relic-props\.ts|DeedScene\.tsx)$/.test(file)) continue;
+  if (/game\/data\/places-(early|late)\.ts$|scene\/(relic-props\.ts|DeedScene\.tsx|gear\.ts)$/.test(file)) continue;
   if (file === 'game/data/places.ts') src = cut(src, 'export const LANDS', '\n];', null);
   if (file === 'game/data/places-live.ts') { src = cut(src, 'export const OBJ_LIVE', '\n];', null); src = cut(src, 'export const LIVE_TWIN', '\n};', null); }
   if (file === 'scene/earned.ts') { src = cut(src, 'export const EARNED', '\n};', null); src = cut(src, 'export const BUILD', '\n};', null); }
@@ -43,6 +44,8 @@ for (const f of fs.readdirSync('src', { recursive: true })) {
   rest.push(src);
 }
 mark(rest.join('\n'), 'shared');
+// the shelf and the building scenes may ask for a model no age keeps: such a one stays in the main build
+for (const f of ['src/scene/relic-props.ts', 'src/scene/DeedScene.tsx']) for (const [, n] of fs.readFileSync(f, 'utf8').matchAll(/['"`]([A-Za-z0-9_]+)['"`]/g)) if (used.get(n)?.size === 0) used.get(n).add('shared');
 
 const out = {};
 // a model the game never mentions gets no age at all: it is neither built in nor packed

@@ -55,6 +55,9 @@ interface Store {
   draft: GameState | null; // new-game setup
   settings: Settings;
   overlay: Overlay;
+  /** hint mode is on */
+  help: boolean; setHelp: (on: boolean) => void;
+  guidePage?: string; openGuide: (page: string) => void;
   selectedId: string | null;
   relic: RelicRef | null;
   inv: boolean;
@@ -136,7 +139,7 @@ function marksOf(g: GameState, next: GameState) {
   const out: { at: number; text: string; kind: 'birth' | 'death' | 'news' }[] = []; const n = E.stepOf(g); const pos = (y: number, i: number) => Math.min(0.92, Math.max(0.08, (y - g.year) / n || 0.2 + ((i * 0.37) % 0.6)));
   Object.values(next.characters).forEach((c, i) => {
     if (!g.characters[c.id] && c.motherId) out.push({ at: n === 1 ? 0.3 + ((i * 0.31) % 0.5) : pos(c.birthYear, i), text: `${c.sex === 'm' ? 'Родился' : 'Родилась'} ${c.name}`, kind: 'birth' });
-    else if (c.status === 'dead' && g.characters[c.id]?.status === 'alive') out.push({ at: 0.25 + ((i * 0.37) % 0.6), text: `${c.name}: ${c.sex === 'm' ? 'ушёл' : 'ушла'} навсегда`, kind: 'death' });
+    else if (c.status === 'dead' && g.characters[c.id]?.status === 'alive') out.push({ at: 0.25 + ((i * 0.37) % 0.6), text: `${E.known(c)}: ${c.sex === 'm' ? 'ушёл' : 'ушла'} навсегда`, kind: 'death' });
   });
   for (const [i, l] of (next.lastSummary?.lines ?? []).filter((x) => /^(МИР|НОВАЯ ЭПОХА|ГОЛОД|Клятва|Лютая зима|По стране идёт мор|Надвигается беда)/.test(x)).slice(0, 2).entries()) out.push({ at: 0.45 + i * 0.27, text: l.replace(/^МИР: /, '').split(/[.:](?= |$)/)[0], kind: 'news' });
   const d = next.lastDeed; if (d && d.kind !== 'explore') out.push({ at: 0.88, text: d.text.split(/[.(]/)[0].trim(), kind: 'news' });
@@ -151,6 +154,8 @@ export const useStore = create<Store>((set, get) => ({
   draft: null,
   settings: loadSettings(),
   overlay: null,
+  help: false, setHelp: (on) => { audio.sfx('click'); if (on) get().closeAll(); set({ help: on }); },
+  openGuide: (page) => set({ guidePage: page, overlay: 'howto' }),
   selectedId: null,
   relic: null,
   shop: false,

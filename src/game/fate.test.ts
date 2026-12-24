@@ -50,3 +50,12 @@ describe('законы, знамения, клятвы', () => {
   });
   it('никто не живёт дольше ста пяти лет', () => { let s = begin(3); const h = s.characters[s.headId]; s = { ...s, characters: { ...s.characters, old: { ...structuredClone(h), id: 'old', name: 'Старец', birthYear: s.year - 96, traits: ['hardy'] } } }; const n = E.advanceTurn(s, 'craft'); expect(n.characters.old.status).toBe('dead'); });
 });
+
+describe('bynames', () => {
+  it('прозвище остаётся в рассказах, летописи и после смерти', () => {
+    let s = E.createGame(7); s = E.chooseFounder(s, Object.keys(s.characters)[0]); const c = s.characters[s.headId]; c.nick = 'Бесстрашный';
+    expect(E.fillText(s, '{actor} встал. {actor} пошёл.', c.id)).toBe(`${c.name} Бесстрашный встал. ${c.name} пошёл.`);
+    const t = E.migrate(structuredClone(s)); expect(t.characters[c.id].nick).toBe('Бесстрашный');
+    E.killCharacter(s, c, 'старость'); expect(s.chronicle.slice(-3).map((x) => x.text).join()).toContain(`${c.name} Бесстрашный`);
+  });
+});

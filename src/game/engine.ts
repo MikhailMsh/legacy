@@ -100,6 +100,8 @@ function chooseSurname(s: GameState) {
 /** Name with surname once surnames exist (industrial era onwards). */
 export const fullName = (s: GameState, c: Character) => (s.era >= 4 && (c.blood || c.spouseId) ? `${c.name} ${s.surname ? surnameFromPlural(s.surname, c.sex) : surnameOf(s.familyName, c.sex)}` : c.name);
 
+/** The name a person is known by: a byname earned on the road stays with him in every story, on the tree and on the tombstone. */
+export const known = (c: Pick<Character, 'name' | 'nick'>) => (c.nick ? `${c.name} ${c.nick}` : c.name);
 export function fillText(s: GameState, text: string, actorId?: string, heirloom?: HeirloomId): string {
   const a = actorId ? s.characters[actorId] : undefined;
   const h = head(s);
@@ -108,8 +110,9 @@ export function fillText(s: GameState, text: string, actorId?: string, heirloom?
     .replace(/\{h:([^|}]*)\|([^}]*)\}/g, (_m, m, f) => (h?.sex === 'f' ? f : m))
     .replace(/\{o:([^|}]*)\|([^}]*)\}/g, (_m, m, f) => (s.willSex === 'f' ? f : m))
     .replace(/\{old\}/g, s.willOf ?? 'Предок')
+    .replace(/\{actor\}/, a ? known(a) : 'Кто-то') // in full once, then simply by name
     .replace(/\{actor\}/g, a?.name ?? 'Кто-то')
-    .replace(/\{head\}/g, h?.name ?? '')
+    .replace(/\{head\}/, h ? known(h) : '').replace(/\{head\}/g, h?.name ?? '')
     .replace(/\{family\}/g, familyTitle(s))
     .replace(/\{relic\}/g, heirloom ? HEIRLOOMS[heirloom].name : 'реликвия');
 }
@@ -328,7 +331,7 @@ export function killCharacter(s: GameState, c: Character, cause: string) {
   c.deathYear = s.year;
   c.deathCause = cause;
   c.notes.push({ year: s.year, text: cause[0].toUpperCase() + cause.slice(1) + '.' });
-  log(s, `${c.name} (${ageOf(s, c)}) — ${cause}.`, 'death');
+  log(s, `${known(c)} (${ageOf(s, c)}) — ${cause}.`, 'death');
   if (c.id === s.headId) handleHeadLoss(s, c.id);
   else checkExtinction(s);
 }
@@ -665,7 +668,7 @@ function pickWill(s: GameState, old: Character | undefined) {
   if (!old || s.vow || s.turn < 5 || ageOf(s, old) < 30 || rand(s) > 0.45) return;
   const u = unlockedStats(s); const pool: VowKind[] = ['trips']; if (fertileCouples(s).length) pool.push('kids'); if (u.honor) pool.push('honor'); if (u.wealth) pool.push('wealth'); if (u.unity && s.stats.unity < 62) pool.push('unity', 'unity'); if (houseLevel(s) < 3) pool.push('house');
   if (INVENTIONS.filter((d) => d.era <= s.era && !d.branch && d.cost > 0 && !hasInv(s, d.id)).length >= 2) pool.push('invent');
-  s.willOf = old.name; s.willSex = old.sex;
+  s.willOf = known(old); s.willSex = old.sex;
   s.queue.unshift({ kind: 'event', eventId: `will_${pick(s, pool)}_${voiceOf(s.era)}` });
 }
 /** Out of the cave: the family picks the land it will live on for ever. */
@@ -972,7 +975,7 @@ export function resolveSuccession(prev: GameState, heirId: string, testament: Te
   heir.loyalty = clamp(heir.loyalty + 20, -100, 100);
   const tname = TESTAMENTS.find((t) => t.id === testament)!.name.toLowerCase();
   heir.notes.push({ year: s.year, text: `Стал${heir.sex === 'm' ? '' : 'а'} главой рода.` });
-  log(s, `${heir.name} ${heir.sex === 'm' ? 'стал' : 'стала'} новым главой рода. Завет: ${tname}.${learned && heir.traits.includes(learned) ? ` От предшественника перешла черта «${TRAITS[learned].name}».` : ''}`, 'head');
+  log(s, `${known(heir)} ${heir.sex === 'm' ? 'стал' : 'стала'} новым главой рода. Завет: ${tname}.${learned && heir.traits.includes(learned) ? ` От предшественника перешла черта «${TRAITS[learned].name}».` : ''}`, 'head');
   s.lastResult = { title: 'Новый глава рода', text: `${heir.name} принимает наследие. Реликвии рода (${s.heirlooms.length}) переходят под ${heir.sex === 'm' ? 'его' : 'её'} опеку.${ageOf(s, heir) < 16 ? ` ${heir.sex === 'm' ? 'Ему' : 'Ей'} всего ${ageOf(s, heir)}: пока решать помогает вся родня.` : ''}` };
   pickWill(s, old);
   return s;
@@ -1738,7 +1741,6 @@ export const TIPS: Record<string, Tip> = Object.fromEntries(([
   ['vow', 'vow', 'Клятва (фиолетовая плашка)', 'Обещание умершему главе. Успеете — награда, не успеете — стыд.'],
   ['era', 'era', 'Эпоха готова', 'Можно шагнуть дальше. Или задержаться и окрепнуть.'],
 ] as [string, string, string, string][]).map(([id, target, title, text]) => [id, { id, target, title, text }]));
-export const HOW_TO: [string, string[]][] = [['Каждый ход', ['focus', 'advance', 'deeds']], ['Запасы рода', ['wealth', 'knowledge', 'honor', 'unity']], ['На что тратить', ['inv', 'shop', 'shelf']], ['Что впереди', ['goal', 'omen', 'sign', 'vow']]];
 /** Hints due now: each only once, when its thing first matters, and no more than two in a turn. */
 export function dueTips(s: GameState): Tip[] {
   if (s.phase !== 'play' || s.flags.noTutorial) return [];

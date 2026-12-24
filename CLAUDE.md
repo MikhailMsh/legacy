@@ -25,7 +25,9 @@
 | Беды; законы, знамения, клятвы | `omens.ts`; `fate.ts` |
 | Походы | `places*.ts`, сцена `src/scene/places.tsx` |
 | Река, равнина, лес | `homes.ts` |
-| Подсказки и «Как играть» | `TIPS` в `engine.ts`, единственный источник |
+| Короткие подсказки | `TIPS` в `engine.ts` |
+| Энциклопедия и режим подсказок | `src/game/data/guide.ts`, `src/ui/Help.tsx` |
+| Шляпы, очки, оружие, краски одежды | `src/scene/gear.ts` |
 | Сохранение и настройки | `src/game/save.ts`, перенос старых партий `migrate` в `engine.ts` |
 | Экран, свет, туман | `src/scene/World.tsx` (`ERA_LIGHT`, `MIST`) |
 | Шейдеры земли, воды, тумана | `src/scene/look.ts`; отражения `Mirror.tsx`; огонь `Flame.tsx` |

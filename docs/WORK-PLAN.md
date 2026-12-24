@@ -45,6 +45,8 @@
 В4 — ещё 16 клипов в `anims.glb` (всего 45, +202 КБ): `Sit_Floor_Down`, `Sit_Floor_StandUp`, `Sit_Chair_Down`, `Sit_Chair_StandUp`, `Lie_Down`, `Lie_StandUp` (играть один раз), `Fishing_Cast`, `Fishing_Reeling`, `Fishing_Catch`, `Hammer`, `Saw`, `Dig`, `Chop`, `Work_C`, `Working_C`, `Holding_A`. Клипа разговора в архиве нет.
 В5 — загрузка по эпохам (сделана раньше выгрузки эпох): `dist-single/index.html` 9,86 МБ, модели поздних эпох в `pack/props1…6.js`. **При выкладке артефакта класть всю папку `pack/` рядом с `index.html`.**
 
+**Девятая волна (24.12, 23:40).** Вещи, цвета одежды и волосы людей по эпохе и возрасту (`scene/gear.ts`, сборка `scripts/build-gear.mjs`, примерочная `/tests/lineup.html?era=5`). Режим подсказок и энциклопедия (`ui/Help.tsx`, `data/guide.ts`). Прозвища видны везде (`known` в `engine.ts`).
+
 ## Часть В — пять задач для Sonnet (после аудита 24.12)
 
 Одна задача — одна новая сессия. Порядок: В1, В2, В3, В4. **В5 только после того, как Opus сделает выгрузку эпох** (обе задачи правят одни и те же кэши).

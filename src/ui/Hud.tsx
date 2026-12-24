@@ -85,8 +85,9 @@ export function Hud() {
   const ust = E.unlockedStats(g);
   const gen = Math.max(...Object.values(g.characters).filter((c) => c.blood).map((c) => c.generation)) + 1;
 
+  const help = useStore((s) => s.help);
   const shelfN = E.relics(g).length;
-  const lawTip = [`Глава: ${h.name}. Поколений: ${gen}.`, g.home && g.era > 0 ? `Живём ${HOMES[g.home].at}: ${modText(HOMES[g.home].mod)}.` : '', `${E.ERA_MECHANIC[g.era].name}: ${E.ERA_MECHANIC[g.era].desc}`, ...E.lawList(g).map((l) => `«${l.name}»: ${l.text}.`), g.traditions.length ? `Традиции: ${g.traditions.map((x) => TRADITIONS[x].name).join(', ')}.` : ''].filter(Boolean).join(' ');
+  const lawTip = [`Глава: ${E.known(h)}. Поколений: ${gen}.`, g.home && g.era > 0 ? `Живём ${HOMES[g.home].at}: ${modText(HOMES[g.home].mod)}.` : '', `${E.ERA_MECHANIC[g.era].name}: ${E.ERA_MECHANIC[g.era].desc}`, ...E.lawList(g).map((l) => `«${l.name}»: ${l.text}.`), g.traditions.length ? `Традиции: ${g.traditions.map((x) => TRADITIONS[x].name).join(', ')}.` : ''].filter(Boolean).join(' ');
   return (
     <div className="hud">
       <div className="hud-top">
@@ -121,7 +122,8 @@ export function Hud() {
         <div className="top-buttons">
           {shelfN > 0 && <button className={'icon-btn' + (shelf ? ' on' : '')} onClick={() => setShelf(!shelf)} data-tour="shelf" data-tip="Полка рода: реликвии и изобретения"><Icon name="relic" /><small>{shelfN}</small></button>}
           <button className="icon-btn" onClick={() => setOverlay('tree')} data-tour="tree" data-tip="Древо рода (T)"><Icon name="tree" /></button>
-          <button className="icon-btn" onClick={() => setOverlay('pause')} data-tip="Меню и летопись (Esc)"><Icon name="menu" /></button>
+          <button className={'icon-btn' + (help ? ' on' : '')} onClick={() => useStore.getState().setHelp(!help)} data-tip="Подсказки: что куда нажимать (H)"><Icon name="help" /></button>
+          <button className="icon-btn" data-tour="menu" onClick={() => setOverlay('pause')} data-tip="Меню и летопись (Esc)"><Icon name="menu" /></button>
           <MuteButton />
         </div>
       </div>

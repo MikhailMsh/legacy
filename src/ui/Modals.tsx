@@ -38,7 +38,7 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
       {actor && (
         <div className="actor-line">
           <Portrait c={actor} age={E.ageOf(g, actor)} era={g.era} size={40} />
-          <div><b>{actor.name}</b><span>{E.relationToHead(g, actor)}, {E.ageOf(g, actor)} {ageWord(E.ageOf(g, actor))}</span></div>
+          <div><b>{E.known(actor)}</b><span>{E.relationToHead(g, actor)}, {E.ageOf(g, actor)} {ageWord(E.ageOf(g, actor))}</span></div>
         </div>
       )}
       {E.recallFor(g, p.eventId) && <p className="recall">↩ {E.recallFor(g, p.eventId)}</p>}
@@ -67,7 +67,7 @@ function MarriageCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'mar
   return (
     <div className="modal" role="dialog" aria-label="Сватовство">
       <div className="modal-kicker">Сватовство</div>
-      <h2>{who.name} ищет {who.sex === 'm' ? 'невесту' : 'жениха'}</h2>
+      <h2>{E.known(who)} ищет {who.sex === 'm' ? 'невесту' : 'жениха'}</h2>
       <p className="story">{who.id === g.headId && !Object.values(g.characters).some((c) => c.spouseId === who.id) && g.turn <= 2
         ? `Чужое племя у реки. С кем ${who.name} разделит огонь?`
         : `${E.ageOf(g, who)} ${ageWord(E.ageOf(g, who))}. Пора создавать семью.`}</p>
@@ -97,10 +97,10 @@ function SuccessionCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 's
   return (
     <div className="modal wide" role="dialog" aria-label="Наследие">
       <div className="modal-kicker">Смена поколений</div>
-      <h2>{dead.name} {dead.sex === 'm' ? 'ушёл' : 'ушла'} из жизни</h2>
+      <h2>{E.known(dead)} {dead.sex === 'm' ? 'ушёл' : 'ушла'} из жизни</h2>
       <div className="actor-line">
         <Portrait c={dead} age={E.ageOf(g, dead)} era={g.era} size={48} dead />
-        <div><b>{dead.name}</b><span>{dead.sex === 'm' ? 'прожил' : 'прожила'} {E.ageOf(g, dead)} {ageWord(E.ageOf(g, dead))} · {dead.deathCause}</span></div>
+        <div><b>{E.known(dead)}</b><span>{dead.sex === 'm' ? 'прожил' : 'прожила'} {E.ageOf(g, dead)} {ageWord(E.ageOf(g, dead))} · {dead.deathCause}</span></div>
       </div>
       <h3>Наследник</h3>
       <div className="heirs">
@@ -110,7 +110,7 @@ function SuccessionCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 's
             <button key={c.id} className={'heir' + (heir === c.id ? ' on' : '')} onClick={() => setHeir(c.id)}>
               <Portrait c={c} age={a} era={g.era} size={46} />
               <div className="heir-info">
-                <b>{c.name}</b>
+                <b>{E.known(c)}</b>
                 <span>{E.relationTo(g, c, dead)} · {a} {ageWord(a)}{a < 16 ? ' · юн' : ''}</span>
                 <Traits ids={c.traits} />
                 <div className="loyal-row small"><span>Близость к {dead.name}: {c.loyalty >= 40 ? 'переймёт черту' : 'черту не переймёт'}</span><div className="loyal" data-tip="Доверие к ушедшему главе. От 40 и выше наследник перенимает одну из его черт."><i style={{ width: `${(c.loyalty + 100) / 2}%` }} /><em style={{ left: '70%' }} /></div></div>
@@ -283,7 +283,7 @@ export function LossCard() {
   const people = losses.map((l) => ({ l, c: g.characters[l.id] })).filter((x) => x.c);
   const dead = people.filter((x) => x.l.kind === 'dead').length;
   const left = people.length - dead;
-  const title = dead && left ? 'Утраты рода' : dead ? (dead > 1 ? 'Род простился со своими' : `${people[0].c.name} ${people[0].c.sex === 'm' ? 'ушёл' : 'ушла'} из жизни`) : (left > 1 ? 'Они покинули дом' : `${people[0].c.name} ${people[0].c.sex === 'm' ? 'покинул' : 'покинула'} дом`);
+  const title = dead && left ? 'Утраты рода' : dead ? (dead > 1 ? 'Род простился со своими' : `${E.known(people[0].c)} ${people[0].c.sex === 'm' ? 'ушёл' : 'ушла'} из жизни`) : (left > 1 ? 'Они покинули дом' : `${people[0].c.name} ${people[0].c.sex === 'm' ? 'покинул' : 'покинула'} дом`);
   return (
     <div className="modal-wrap dim loss-wrap" onClick={(e) => e.target === e.currentTarget && close()}>
       <div className="modal story-card loss-card" role="dialog" aria-label={title} style={{ zIndex: 60 }}>
@@ -296,7 +296,7 @@ export function LossCard() {
               <div key={c.id} className={'loss ' + l.kind}>
                 <Portrait c={c} age={a} era={g.era} size={56} dead={l.kind === 'dead'} />
                 <div>
-                  <b>{c.name}{l.kind === 'dead' ? ' †' : ''}</b>
+                  <b>{E.known(c)}{l.kind === 'dead' ? ' †' : ''}</b>
                   <span className="muted small">{a} {ageWord(a)} · {E.relationToHead(g, c)}</span>
                   <span>{l.kind === 'dead' ? (l.why.charAt(0).toUpperCase() + l.why.slice(1)) : l.why}</span>
                 </div>
@@ -452,7 +452,7 @@ export function PlaceHud() {
           <div className="panel place-bar">
             <div className="walkers">
               {v.party.map((id) => { const c = g.characters[id]; if (!c) return null; const a = E.ageOf(g, c); const tr = c.traits.map((t) => TRAITS[t].name.toLowerCase()).join(', ');
-                return <button key={id} className={'walker' + (id === v.lead ? ' on' : '')} onClick={() => leadBy(id)} data-tip={`${c.name}, ${a} ${ageWord(a)}${tr ? `: ${tr}` : ''}. Нажмите, чтобы к находке подошёл этот человек`}><Portrait c={c} age={a} era={g.era} size={44} /><span>{c.name}</span>{id === v.lead && <small>идёт первым</small>}</button>; })}
+                return <button key={id} className={'walker' + (id === v.lead ? ' on' : '')} onClick={() => leadBy(id)} data-tip={`${E.known(c)}, ${a} ${ageWord(a)}${tr ? `: ${tr}` : ''}. Нажмите, чтобы к находке подошёл этот человек`}><Portrait c={c} age={a} era={g.era} size={44} /><span>{c.name}</span>{id === v.lead && <small>идёт первым</small>}</button>; })}
             </div>
             <div className="strength" data-tip={`Каждая находка отнимает одну силу. ${v.why ? `Почему столько: ${v.why}.` : 'Отдохнувшие и любознательные успевают больше.'}`}>
               <span className="pips">{Array.from({ length: v.max }, (_, i) => <i key={i} className={i < v.picks ? 'on' : ''} />)}</span>

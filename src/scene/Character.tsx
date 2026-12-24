@@ -11,6 +11,7 @@ import { pushOut, solids } from './room-boxes';
 import { LAYOUTS, type XZ } from './layout';
 import { deedNow } from './DeedScene';
 import { clipsFor, instantiate, loadModel, lookFor } from './models';
+import { known } from '../game/engine';
 import { dress, gearKey, holdFor } from './gear';
 
 // ── spot reservation shared by all walkers ──
@@ -247,7 +248,7 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
       {isHead && <group ref={crown} position={[0, height + (look.gear.hat ? 0.5 : 0.12), 0]}><GltfProp name="v_crown" p={[0, 0, 0]} h={0.17} /></group>}
       {(hover || selected) && (
         <Html position={[0, height + 0.55, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
-          <div className="world-label">{c.name}<span>{age} {ageWord(age)}</span></div>
+          <div className="world-label">{known(c)}<span>{age} {ageWord(age)}</span></div>
         </Html>
       )}
     </group>
