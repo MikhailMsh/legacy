@@ -1,5 +1,5 @@
 // Procedural audio: ambient bed, generative music and UI sounds. No asset files.
-type Sfx = 'click' | 'chime' | 'turn' | 'birth' | 'death' | 'era' | 'choice' | 'mourn';
+type Sfx = 'good' | 'bad' | 'jackpot' | 'coin' | 'dare' | 'splash' | 'step' | 'hammer' | 'page' | 'depart' | 'home' | 'danger' | 'hurt' | 'click' | 'chime' | 'turn' | 'birth' | 'death' | 'era' | 'choice' | 'mourn';
 
 const _SCALES = [
   [0, 3, 5, 7, 10],      // cave: minor pentatonic
@@ -133,11 +133,37 @@ class AudioEngine {
     o.start(start); o.stop(start + dur + 0.05);
   }
 
+  /** A breath of filtered noise: water, wind, steps, a blow. */
+  noise(start: number, dur: number, from: number, to: number, gain: number, q = 1, type: BiquadFilterType = 'bandpass', attack = 0.01) {
+    const ctx = this.ctx!; const len = Math.ceil(ctx.sampleRate * dur); const buf = ctx.createBuffer(1, len, ctx.sampleRate); const d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    const src = ctx.createBufferSource(); src.buffer = buf; const f = ctx.createBiquadFilter(); f.type = type; f.Q.value = q; f.frequency.setValueAtTime(from, start); f.frequency.exponentialRampToValueAtTime(to, start + dur);
+    const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, start); g.gain.exponentialRampToValueAtTime(gain, start + attack); g.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    src.connect(f); f.connect(g); g.connect(this.sfxBus); src.start(start); src.stop(start + dur);
+  }
+
   sfx(kind: Sfx) {
     if (!this.ctx) return;
     const t = this.ctx.currentTime + 0.01;
     const b = this.sfxBus;
     switch (kind) {
+      // it worked out: a quick bright climb with a warm chord under it
+      case 'good': [523, 659, 784, 1047].forEach((fr, i) => this.note(fr, t + i * 0.075, 0.55, 'triangle', 0.16, b, 0.004)); [262, 392].forEach((fr) => this.note(fr, t + 0.24, 1.1, 'sine', 0.13, b, 0.03)); break;
+      // it did not: sinking steps and a dull knock
+      case 'bad': [330, 262, 208].forEach((fr, i) => this.note(fr, t + i * 0.17, 0.5, 'triangle', 0.17, b, 0.006)); this.note(92, t + 0.36, 0.7, 'sine', 0.32, b, 0.004); this.noise(t + 0.36, 0.22, 320, 90, 0.3, 0.8, 'lowpass'); break;
+      // far more than hoped for: a fanfare and a shower of coins
+      case 'jackpot': [523, 523, 659, 784, 1047, 1319].forEach((fr, i) => this.note(fr, t + [0, 0.1, 0.2, 0.32, 0.46, 0.62][i], 0.8, 'triangle', 0.17, b, 0.004)); for (let i = 0; i < 9; i++) this.note(1800 + ((i * 397) % 1300), t + 0.6 + i * 0.065, 0.28, 'sine', 0.07, b, 0.002); break;
+      case 'coin': this.note(1320, t, 0.12, 'sine', 0.13, b, 0.002); this.note(1760, t + 0.07, 0.35, 'sine', 0.13, b, 0.002); break;
+      // the stake is on the table: a drum roll that holds its breath
+      case 'dare': for (let i = 0; i < 9; i++) { const at = t + i * (0.095 - i * 0.004); this.note(78 + i * 3, at, 0.12, 'sine', 0.14 + i * 0.018, b, 0.003); this.noise(at, 0.05, 260, 150, 0.12, 0.8, 'lowpass', 0.002); } break;
+      case 'splash': this.noise(t, 0.7, 900, 260, 0.55, 0.7); this.noise(t + 0.16, 0.9, 1900, 420, 0.3, 0.9); for (let i = 0; i < 5; i++) this.note(420 + ((i * 173) % 420), t + 0.3 + i * 0.12, 0.1, 'sine', 0.07, b, 0.004); break;
+      case 'step': for (let i = 0; i < 4; i++) this.noise(t + i * 0.27, 0.09, 520 - (i % 2) * 130, 150, 0.62, 0.9, 'lowpass', 0.004); break;
+      case 'hammer': for (let i = 0; i < 6; i++) { const at = t + 0.3 + i * 0.52 + (i % 3 === 2 ? 0.08 : 0); this.noise(at, 0.06, 2100, 700, 0.26, 2, 'bandpass', 0.001); this.note(210 + (i % 2) * 40, at, 0.13, 'triangle', 0.16, b, 0.001); } break;
+      case 'page': for (let i = 0; i < 3; i++) this.noise(t + 0.4 + i * 1.05, 0.32, 1500, 4200, 0.34, 0.7, 'bandpass', 0.08); [392, 494, 587].forEach((fr, i) => this.note(fr, t + 0.6 + i * 1.05, 0.5, 'sine', 0.06, b, 0.02)); break;
+      // the road calls: wind and two horn notes
+      case 'depart': this.noise(t, 2.4, 280, 620, 0.2, 0.5, 'bandpass', 0.7); this.note(196, t + 0.1, 0.8, 'triangle', 0.13, b, 0.06); this.note(294, t + 0.62, 1.5, 'triangle', 0.13, b, 0.08); break;
+      case 'home': [392, 330, 392, 523].forEach((fr, i) => this.note(fr, t + i * 0.16, 0.9, 'sine', 0.13, b, 0.02)); break;
+      case 'danger': [98, 104].forEach((fr) => this.note(fr, t, 1.3, 'sawtooth', 0.11, b, 0.25)); this.note(196, t + 0.55, 0.9, 'triangle', 0.1, b, 0.02); this.note(185, t + 0.8, 1.1, 'triangle', 0.1, b, 0.02); break;
+      case 'hurt': this.noise(t, 0.16, 700, 120, 0.8, 0.8, 'lowpass', 0.002); [294, 247].forEach((fr, i) => this.note(fr, t + 0.08 + i * 0.16, 0.55, 'triangle', 0.15, b, 0.01)); break;
       case 'click': this.note(880, t, 0.08, 'triangle', 0.15, b, 0.003); break;
       case 'choice': this.note(660, t, 0.12, 'triangle', 0.15, b, 0.003); this.note(990, t + 0.06, 0.2, 'sine', 0.1, b, 0.003); break;
       case 'chime': [523, 659, 784, 1047].forEach((fr, i) => this.note(fr, t + i * 0.09, 1.2, 'sine', 0.12, b, 0.005)); break;

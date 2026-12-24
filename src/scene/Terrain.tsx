@@ -22,7 +22,7 @@ export function houseLand(era: number, home: Home) {
     let h = wild * (fbm(x * 0.23 + 40 + era * 7, z * 0.23) - 0.42) * 0.7;
     const back = -(x + z) * 0.7071; const rise = smooth(10.5, 21, back); h += rise * (1.2 + fbm(x * 0.17 + era * 3, z * 0.17 + 11) * 7.5) * hills;
     if (road) h *= smooth(1.25, 2.6, Math.abs(x - ROAD_AT));
-    if (river) { const r = Math.abs(z - RIVER.z(x)); h = h * smooth(RIVER.half, RIVER.half + 1.6, r) - 0.95 * (1 - smooth(RIVER.half * 0.35, RIVER.half + 0.75, r)); }
+    h = Math.max(h, -0.1); if (river) { const r = Math.abs(z - RIVER.z(x)); h = h * smooth(RIVER.half, RIVER.half + 1.6, r) - 0.95 * (1 - smooth(RIVER.half * 0.35, RIVER.half + 0.75, r)); }
     return h - 0.035;
   };
 }

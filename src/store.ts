@@ -1,4 +1,5 @@
 import { ERAS } from './game/data/core';
+import { JACKPOT } from './game/data/heroes';
 import { newlyEarned } from './scene/earned';
 import { DEED_SAY, deedProps } from './scene/DeedScene';
 import { create } from 'zustand';
@@ -85,6 +86,7 @@ interface Store {
   leadBy: (id: string) => void;
   decide: (find: string, i: number) => void;
   closeOutcome: () => void;
+  ford: (way: E.FordWay) => void;
   dare: () => void;
   depart: () => void;
   /** Children born just now, waiting for a name. */
@@ -95,6 +97,8 @@ interface Store {
   endPassing: () => void;
   settle: (g: GameState, next: GameState) => void;
   /** the land under the pointer while the family chooses where to live */
+  /** the stake is on the table */
+  rolling: boolean;
   homePreview: 'river' | 'plain' | 'forest' | null;
   veil: boolean;
   /** how much of the loading is really done, 0..1 */
@@ -170,7 +174,7 @@ export const useStore = create<Store>((set, get) => ({
   walk: null,
   acting: null,
   outcome: -1,
-  march: (w) => { if (get().acting || get().outcome >= 0) return; audio.sfx('click'); set({ walk: { ...w, key: performance.now() }, spot: null }); },
+  march: (w) => { if (get().acting || get().outcome >= 0) return; audio.sfx('step'); set({ walk: { ...w, key: performance.now() }, spot: null }); },
   leadBy: (id) => { if (get().acting || get().outcome >= 0) return; get().apply((g) => E.setLead(g, id), 'click'); const w = get().walk; set({ walk: w ? { ...w, key: performance.now() } : null }); },
   decide: (find, i) => {
     const g = get().game; if (!g?.visit || get().acting) return;
@@ -178,20 +182,29 @@ export const useStore = create<Store>((set, get) => ({
     const n = next.visit!.log.length - 1; const l = next.visit!.log[n];
     // show the deed itself first, then the outcome: the numbers change when the story is told
     set({ acting: { id: l.who, act: l.act ?? 'look', ok: l.ok, died: !!l.died, turn: performance.now() + 1500 }, spot: null });
-    audio.sfx('choice');
-    setTimeout(() => { audio.sfx(l.died ? 'mourn' : l.ok ? 'chime' : 'death'); }, 1500);
+    // the stake first, then what came of it
+    audio.sfx(l.act === 'fight' ? 'danger' : 'choice'); const big = l.ok && JACKPOT.some((x) => l.text.includes(x));
+    setTimeout(() => { audio.sfx(l.died ? 'mourn' : l.hurt ? 'hurt' : !l.ok ? 'bad' : big ? 'jackpot' : 'good'); }, 1500);
     setTimeout(() => {
       saveGame(next);
       set({ game: next, outcome: n });
     }, 2500);
   },
+  ford: (way) => {
+    const g = get().game; if (!g?.visit || get().acting) return; const next = E.crossFord(g, way); if (next === g) return;
+    const n = next.visit!.log.length - 1, l = next.visit!.log[n];
+    set({ acting: { id: l.who, act: l.act ?? 'look', ok: l.ok, died: false, turn: performance.now() + 1300 }, spot: null }); audio.sfx(way === 'raft' ? 'hammer' : 'splash');
+    setTimeout(() => audio.sfx(l.ok ? 'good' : 'splash'), 1300); if (!l.ok) setTimeout(() => audio.sfx('hurt'), 1700);
+    setTimeout(() => { saveGame(next); set({ game: next, outcome: n }); }, 2200);
+  },
   closeOutcome: () => { audio.sfx('click'); set({ outcome: -1, acting: null, walk: null }); },
-  dare: () => { const g = get().game; if (!g?.visit?.bet) return; const next = E.dare(g); const l = next.visit!.log[next.visit!.log.length - 1]; audio.sfx(l.ok ? 'chime' : 'death'); saveGame(next); set({ game: next }); },
+  dare: () => { const g = get().game; if (!g?.visit?.bet || get().rolling) return; const next = E.dare(g); const l = next.visit!.log[next.visit!.log.length - 1]; audio.sfx('dare'); set({ rolling: true }); setTimeout(() => { audio.sfx(l.ok ? 'jackpot' : 'bad'); saveGame(next); set({ game: next, rolling: false }); }, 850); },
   depart: () => { set({ overlay: null }); get().advance(undefined, true); },
   newborn: [],
   nameChild: (id, name) => { get().apply((g) => E.rename(g, id, name), 'birth'); set({ newborn: get().newborn.filter((x) => x !== id) }); },
   passing: null,
   homePreview: null,
+  rolling: false,
   endPassing: () => {
     const p = get().passing; if (!p) return; set({ passing: null });
     const g = get().game; if (p.next && g) get().settle(g, p.next); p.then?.();
@@ -201,7 +214,7 @@ export const useStore = create<Store>((set, get) => ({
   dive: 0,
   goHome: () => {
     // blurred road with footsteps, then the house comes back with a dive of the camera
-    set({ veil: true, veilP: 0.3, spot: null, outcome: -1, acting: null, walk: null });
+    audio.sfx('home'); set({ veil: true, veilP: 0.3, spot: null, outcome: -1, acting: null, walk: null });
     setTimeout(() => { get().endTrip(); set({ veilP: 1 }); }, 500);
     setTimeout(() => set({ veil: false, dive: performance.now() }), 1700);
   },
@@ -245,6 +258,7 @@ export const useStore = create<Store>((set, get) => ({
       if (top?.kind === 'marriage') { const sp = next.characters[top.actorId]?.spouseId; if (sp) ids.push(sp); }
       if (top?.kind === 'succession') ids.push(next.headId);
       const ns = newStats(g, next);
+      if (top?.kind === 'event') { const sum = E.diffChips(g, next).reduce((a, c) => a + (c.good ? 1 : -1), 0); const fell = E.living(next).length < E.living(g).length; const lost = /погиб|не вернул|утонул|пал/.test(next.lastResult.text); setTimeout(() => audio.sfx(fell || lost ? 'hurt' : sum >= 0 ? 'good' : 'bad'), 160); }
       set({ story: { ...next.lastResult, text: next.lastResult.text + (ns.length ? ' ' + statStory(ns) : ''), ids, chips: E.diffChips(g, next) } });
     }
     const shown = get().story?.ids ?? [];
@@ -262,7 +276,7 @@ export const useStore = create<Store>((set, get) => ({
     // a journey: the party walks out of the house first, then the decade passes while they are on the road
     if (g.deed === 'explore' && E.deedStatus(g, 'explore').ok) {
       set({ trip: { phase: 'out', ids: E.explorersFor(g).map((c) => c.id), name: E.deedStatus(g, 'explore').name, era: g.era } });
-      audio.sfx('click');
+      audio.sfx('depart');
       // the era's moving models arrive while the party walks to the door; without them the journey does without them
       const key = Date.now(); const ready = () => { const p = get().passing; if (p?.key === key) set({ passing: { ...p, ready: true } }); };
       void Promise.race([loadPack(g.era).catch(() => null), wait(8000)]).then(ready);
@@ -296,6 +310,7 @@ export const useStore = create<Store>((set, get) => ({
     const ld = next.lastDeed; const kind = ld?.kind === 'build' || ld?.kind === 'teach' ? ld.kind : undefined;
     const grown = E.living(g).filter((c) => E.ageOf(g, c) >= 15 && !ld?.ids.includes(c.id)).sort((a, b) => (a.id === g.headId ? -1 : b.id === g.headId ? 1 : E.ageOf(g, a) - E.ageOf(g, b))).map((c) => c.id);
     const deed = kind ? { kind, level: E.houseLevel(next), ids: kind === 'build' ? grown.slice(0, 3) : [...ld!.ids, ...grown.slice(0, 1)] } : undefined;
+    if (deed) audio.sfx(deed.kind === 'build' ? 'hammer' : 'page');
     // a scene deserves a little more time than a plain turn
     set({ passing: { key, from: g.year, years: E.stepOf(g), ms: PASS_MS[E.stepOf(g)] + (deed ? 1700 : 0), ready: false, deed, say: deed ? DEED_SAY[deed.kind][g.era] : undefined, marks: marksOf(g, next), next } });
     // while the years run: what the house will gain, the moving models of the age, and the save

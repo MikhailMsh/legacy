@@ -377,6 +377,8 @@ export function PlaceHud() {
   const outcome = useStore((s) => s.outcome);
   const closeOutcome = useStore((s) => s.closeOutcome);
   const dare = useStore((s) => s.dare);
+  const ford = useStore((s) => s.ford);
+  const rolling = useStore((s) => s.rolling);
   const veil = useStore((s) => s.veil);
   const v = g?.visit;
   // a reload in the middle of a visit: bring the view back to the place
@@ -400,7 +402,7 @@ export function PlaceHud() {
   const f = spot ? E.findOf(v, spot) : undefined;
   const last = outcome >= 0 ? v.log[outcome] : undefined;
   const nobody = !v.party.length;
-  const left = v.finds.filter((x) => E.spotOpen(g, x)).length;
+  const left = v.finds.filter((x) => E.spotOpen(g, x) || E.beyond(v, x)).length;
   const lead = g.characters[v.lead];
   return (
     <>
@@ -411,8 +413,20 @@ export function PlaceHud() {
       </div>
       <div className="place-foot">
         <ol className="trip-steps" aria-label="Как проходит поход">
-          {['Выберите находку', 'Решите, как поступить', 'Заберите добычу или рискните ещё'].map((x, i) => { const now = last || acting ? 2 : f ? 1 : v.picks > 0 && left && !nobody ? 0 : 3; return <li key={x} className={i === now ? 'now' : i < now ? 'done' : ''}><b>{i + 1}</b>{x}</li>; })}
+          {['Выберите находку', 'Решите, как поступить', 'Заберите добычу или рискните ещё'].map((x, i) => { const now = last || acting ? 2 : f || spot === '~river' ? 1 : v.picks > 0 && left && !nobody ? 0 : 3; return <li key={x} className={i === now ? 'now' : i < now ? 'done' : ''}><b>{i + 1}</b>{x}</li>; })}
         </ol>
+        {spot === '~river' && v.ford && !v.ford.done && !last && !acting && (
+          <div className="panel find-card">
+            <button className="x" onClick={() => setSpot(null)} aria-label="Отойти"><Icon name="close" size={16} /></button>
+            <div className="find-top"><div><b className="find-name">Река на пути</b><p>За ней ещё две находки, и добыча там в полтора раза больше. Как перейти?</p></div></div>
+            <div className="find-choices">
+              {E.fordWays(g).map((q) => <button key={q.id} className="find-choice" disabled={!q.ok} onClick={() => ford(q.id)}>
+                <b>{q.label}</b><span className="gains">{q.ok ? q.desc : q.why}</span>
+                {q.p ? <span className={'risk ' + (q.p > 0.45 ? 'high' : q.p > 0.22 ? 'mid' : 'low')}><i style={{ width: `${Math.round(q.p * 100)}%` }} /><em>риск {Math.round(q.p * 100)}% · рана и сила</em></span> : <span className="gains">{chip({ wealth: q.cost || undefined }, -1)}{q.strength > 0 && <span className="gain down">−1 сила</span>}</span>}
+              </button>)}
+            </div>
+          </div>
+        )}
         {f && !last && !acting && (
           <div className="panel find-card">
             <button className="x" onClick={() => setSpot(null)} aria-label="Отойти"><Icon name="close" size={16} /></button>
@@ -420,7 +434,7 @@ export function PlaceHud() {
             <div className="find-choices">
               {E.choiceOrder(v, f.id).map((i) => {
                 const c = f.choices[i];
-                const o = E.findOdds(g, c);
+                const o = E.findOdds(g, c, undefined, !!v.ford?.far.includes(f.id));
                 const short = (Object.entries(o.cost) as [StatKey, number][]).some(([k, n]) => g.stats[k] < n) || (!!c.stake && g.stats.wealth < 10);
                 const lvl = o.p > 0.45 ? 'high' : o.p > 0.22 ? 'mid' : 'low';
                 return (
@@ -437,11 +451,11 @@ export function PlaceHud() {
         {last && (
           <div className={'panel find-card result ' + (last.ok ? 'good' : 'bad')}>
             <div className="find-main"><b>{last.label}: {last.died ? 'беда' : last.ok ? 'получилось!' : 'не вышло'}</b><p>{last.text}</p><span className="gains">{chip(last.d)}</span></div>
-            {v.bet && <button className="btn dare" onClick={dare} data-tip={`Выйдет — добыча удвоится. Не выйдет — эта добыча пропадёт`}><b>{DARE[v.era][0]}</b><small>удвоить: {Math.round(E.dareOdds(g) * 100)}% · потерять: {100 - Math.round(E.dareOdds(g) * 100)}%</small></button>}
-            <button className="btn primary" autoFocus onClick={() => { closeOutcome(); if (v.picks <= 0 || nobody || !left) goHome(); }}><b>{v.bet ? 'Забрать' : v.picks > 0 && left && !nobody ? 'Дальше' : 'Домой'}</b><small>{v.picks > 0 && left && !nobody ? `сил ещё на ${v.picks}` : v.bet ? 'и идти домой' : 'силы кончились'}</small></button>
+            {v.bet && <button className={'btn dare' + (rolling ? ' rolling' : '')} disabled={rolling} onClick={dare} data-tip={`Выйдет — добыча удвоится. Не выйдет — эта добыча пропадёт`}><b>{DARE[v.era][0]}</b><small>удвоить: {Math.round(E.dareOdds(g) * 100)}% · потерять: {100 - Math.round(E.dareOdds(g) * 100)}%</small></button>}
+            <button className="btn primary" autoFocus disabled={rolling} onClick={() => { closeOutcome(); if (v.picks <= 0 || nobody || !left) goHome(); }}><b>{v.bet ? 'Забрать' : v.picks > 0 && left && !nobody ? 'Дальше' : 'Домой'}</b><small>{v.picks > 0 && left && !nobody ? `сил ещё на ${v.picks}` : v.bet ? 'и идти домой' : 'силы кончились'}</small></button>
           </div>
         )}
-        {!f && !acting && !last && (
+        {!f && spot !== '~river' && !acting && !last && (
           <div className="panel place-bar">
             <div className="walkers">
               {v.party.map((id) => { const c = g.characters[id]; if (!c) return null; const a = E.ageOf(g, c); const tr = c.traits.map((t) => TRAITS[t].name.toLowerCase()).join(', ');

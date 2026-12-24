@@ -25,8 +25,9 @@ function StatChip({ k, v, prev }: { k: StatKey; v: number; prev?: number }) {
     return () => clearTimeout(id);
   }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
   const low = (k === 'unity' && v <= 25) || (k === 'wealth' && v <= 10);
+  const store = useStore((s) => (s.game ? E.storeOf(s.game) : 0));
   return (
-    <div className={'stat' + (low ? ' low' : '')} data-tour={'stat-' + k} data-tip={`${STAT_NAMES[k]}: ${STAT_DESC[k]}`}>
+    <div className={'stat' + (low ? ' low' : '')} data-tour={'stat-' + k} data-tip={`${STAT_NAMES[k]}: ${(k === 'wealth' ? `${STAT_DESC[k]} Кладовая вмещает ${store}, лишнее портится.` : STAT_DESC[k])}`}>
       <StatIcon k={k} />
       <div className="stat-body">
         <span className="stat-name">{STAT_NAMES[k]}</span>
@@ -94,11 +95,11 @@ export function Hud() {
             <div className="crest-emblem"><Icon name="crown" size={20} /></div>
             <div className="crest-main" data-tip={E.lawList(g).length || g.home ? `${g.home ? `Живём ${HOMES[g.home].at}: ${modText(HOMES[g.home].mod)}. ` : ''}Законы рода: ${E.lawList(g).map((l) => `«${l.name}» (${l.text})`).join('; ')}` : undefined}>
               <FamilyName text={E.familyTitle(g)} era={g.era} />
-              <div className="crest-sub">{era.name} · год {g.year}{g.home && g.era > 0 ? ` · ${HOMES[g.home].at}` : ''}{g.flags.plague && g.era === 3 ? ' · идёт мор' : ''}{g.era === 5 && g.market !== undefined ? ` · рынок: ${['обвал', 'спад', 'ровно', 'рост', 'бум'][g.market + 2]}` : ''}</div>
+              <div className="crest-sub"><span>{era.name}</span><span>год {g.year}</span>{g.home && g.era > 0 ? <span>{HOMES[g.home].at}</span> : null}{g.flags.plague && g.era === 3 ? <span>идёт мор</span> : null}{g.era === 5 && g.market !== undefined ? <span>рынок: {['обвал', 'спад', 'ровно', 'рост', 'бум'][g.market + 2]}</span> : null}</div>
             </div>
           </div>
-          <div className="goal" data-tour="goal" data-tip={`${prog.label}${g.era < 6 ? ` Дальше: «${ERAS[g.era + 1].name}».` : ''}`}>
-            <div className="era-progress"><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? <>{es.keyBy === 'family' ? '✓ ' : ''}{es.keyName}<em>{es.turns < es.minTurns ? `ещё ${es.minTurns - es.turns} ход.` : es.keyBy === 'family' ? 'готово' : 'изобретите'}</em></> : g.flags.noAI ? 'Технология будущего' : 'Искусственный разум'}</span></div>
+          <div className="goal">
+            <div className="era-progress" data-tour="goal" data-tip={`${prog.label}${g.era < 6 ? ` Дальше: «${ERAS[g.era + 1].name}».` : ''}`}><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? <>{es.keyBy === 'family' ? '✓ ' : ''}{es.keyName}<em>{es.turns < es.minTurns ? `ещё ${es.minTurns - es.turns} ${es.minTurns - es.turns === 1 ? 'ход' : es.minTurns - es.turns < 5 ? 'хода' : 'ходов'}` : es.keyBy === 'family' ? 'готово' : 'изобретите'}</em></> : g.flags.noAI ? 'Технология будущего' : 'Искусственный разум'}</span></div>
             <Fate g={g} />
             {g.eraReady && <button data-tour="era" className="btn primary era-go" disabled={blocked} onClick={() => act(E.proposeEra, 'click')}>В новую эпоху</button>}
           </div>
@@ -141,10 +142,10 @@ export function Hud() {
             {FOCUS_ORDER.map((k, i) => {
               const open = unl[k]; const on = g.focus === k; const v = open ? E.focusGain(g, k) : null;
               return (
-                <button key={k} className={'slot' + (on ? ' on' : '') + (!open ? ' locked' : '') + (open && adv.focus === k && !on ? ' hinted' : '')} onClick={() => (open ? setFocus(k) : showToast(E.lockHint(k)))} data-tip={open ? `${era.focusDesc[k]} ${E.gainWhy(g, k)}` : E.lockHint(k)}>
+                <button key={k} data-focus={k} className={'slot' + (on ? ' on' : '') + (!open ? ' locked' : '') + (open && adv.focus === k && !on ? ' hinted' : '')} onClick={() => (open ? setFocus(k) : showToast(E.lockHint(k)))} data-tip={open ? `${era.focusDesc[k]} ${E.gainWhy(g, k)}` : E.lockHint(k)}>
                   <FocusIcon k={k} size={26} /><kbd>{i + 1}</kbd>
                   <b>{open ? era.focusNames[k] : 'Скоро'}</b>
-                  <span>{v ? `+${v.amount} ${STAT_SHORT[v.stat]}` : ' '}</span>
+                  <span>{v ? `+${v.amount} ${STAT_SHORT[v.stat]}` : ' '}{open && E.tired(g, k) > 0 ? <i className="tired">−{Math.round(E.tired(g, k) * 100)}%</i> : null}</span>
                 </button>
               );
             })}
@@ -554,7 +555,7 @@ function DeedBar() {
         return (
           <button key={k} className={'slot deed' + (on ? ' on' : '') + (!st.ok ? ' off' : '')} onClick={click} data-tip={`${st.name}. ${E.DEED_DESC[k]}${st.why ? ` ${st.why}.` : ''}`}>
             <Icon name={DEED_GLYPH[k]} size={26} />
-            <b>{k === 'explore' ? 'Поход' : k === 'build' ? 'Стройка' : 'Учёба'}</b><span>{st.ok ? st.cost.replace('достаток', 'дост.').replace('знания', 'знан.') : k === 'explore' && /взросл/.test(st.why ?? '') ? 'нужны двое' : /^Нужно \d+/.test(st.why ?? '') ? `нужно ${st.why!.match(/\d+/)![0]} дост.` : k === 'build' && E.unlockedStats(g).wealth ? 'готово' : 'позже'}</span>
+            <b>{k === 'explore' ? 'Поход' : k === 'build' ? 'Стройка' : 'Учёба'}</b><span>{st.ok ? st.cost.replace('достаток', 'дост.').replace('знания', 'знан.') : k === 'explore' && /взросл/.test(st.why ?? '') ? 'нужны двое' : /^Нужно \d+/.test(st.why ?? '') ? `не хватает ${Math.max(1, +st.why!.match(/\d+/)![0] - Math.round(g.stats.wealth))}` : k === 'build' && E.unlockedStats(g).wealth ? 'готово' : 'позже'}</span>
           </button>
         );
       })}

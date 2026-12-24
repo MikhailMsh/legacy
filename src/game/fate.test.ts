@@ -32,6 +32,17 @@ describe('законы, знамения, клятвы', () => {
     const n = E.advanceTurn({ ...s, queue: [] }, 'craft'); expect(n.home).toBe('plain'); expect(n.queue.some((q) => q.kind === 'event' && q.eventId === 'settle')).toBe(false);
     expect(E.advanceTurn({ ...begin(), era: 2 }, 'craft').queue.some((q) => q.kind === 'event' && q.eventId === 'settle')).toBe(true);
   });
+  it('река в походе: дальние находки ждут переправы, у каждого способа своя цена', () => {
+    const at = (): GameState => ({ ...begin(), visit: { era: 0, land: 0, weather: 'clear', finds: E.FINDS[0].slice(0, 5).map((f) => f.id), done: [], party: [begin().headId], lead: begin().headId, picks: 3, max: 3, why: '', pushed: false, seed: 1, log: [], supplies: { food: false, arms: false, gifts: false } } as unknown as NonNullable<GameState['visit']> });
+    const s = at(); const far = [s.visit!.finds[1], s.visit!.finds[3]]; s.visit!.ford = { far, done: false }; expect(E.spotOpen(s, far[0])).toBe(false); expect(E.visitSpot(s, far[0], 0)).toBe(s);
+    const raft = E.crossFord(s, 'raft'); expect(raft.visit!.ford!.done).toBe(true); expect(raft.stats.wealth).toBe(s.stats.wealth - E.fordWays(s)[1].cost); expect(E.spotOpen(raft, far[0])).toBe(true); expect(raft.visit!.picks).toBe(3);
+    expect(E.crossFord(s, 'bridge').visit!.picks).toBe(2);
+    let ok = 0, bad = 0; for (let i = 0; i < 60; i++) { const w = E.crossFord({ ...s, rng: i * 7919 }, 'wade'); if (w.visit!.ford!.done) { ok++; expect(w.visit!.picks).toBe(3); } else { bad++; expect(w.visit!.picks).toBe(2); } } expect(ok).toBeGreaterThan(5); expect(bad).toBeGreaterThan(5);
+  });
+  it('богатство не лежит вечно, а одно и то же занятие утомляет', () => {
+    const s = { ...begin(), era: 2, home: 'river' as const }; const rich = { ...s, stats: { ...s.stats, wealth: 400 } }; expect(E.spoil(rich)).toBeGreaterThan(20); expect(E.spoil({ ...s, stats: { ...s.stats, wealth: 20 } })).toBe(0);
+    expect(E.tired({ ...s, lastFocus: 'craft', focusRow: 1 }, 'craft')).toBe(0); expect(E.tired({ ...s, lastFocus: 'craft', focusRow: 3 }, 'craft')).toBeGreaterThan(0.2); expect(E.tired({ ...s, lastFocus: 'craft', focusRow: 3 }, 'lore')).toBe(0);
+  });
   it('темп: год, пять или десять лет за ход; чем короче ход, тем длиннее эпоха и меньше доход за ход', () => {
     let min = 99, cost = 0;
     for (const step of [1, 5, 10] as const) { const s = { ...begin(), step }; const n = E.advanceTurn(s, 'craft'); expect(n.year - s.year).toBe(step); expect(E.minTurnsFor(s)).toBeLessThan(min); min = E.minTurnsFor(s); const c = E.focusGain(s, 'craft').amount; expect(c).toBeGreaterThan(cost); cost = c; }

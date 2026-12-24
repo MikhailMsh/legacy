@@ -29,9 +29,11 @@ function smartFocus(s: GameState) {
   if (s.stats.wealth < 20) return 'craft' as const;
   // a threat is announced two decades ahead: get ready for it
   if (s.omen && s.stats[s.omen.stat] < E.omenNeed(s)) { const f = ({ wealth: 'craft', honor: 'community', unity: 'hearth' } as const)[s.omen.stat]; if (u[f]) return f; }
-  if (s.stats.wealth < 30) return 'craft' as const;
+  if (s.stats.wealth < 30 && E.tired(s, 'craft') < 0.3) return 'craft' as const;
   if (s.stats.unity < 40 && u.hearth) return 'hearth' as const;
-  if (u.lore) return 'lore' as const;
+  // the same work turn after turn brings less: a sensible family changes it
+  if (u.lore && E.tired(s, 'lore') < 0.3) return 'lore' as const;
+  if (u.community && s.stats.honor < 40) return 'community' as const;
   return 'craft' as const;
 }
 
@@ -208,7 +210,7 @@ describe('полное прохождение', () => {
     let done = 0;
     for (let seed = 1; seed <= 100; seed++) if (playToEnd(seed, 'smart').ending?.kind === 'complete') done++;
     console.log('smart complete of 100:', done);
-    expect(done).toBeGreaterThan(35); expect(done).toBeLessThan(65); // who prepares for the threats wins about every second story
+    expect(done).toBeGreaterThan(20); expect(done).toBeLessThan(50); // decisions at random, work and threats in order: about every third story reaches the end
   });
   it('безрассудная игра может привести к угасанию', () => {
     let extinct = 0;

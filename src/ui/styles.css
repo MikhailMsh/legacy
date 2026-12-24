@@ -748,3 +748,16 @@ body.in-place .hud { display: none; }
 .walker small { display: block; font-size: 11.5px; color: var(--gold-2); } .find-card.result .btn { display: grid; justify-items: center; line-height: 1.2; } .find-card.result .btn small { font-size: 12px; opacity: .85; font-weight: 500; }
 @media (max-width: 720px) { .trip-steps li:not(.now) { display: none; } .slot-group > small { display: none; } }
 @media (max-width: 860px) { .passing-card { top: auto; bottom: 14px; } }
+
+/* Lines break between whole phrases, never in the middle */
+.crest-sub { display: flex; flex-wrap: wrap; gap: 0 12px; line-height: 1.35; } .crest-sub span { white-space: nowrap; }
+.era-progress { cursor: help; }
+/* Action cards: air on every side, two lines for the name and two for the number */
+.slot, .slot.deed { width: 102px; height: 104px; padding: 9px 7px 8px; grid-template-rows: 26px 1fr auto; gap: 3px; box-sizing: border-box; }
+.slot b { font-size: 12.5px; line-height: 1.15; align-self: center; max-width: 100%; hyphens: manual; -webkit-line-clamp: 3; } .slot span { white-space: normal; text-align: center; text-wrap: balance; font-size: 12px; line-height: 1.15; max-width: 100%; }
+.slot[data-focus] { width: 112px; } .slot .tired { position: absolute; top: 6px; right: 7px; font: 700 11.5px var(--sans); color: #ffb59d; }
+.hotbar .advance-wrap .advance { min-width: 150px; }
+@media (max-width: 1240px) { .slot, .slot.deed, .slot[data-focus] { width: 88px; padding: 8px 6px 7px; } .slot b { font-size: 11.5px; } .slot span { font-size: 11.5px; } .slot-group > small { font-size: 11.5px; } .hotbar .advance-wrap .advance { min-width: 126px; padding: 8px 12px; } }
+@media (max-width: 860px) { .slot, .slot.deed, .slot[data-focus] { width: 80px; height: 88px; padding: 7px 4px 6px; } .slot b { font-size: 11px; } }
+.find-tag small { display: block; font-size: 11.5px; font-weight: 500; opacity: .85; } .find-tag.river { background: #2b6f9c; color: #fff; border-color: #bfe4fb; }
+.btn.dare.rolling { animation: roll .12s linear infinite alternate; } @keyframes roll { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }

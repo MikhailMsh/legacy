@@ -124,8 +124,10 @@ export function Forest({ era, home }: { era: number; home: Home }) {
       <Copies name="grass_2_d" at={set.grass} />
       <Copies name="grass_2_d" at={set.wheat} skin={WHEAT} />
       {A.road && river && <group position={[ROAD_X, 0, bank]}>
-        <B p={[0, -0.16, 0]} s={[ROAD_W + 0.2, 0.26, 4.6]} m={mat('#b9b0a4', { map: era === 1 ? 'planks' : 'flagstone', rep: [1, 2] })} />
-        {[-1, 1].map((sd) => [-1.47, 0, 1.47].map((z) => <GltfProp key={sd + ':' + z} name="fence_wood_straight" p={[sd * (ROAD_W / 2 + 0.02), -0.04, z]} h={0.62} r={[0, Math.PI / 2, 0]} />))}
+        {/* the deck lies over the road, so it reads as a bridge; two beams carry it, rails run along it */}
+        <B p={[0, A.road === 'asphalt' ? -0.16 : -0.05, 0]} s={[ROAD_W + 0.3, 0.26, 4.7]} m={mat(era === 1 ? '#ffffff' : '#d8cfc2', { map: era === 1 ? 'planks' : 'flagstone', rep: [1, 2] })} />
+        {[-1, 1].map((sd) => <B key={'beam' + sd} p={[sd * (ROAD_W / 2 + 0.05), -0.24, 0]} s={[0.2, 0.34, 5.1]} m={mat(era === 1 ? '#c9a27a' : '#a59c90', { map: era === 1 ? 'planks' : 'flagstone', rep: [0.3, 2] })} />)}
+        {[-1, 1].map((sd) => [-1.47, 0, 1.47].map((z) => <GltfProp key={sd + ':' + z} name="fence_wood_straight" p={[sd * (ROAD_W / 2 + 0.05), A.road === 'asphalt' ? -0.04 : 0.06, z]} h={0.5} r={[0, 0, 0]} />))}
       </group>}
       {A.road && A.road !== 'asphalt' && (
         <mesh rotation={[-Math.PI / 2, 0, 0]} position={[ROAD_X, 0.0, 0]} receiveShadow material={road!}><planeGeometry args={[ROAD_W + 0.7, 60]} /></mesh>

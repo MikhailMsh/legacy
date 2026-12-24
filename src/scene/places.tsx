@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { useStore } from '../store';
 import { FIND, LANDS, type Find } from '../game/data/places';
 import type { Character } from '../game/types';
-import { ageOf, spotOpen } from '../game/engine';
+import { ageOf, beyond, spotOpen } from '../game/engine';
 import { LIVE_TWIN } from '../game/data/places-live';
 import { GltfProp } from './kit';
 import { hasPack, isLive, LiveModel, LIVE_SIZE, liveHeight } from './live';
@@ -21,32 +21,34 @@ const R2 = Math.SQRT1_2;
 export const toWorld = (a: number, u: number): [number, number] => [a * R2 - u * R2, -a * R2 - u * R2];
 const TURN = Math.PI / 4;
 const SLOTS: [number, number][] = [[-6.4, 0.9], [-3.9, 5.6], [0.1, 7.6], [4.1, 5.6], [6.5, 0.9]];
-export function slotOf(i: number, seed: number): [number, number] {
-  const r = mulberry(seed + i * 77);
-  return toWorld(SLOTS[i][0] + (r() - 0.5) * 0.7, SLOTS[i][1] + (r() - 0.5) * 0.7);
+/** Where a river has to be crossed it runs through the middle: three finds before it, two behind. */
+const FORD_SLOTS: [number, number][] = [[-6.4, 0.7], [-3.7, 10.0], [0.2, 2.6], [3.9, 10.0], [6.5, 0.7]]; const FORD_U = 6.3, FORD_A = -2.3;
+export function slotOf(i: number, seed: number, ford = false): [number, number] {
+  const r = mulberry(seed + i * 77); const S = ford ? FORD_SLOTS : SLOTS;
+  return toWorld(S[i][0] + (r() - 0.5) * 0.7, S[i][1] + (r() - 0.5) * 0.7);
 }
 /** Where a person stands to deal with a find. */
-export function standAt(i: number, seed: number): [number, number] {
-  const [x, z] = slotOf(i, seed); const d = Math.hypot(x, z); const k = (d - 2.1) / d;
+export function standAt(i: number, seed: number, ford = false): [number, number] {
+  const [x, z] = slotOf(i, seed, ford); if (ford && (i === 1 || i === 3)) { const [a, u] = [(x - z) * R2, -(x + z) * R2]; return toWorld(a + (a < 0 ? 1.7 : -1.7), u - 1.0); } const d = Math.hypot(x, z); const k = (d - 2.1) / d;
   return [x * k, z * k];
 }
 
 /** A meadow that is level where people walk; the river bends behind the finds, and hills rise after it. */
 const RIVER_U = 10.4;
-export const placeLand = (river: boolean, seed: number, peaks = 1) => (x: number, z: number): number => {
+export const placeLand = (river: boolean, seed: number, peaks = 1, ru = RIVER_U) => (x: number, z: number): number => {
   const a = (x - z) * R2, u = -(x + z) * R2, k = (seed % 97) + 3;
   const wild = Math.max(smooth(9, 13, Math.abs(a)), smooth(8.6, 11.5, u), smooth(5.5, 9, -u));
   let h = wild * (noise2(x * 0.24 + k, z * 0.24) - 0.4) * 0.6 + smooth(12.8, 20, u) * (0.6 + peaks * (noise2(a * 0.19 + k, u * 0.12) * 5.6 + noise2(a * 0.6 + k, u * 0.5) * 1.5));
-  if (river) { const r = Math.abs(u - RIVER_U - Math.sin(a * 0.3 + k) * 0.45); h = h * smooth(1.2, 2.6, r) - 0.95 * (1 - smooth(0.45, 1.75, r)); }
+  if (river) { const r = Math.abs(u - ru - Math.sin(a * 0.3 + k) * (ru === RIVER_U ? 0.45 : 0.3)); h = h * smooth(1.2, 2.6, r) - 0.95 * (1 - smooth(0.45, 1.75, r)); }
   return h - 0.012;
 };
 const roads = new Map<THREE.Material, THREE.Material>();
 const roadSkin = (c: string, o: Parameters<typeof mat>[1]) => { const b = mat(c, o); if (!roads.has(b)) { b.userData.across = 'y'; roads.set(b, softRoad(b)); } return roads.get(b)!; };
 /** Flat wide stones are measured by width, so none of them hides what stands behind. */
 const slim = (n: string, h: number, w: number) => Math.min(h, (h * w) / (2 * reach(n, h)));
-function Landscape({ era, land, seed }: { era: number; land: number; seed: number }) {
+function Landscape({ era, land, seed, ford }: { era: number; land: number; seed: number; ford: boolean }) {
   const L = LANDS[era][land];
-  const height = useMemo(() => placeLand(L.way === 'river', seed, L.far.some((n) => /^(mountain|hill)/.test(n)) ? 1 : 0.25), [L, seed]);
+  const height = useMemo(() => placeLand(L.way === 'river', seed, L.far.some((n) => /^(mountain|hill)/.test(n)) ? 1 : 0.25, ford ? FORD_U : RIVER_U), [L, seed, ford]);
   const set = useMemo(() => {
     const rnd = mulberry(seed);
     const riverRow = 6, roadRow = -2;
@@ -67,8 +69,8 @@ function Landscape({ era, land, seed }: { era: number; land: number; seed: numbe
     }
     // woods at the sides and behind the finds, small things on the meadow; nothing on the stage or on the road
     const wood = new Map<string, Copy[]>(), small = new Map<string, Copy[]>(); const taken: { a: number; u: number; r: number }[] = [];
-    const slots = SLOTS.map(([sa, su]) => ({ a: sa, u: su, r: 2.5 }));
-    const free = (pa: number, pu: number, r: number) => ![...slots, ...taken].some((q) => Math.hypot(q.a - pa, q.u - pu) < q.r + r) && !(L.way === 'river' && Math.abs(pu - riverRow * 1.732) < 1.2 + r * 0.6) && !((L.way === 'road' || L.way === 'asphalt') && Math.abs(pu - roadRow * 1.732) < 1.2 + r * 0.6);
+    const slots = (ford ? FORD_SLOTS : SLOTS).map(([sa, su]) => ({ a: sa, u: su, r: 2.5 }));
+    const free = (pa: number, pu: number, r: number) => ![...slots, ...taken].some((q) => Math.hypot(q.a - pa, q.u - pu) < q.r + r) && !(L.way === 'river' && Math.abs(pu - (ford ? FORD_U : riverRow * 1.732)) < 2.0 + r * 0.6) && !((L.way === 'road' || L.way === 'asphalt') && Math.abs(pu - roadRow * 1.732) < 1.2 + r * 0.6);
     for (let i = 0, n = 0; i < 900 && n < 46; i++) {
       const pa = (rnd() - 0.5) * 36, pu = n > 24 ? 12.3 + rnd() * 5 : -8 + rnd() * 19.5; const nme = L.trees[Math.floor(rnd() * L.trees.length)];
       const h = /rock_[AB]$|structure/.test(nme) ? 1.4 + rnd() * 1.6 : 2.6 + rnd() * 1.6; const r = reach(nme, h);
@@ -85,7 +87,7 @@ function Landscape({ era, land, seed }: { era: number; land: number; seed: numbe
     }
     const clouds = Array.from({ length: 4 }, (_, i) => ({ a: -13 + i * 8.5 + rnd() * 3, u: 17 + rnd() * 2, y: 3.6 + rnd() * 1.8, h: 1 + rnd() * 0.8, n: rnd() < 0.5 ? 'cloud_big' : 'cloud_small' }));
     return { asphalt, far: [...far], wood: [...wood], small: [...small], clouds };
-  }, [era, land, seed, height]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [era, land, seed, height, ford]); // eslint-disable-line react-hooks/exhaustive-deps
   const cl = useRef<THREE.Group>(null);
   useFrame((_, dt) => { cl.current?.children.forEach((c, i) => { c.position.x += dt * (0.1 + i * 0.03) * R2; c.position.z -= dt * (0.1 + i * 0.03) * R2; }); });
   const g = L.ground;
@@ -129,10 +131,10 @@ function Breath({ seed, children }: { seed: number; children: ReactNode }) {
   return <group ref={ref}>{children}</group>;
 }
 
-function FindModel({ f, i, seed, open, near, onPick }: { f: Find; i: number; seed: number; open: boolean; near: boolean; onPick: () => void }) {
+function FindModel({ f, i, seed, open, near, onPick, ford, far }: { ford: boolean; far: boolean; f: Find; i: number; seed: number; open: boolean; near: boolean; onPick: () => void }) {
   const [hover, setHover] = useState(false);
   const ref = useGlow(open && (hover || near));
-  const [x, z] = slotOf(i, seed);
+  const [x, z] = slotOf(i, seed, ford);
   const busy = useStore((s) => !!s.acting && s.walk?.spot === f.id && performance.now() < s.acting.turn + 2500);
   const era = useStore((s) => s.game?.visit?.era ?? 0), land = useStore((s) => s.game?.visit?.land ?? 0);
   // the same find never stands quite the same way: its size, turn and neighbours change, and some come alive
@@ -164,7 +166,7 @@ function FindModel({ f, i, seed, open, near, onPick }: { f: Find; i: number; see
       </mesh>
       <Html position={[0, Math.min(h, i === 0 || i === 4 ? 2.3 : 3.4) + 0.45, 0]} center zIndexRange={[4, 0]}>
         <button className={'find-tag' + (open ? '' : ' done') + (hover ? ' on' : '')} disabled={!open} onClick={(e) => { e.stopPropagation(); onPick(); }}
-          onPointerEnter={() => open && setHover(true)} onPointerLeave={() => setHover(false)}>{f.name}</button>
+          onPointerEnter={() => open && setHover(true)} onPointerLeave={() => setHover(false)}>{f.name}{far && <small>за рекой · добыча ×1,5</small>}</button>
       </Html>
     </group>
   );
@@ -199,16 +201,24 @@ function Traveller({ c, age, era, i, lead, onPick }: { c: Character; age: number
     const g = root.current; if (!g) return; const dt = Math.min(raw, 0.05);
     const S = useStore.getState(); const w = S.walk; const act = S.acting; const me = act?.id === c.id;
     // the chosen one goes to the target, the others keep a few steps behind
-    let tx = home[0], tz = home[1];
+    let tx = home[0], tz = home[1]; const V = S.game?.visit;
     if (w) {
       if (lead) { tx = w.x; tz = w.z; }
       else { const side = i % 2 ? 1 : -1; const l = Math.hypot(w.x, w.z) || 1; const back = 1.5 + i * 0.35; tx = w.x - (w.x / l) * back + (-w.z / l) * side * 1.0; tz = w.z - (w.z / l) * back + (w.x / l) * side * 1.0; }
+    }
+    const goal = Math.hypot(tx - g.position.x, tz - g.position.z);
+    // over the river only at the crossing, one after another
+    if (V?.ford) {
+      const a = (g.position.x - g.position.z) * R2, u = -(g.position.x + g.position.z) * R2, tu = -(tx + tz) * R2; const inRiver = Math.abs(u - FORD_U) < 2.0;
+      if (!V.ford.done && tu > FORD_U - 2) [tx, tz] = toWorld(((tx - tz) * R2) * 0.5 + (i - 1) * 0.8, FORD_U - 2.1);
+      else if ((u < FORD_U) !== (tu < FORD_U)) { if (!inRiver && Math.abs(a - FORD_A) > 0.3) [tx, tz] = toWorld(FORD_A, u < FORD_U ? FORD_U - 2.1 : FORD_U + 2.1); else [tx, tz] = toWorld(FORD_A, tu > FORD_U ? FORD_U + 2.2 : FORD_U - 2.2); }
+      const deep = Math.max(0, 1 - Math.abs(u - FORD_U) / 1.75); const y = V.ford.way && V.ford.way !== 'wade' ? Math.min(1, deep * 4) * 0.16 : -Math.min(1, deep * 2) * 0.62; g.position.y = THREE.MathUtils.lerp(g.position.y, y, Math.min(1, dt * 10));
     }
     const dx = tx - g.position.x, dz = tz - g.position.z, d = Math.hypot(dx, dz);
     const moving = d > 0.12 && !act;
     if (moving) {
       const v = Math.min((lead ? 3.6 : 3.2) * dt, d); g.position.x += (dx / d) * v; g.position.z += (dz / d) * v; st.current.face = Math.atan2(dx, dz);
-    } else if (lead && w && w.key !== st.current.told) {
+    } else if (lead && w && w.key !== st.current.told && goal < 0.5) {
       st.current.told = w.key; if (w.spot) { st.current.face = Math.atan2(w.fx! - g.position.x, w.fz! - g.position.z); S.setSpot(w.spot); }
     }
     let df = st.current.face - g.rotation.y; df = Math.atan2(Math.sin(df), Math.cos(df)); g.rotation.y += df * Math.min(1, dt * 10);
@@ -241,7 +251,9 @@ export function PlaceScene() {
   if (!g || !v) return null;
   if (v.party.length > party.current.length) party.current = v.party;
   const people = [...new Set([...party.current])].filter((id) => v.party.includes(id) || id === gone).map((id) => g.characters[id]).filter(Boolean);
-  const go = (id: string, i: number) => { const [x, z] = standAt(i, v.seed); const [fx, fz] = slotOf(i, v.seed); useStore.getState().march({ x, z, fx, fz, spot: id }); };
+  const ford = !!v.ford, wait = ford && !v.ford!.done && v.picks > 0;
+  const bank = () => { const [x, z] = toWorld(FORD_A, FORD_U - 2.1), [fx, fz] = toWorld(FORD_A, FORD_U); useStore.getState().march({ x, z, fx, fz, spot: '~river' }); };
+  const go = (id: string, i: number) => { if (beyond(v, id)) { bank(); return; } const [x, z] = standAt(i, v.seed, ford); const [fx, fz] = slotOf(i, v.seed, ford); useStore.getState().march({ x, z, fx, fz, spot: id }); };
   const ground = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 6) return; e.stopPropagation();
     const d = Math.hypot(e.point.x, e.point.z), k = d > 5.4 ? 5.4 / d : 1;
@@ -249,9 +261,11 @@ export function PlaceScene() {
   };
   return (
     <group>
-      <Landscape era={v.era} land={v.land} seed={v.seed} />
+      <Landscape era={v.era} land={v.land} seed={v.seed} ford={ford} />
+      {ford && v.ford!.done && v.ford!.way !== 'wade' && (v.ford!.way === 'raft' ? [-0.75, 0, 0.75] : [-0.36, 0.36]).map((a) => { const [x, z] = toWorld(a + FORD_A, FORD_U); return <GltfProp key={a} name="v_log" p={[x, -0.44, z]} h={0.68} r={[0, TURN, 0]} />; })}
+      {wait && <Html position={[toWorld(FORD_A, FORD_U)[0], 0.5, toWorld(FORD_A, FORD_U)[1]]} center zIndexRange={[5, 0]}><button className="find-tag river" onClick={(e) => { e.stopPropagation(); bank(); }}>Перейти реку</button></Html>}
       <mesh visible={false} rotation={[-Math.PI / 2, 0, 0]} onClick={ground}><planeGeometry args={[60, 60]} /></mesh>
-      {v.finds.map((id, i) => { const f = FIND.get(`${v.era}:${id}`); return f ? <FindModel key={id} f={f} i={i} seed={v.seed} open={spotOpen(g, id)} near={spot === id} onPick={() => go(id, i)} /> : null; })}
+      {v.finds.map((id, i) => { const f = FIND.get(`${v.era}:${id}`); return f ? <FindModel key={id} f={f} i={i} seed={v.seed} ford={ford} far={!!v.ford?.far.includes(id)} open={spotOpen(g, id) || (beyond(v, id) && v.picks > 0)} near={spot === id} onPick={() => go(id, i)} /> : null; })}
       {people.map((c, i) => <Traveller key={c.id} c={c} i={i} age={ageOf(g, c)} era={v.era} lead={c.id === (gone ?? v.lead)} onPick={() => useStore.getState().leadBy(c.id)} />)}
     </group>
   );

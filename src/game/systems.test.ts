@@ -543,7 +543,7 @@ describe('снаряжение похода', () => {
   it('припасы платные: на них нужен Достаток, и они вычитаются при выходе', () => {
     const poor = E.chooseDeed(family(203, [25, 28], 5), 'explore');
     for (const k of ['food', 'arms', 'gifts'] as const) expect(E.setPlan(poor, { supply: k })).toBe(poor);
-    const rich = E.chooseDeed(family(203, [25, 28], 200), 'explore');
+    const rich = E.chooseDeed(family(203, [25, 28], 28), 'explore'); // below what the store holds, so nothing spoils
     const eq = E.setPlan(E.setPlan(rich, { supply: 'food' }), { supply: 'arms' });
     expect(eq.deedPlan!.food && eq.deedPlan!.arms).toBe(true);
     const after = E.advanceTurn(eq);
