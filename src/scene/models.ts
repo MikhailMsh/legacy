@@ -6,6 +6,7 @@ import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.j
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Character } from '../game/types';
 import { isLive, loadAnyLive } from './live';
+import { isPacked, propBytes } from './prop-packs';
 
 export type ModelName = 'barbarian' | 'rogue' | 'rogue_hooded' | 'mage' | 'knight' | 'barbarian2' | 'rogue2' | 'rogue_hooded2' | 'mage2' | 'knight2' | 'ranger';
 /** Adventurers 2.0 (light rig, no clips of its own) — animated with the 1.0 clips, which drive the same bone names. */
@@ -241,12 +242,13 @@ function atlasMaterial(id: string): Promise<THREE.MeshStandardMaterial> {
 }
 const SOFT = /^(tree|bush|cloud|hill|mountain|rock_[123]|rocks?_|v_log|v_stump|trunk|resource_lumber)/, ROCKY = /^(tree_bare|tree_dead|rock|mountain|hill|trunk|v_|resource)/;
 const propCache = new Map<string, Promise<GLTF>>();
-export const hasProp = (name: string) => PROP_BY_NAME.has(name);
+export const hasProp = (name: string) => PROP_BY_NAME.has(name); // a packed model has a name here, with an empty address
 export const PROP_NAMES = [...PROP_BY_NAME.keys()];
 export function loadProp(name: string): Promise<GLTF> {
   if (!propCache.has(name)) {
     const url = PROP_BY_NAME.get(name);
-    propCache.set(name, !url ? Promise.reject(new Error('no prop ' + name)) : loader.loadAsync(url).then(async (g) => {
+    const file = isPacked(name) ? propBytes(name).then((b) => loader.parseAsync(b, '')) : url ? loader.loadAsync(url) : Promise.reject(new Error('no prop ' + name));
+    propCache.set(name, file.then(async (g) => {
       const jobs: Promise<void>[] = [];
       g.scene.traverse((o) => {
         const m = o as THREE.Mesh; if (!m.isMesh) return;
@@ -257,7 +259,8 @@ export function loadProp(name: string): Promise<GLTF> {
       await Promise.all(jobs);
       return g;
     }));
-    propCache.get(name)!.catch(() => { if (import.meta.env.DEV) console.warn('prop', name); });
+    propCache.get(name)!.catch(() => { if (import.meta.env.DEV) console.warn('prop', name); if (isPacked(name)) propCache.delete(name); });
+    return propCache.get(name) ?? Promise.reject(new Error('no prop ' + name));
   }
   return propCache.get(name)!;
 }

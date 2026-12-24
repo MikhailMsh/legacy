@@ -1,0 +1,34 @@
+// Still models of the later ages live next to the game (public/pack/props<N>.js, made by vite from src/assets/era-props.json)
+// and are read when they are needed. A file that cannot be read leaves its things out; the game goes on.
+import ERA_PROPS from '../assets/era-props.json';
+
+const MAP = ERA_PROPS as Record<string, number[]>;
+type Pack = Record<string, string>;
+const packs = new Map<number, Promise<Pack>>(), here = new Map<number, Pack>();
+export const isPacked = (name: string) => name in MAP;
+let playing = 0; // the age on the stage: a model shared by several ages is taken from its file
+export const playEra = (era: number) => { playing = era; };
+
+export function loadPropPack(era: number): Promise<void> {
+  if (era < 1 || era > 6) return Promise.resolve();
+  let p = packs.get(era);
+  if (!p) {
+    p = new Promise<Pack>((ok, no) => {
+      const el = document.createElement('script'); el.src = `${import.meta.env.BASE_URL}pack/props${era}.js`; el.async = true;
+      el.onload = () => { const all = (window as unknown as { __legacyProps?: Record<number, Pack> }).__legacyProps; const got = all?.[era]; el.remove(); if (got) { delete all![era]; here.set(era, got); ok(got); } else no(new Error('empty pack')); };
+      el.onerror = () => { el.remove(); no(new Error('no pack')); };
+      document.head.appendChild(el);
+    });
+    packs.set(era, p);
+    p.catch(() => packs.delete(era)); // the next time it is needed, it is asked for again
+  }
+  return p.then(() => {});
+}
+/** The bytes of a model from a file already read, or from the first of its ages. */
+export async function propBytes(name: string): Promise<ArrayBuffer> {
+  const eras = MAP[name]; const era = eras.find((e) => here.has(e)) ?? (eras.includes(playing) ? playing : eras[0]);
+  if (era === undefined) throw new Error('unused prop ' + name);
+  await loadPropPack(era);
+  const b64 = here.get(era)?.[name]; if (!b64) throw new Error('no prop ' + name);
+  return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
+}

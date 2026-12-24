@@ -15,9 +15,26 @@ const boot = () => ({
 /** In the single file the code goes last: the browser shows the page before it has read fourteen megabytes. */
 const codeLast = () => ({ name: 'code-last', closeBundle() { const f = 'dist-single/index.html'; const t = fs.readFileSync(f, 'utf8'); const i = t.indexOf('<script type="module"'), j = t.indexOf('</script>', i) + 9; if (i < 0 || i > t.lastIndexOf('<div id="root">')) return; const code = t.slice(i, j).replace('<script type="module"', '<script id="gamecode" type="module"'); const rest = (t.slice(0, i) + t.slice(j)).replace('<div id="boot">', () => `<script>window.__size=${code.length}</script><div id="boot">`); const k = rest.lastIndexOf('</body>'); fs.writeFileSync(f, rest.slice(0, k) + code + rest.slice(k)); } });
 
+/** Models of the later ages (src/assets/era-props.json) stay out of the code: each age has its file in public/pack. */
+const eraProps = () => {
+  const map = JSON.parse(fs.readFileSync('src/assets/era-props.json', 'utf8')) as Record<string, number[]>;
+  return {
+    name: 'era-props', enforce: 'pre' as const,
+    buildStart() {
+      fs.mkdirSync('public/pack', { recursive: true });
+      for (let e = 1; e < 7; e++) {
+        const o = Object.fromEntries(Object.entries(map).filter(([, l]) => l.includes(e)).map(([n]) => [n, fs.readFileSync(`src/assets/props/${n}.glb`).toString('base64')]));
+        const file = `public/pack/props${e}.js`, text = `(window.__legacyProps||(window.__legacyProps={}))[${e}]=${JSON.stringify(o)};`;
+        if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text);
+      }
+    },
+    load(id: string) { const n = /\/assets\/props\/([^/]+)\.glb\?/.exec(id)?.[1]; return n && n in map ? 'export default ""' : null; },
+  };
+};
+
 export default defineConfig(({ mode }) => ({
   base: './',
-  plugins: [react(), boot(), ...(mode === 'single' ? [viteSingleFile(), codeLast()] : [])],
+  plugins: [eraProps(), react(), boot(), ...(mode === 'single' ? [viteSingleFile(), codeLast()] : [])],
   build: {
     outDir: mode === 'single' ? 'dist-single' : 'dist', chunkSizeWarningLimit: 2000, assetsInlineLimit: mode === 'single' ? 100_000_000 : 4096,
     rollupOptions: mode === 'single' ? {} : { output: { manualChunks: { three: ['three'], r3f: ['@react-three/fiber', '@react-three/drei'], react: ['react', 'react-dom', 'zustand'] } } },

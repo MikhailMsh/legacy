@@ -43,6 +43,7 @@
 В2 — дым и свечи: `Smoke` в `Flame.tsx`; свечи `candle_lit` и `candle_triple` в комнатах зажигаются сами (`WICKS` в `rooms.tsx`).
 В3 — три уровня качества: таблица `QUALITY` в `src/scene/quality.ts`, «Красивая / Средняя / Быстрая».
 В4 — ещё 16 клипов в `anims.glb` (всего 45, +202 КБ): `Sit_Floor_Down`, `Sit_Floor_StandUp`, `Sit_Chair_Down`, `Sit_Chair_StandUp`, `Lie_Down`, `Lie_StandUp` (играть один раз), `Fishing_Cast`, `Fishing_Reeling`, `Fishing_Catch`, `Hammer`, `Saw`, `Dig`, `Chop`, `Work_C`, `Working_C`, `Holding_A`. Клипа разговора в архиве нет.
+В5 — загрузка по эпохам (сделана раньше выгрузки эпох): `dist-single/index.html` 9,86 МБ, модели поздних эпох в `pack/props1…6.js`. **При выкладке артефакта класть всю папку `pack/` рядом с `index.html`.**
 
 ## Часть В — пять задач для Sonnet (после аудита 24.12)
 

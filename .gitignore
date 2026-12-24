@@ -10,3 +10,4 @@ legacy-itch.zip
 
 .graph/
 graphify-out/
+public/pack/props*.js

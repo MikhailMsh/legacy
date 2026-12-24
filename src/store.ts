@@ -32,6 +32,7 @@ import * as E from './game/engine';
 import { clearSave, loadGame, loadSettings, saveGame, saveSettings, type Settings } from './game/save';
 import { audio } from './audio/audio';
 import { preloadProps } from './scene/models';
+import { loadPropPack, playEra } from './scene/prop-packs';
 import { hasPack, isLive, loadLive, loadPack } from './scene/live';
 import { LIVE_TWIN } from './game/data/places-live';
 import { STAT_DESC, STAT_NAMES } from './game/data/core';
@@ -315,7 +316,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ passing: { key, from: g.year, years: E.stepOf(g), ms: PASS_MS[E.stepOf(g)] + (deed ? 1700 : 0), ready: false, deed, say: deed ? DEED_SAY[deed.kind][g.era] : undefined, marks: marksOf(g, next), next } });
     // while the years run: what the house will gain, the moving models of the age, and the save
     const need = [...newlyEarned(g, next).map((d) => d.n), ...(deed ? deedProps(g.era, deed.kind, deed.level) : [])];
-    void Promise.race([Promise.all([preloadProps(need), loadPack(next.era).catch(() => null)]), wait(5000)]).then(() => { const p = get().passing; if (p?.key === key) set({ passing: { ...p, ready: true } }); });
+    void Promise.race([Promise.all([preloadProps(need), loadPack(next.era).catch(() => null), loadPropPack(next.era).catch(() => null)]), wait(5000)]).then(() => { const p = get().passing; if (p?.key === key) set({ passing: { ...p, ready: true } }); });
   },
   advanceNow: (focus) => {
     const g = get().game; if (!g || !E.canAdvance(g)) return;
@@ -383,3 +384,11 @@ useStore.subscribe((s, p) => {
 addLosses = (g, next, skip) => { const l = lossesBetween(g, next, skip); if (l.length) { if (l.some((x) => x.kind === 'dead')) audio.sfx('mourn'); useStore.setState({ losses: [...useStore.getState().losses, ...l] }); } };
 
 export function newGameFromScratch() { clearSave(); }
+
+// the models of the age being played come at once, those of the next one from the middle of this age on
+useStore.subscribe((st, was) => {
+  const g = st.game; if (!g || (g.era === was.game?.era && g.turnsInEra === was.game?.turnsInEra && g.visit?.era === was.game?.visit?.era)) return;
+  playEra(g.visit?.era ?? g.era);
+  void loadPropPack(g.era).catch(() => {});
+  if (g.turnsInEra * 2 >= E.eraStatus(g).minTurns) void loadPropPack(g.era + 1).catch(() => {});
+});
