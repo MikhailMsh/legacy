@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc",
-    "itch": "npm run build && rm -f legacy-itch.zip && cd dist && zip -qr ../legacy-itch.zip . -x \"licenses/*.md~\" && cd .. && echo legacy-itch.zip"
+    "itch": "npm run build && rm -f legacy-itch.zip && cd dist && zip -qr ../legacy-itch.zip . -x \"licenses/*.md~\" && cd .. && echo legacy-itch.zip",
+    "graph": "node scripts/graph.mjs"
   },
   "license": "ISC",
   "dependencies": {

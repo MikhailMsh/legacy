@@ -7,3 +7,6 @@ dist-single
 tests/shots
 .DS_Store
 legacy-itch.zip
+
+.graph/
+graphify-out/
