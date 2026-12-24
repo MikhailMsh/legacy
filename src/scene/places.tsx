@@ -3,6 +3,7 @@ import { Html } from '@react-three/drei';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import * as THREE from 'three';
+import { dress } from './gear';
 import { useStore } from '../store';
 import { FIND, LANDS, type Find } from '../game/data/places';
 import type { Character } from '../game/types';
@@ -185,7 +186,7 @@ function Traveller({ c, age, era, i, lead, onPick }: { c: Character; age: number
     let alive = true;
     Promise.all([loadModel(look.model), loadModel(look.head), clipsFor(look.model)]).then(([g, hg, clips]) => {
       if (!alive || !holder.current) return;
-      const inst = instantiate(g, look.model, look, era, hg);
+      const inst = instantiate(g, look.model, look, era, hg); void dress(inst, look.gear, era).catch(() => {});
       holder.current.clear(); holder.current.add(inst);
       const mixer = new THREE.AnimationMixer(inst); const actions = new Map(clips.map((k) => [k.name, mixer.clipAction(k)]));
       anim.current = { mixer, actions };

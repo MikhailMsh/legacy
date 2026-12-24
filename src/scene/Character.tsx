@@ -11,6 +11,7 @@ import { pushOut, solids } from './room-boxes';
 import { LAYOUTS, type XZ } from './layout';
 import { deedNow } from './DeedScene';
 import { clipsFor, instantiate, loadModel, lookFor } from './models';
+import { dress, gearKey, holdFor } from './gear';
 
 // ── spot reservation shared by all walkers ──
 const reserved = new Map<string, string>();
@@ -87,6 +88,7 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
   const elder = age >= 58;
   const child = age < 14;
   const look = useMemo(() => lookFor(c, age, era), [c, age, era]);
+  const held = useRef<{ own: THREE.Object3D | null; tools: Map<string, THREE.Object3D | null>; inst: THREE.Object3D } | null>(null);
   const anim = useRef<{ mixer: THREE.AnimationMixer; actions: Map<string, THREE.AnimationAction>; current?: THREE.AnimationAction } | null>(null);
   const height = 1.75 * look.scale;
   const head = useRef<THREE.Object3D | null>(null); const glance = useRef({ yaw: 0, t: 0, to: 0, base: new THREE.Quaternion(), out: new THREE.Quaternion(9, 9, 9, 9) });
@@ -100,6 +102,8 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
     Promise.all([loadModel(look.model), loadModel(look.head), clipsFor(look.model)]).then(([gltf, headGltf, clips]) => {
       if (!alive || !holder.current) return;
       const inst = instantiate(gltf, look.model, look, era, headGltf);
+      held.current = { own: null, tools: new Map(), inst }; const mine = held.current;
+      dress(inst, look.gear, era).then((h) => { mine.own = h; }).catch(() => {});
       holder.current.clear();
       holder.current.add(inst);
       const mixer = new THREE.AnimationMixer(inst);
@@ -111,12 +115,13 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
       anim.current = { mixer, actions, current: idle };
     }).catch(() => {});
     return () => { alive = false; anim.current?.mixer.stopAllAction(); anim.current = null; };
-  }, [look.model, look.head, look.scale, look.tintVariant, look.hide.source, era]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [look.model, look.head, look.scale, look.tintVariant, look.hide.source, gearKey(look.gear), look.hair, era]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const play = (name: Anim, speed = 1) => {
     const a = anim.current; if (!a) return;
     const next = a.actions.get(name);
     if (!next) return;
+    if (held.current) holdFor(held.current, name);
     if (next === a.current) { next.timeScale = speed; return; }
     next.reset().setEffectiveTimeScale(speed).setEffectiveWeight(1).fadeIn(0.38).play();
     a.current?.fadeOut(0.38);
@@ -226,7 +231,7 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
       // the clip does not always write the head anew: the glance is laid over the clip's own pose, never over yesterday's glance
       if (!hb.quaternion.equals(gl.out)) gl.base.copy(hb.quaternion); hb.quaternion.copy(gl.base); hb.rotateY(gl.yaw); hb.rotateX(Math.sin(t * 0.9) * 0.025);
       gl.out.copy(hb.quaternion);
-      if (crown.current) { g.updateWorldMatrix(true, false); hb.updateWorldMatrix(true, false); const w = hb.getWorldPosition(tmp); g.worldToLocal(w); crown.current.position.set(w.x, w.y + 0.78 * look.scale + Math.sin(t * 2) * 0.015, w.z); }
+      if (crown.current) { g.updateWorldMatrix(true, false); hb.updateWorldMatrix(true, false); const w = hb.getWorldPosition(tmp); g.worldToLocal(w); crown.current.position.set(w.x, w.y + (look.gear.hat ? 1.2 : 0.78) * look.scale + Math.sin(t * 2) * 0.015, w.z); }
     }
     if (crown.current) crown.current.rotation.y += dt * 0.7;
   });
@@ -239,7 +244,7 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
       <mesh position={[0, height / 2, 0]} visible={false}><cylinderGeometry args={[0.4, 0.4, height, 8]} /></mesh>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.075, 0]} material={mat('#000000', { basic: true, opacity: 0.28 })}><circleGeometry args={[0.36 * look.scale, 18]} /></mesh>
       <group ref={holder} position={[0, 0.06, 0]} />
-      {isHead && <group ref={crown} position={[0, height + 0.12, 0]}><GltfProp name="v_crown" p={[0, 0, 0]} h={0.17} /></group>}
+      {isHead && <group ref={crown} position={[0, height + (look.gear.hat ? 0.5 : 0.12), 0]}><GltfProp name="v_crown" p={[0, 0, 0]} h={0.17} /></group>}
       {(hover || selected) && (
         <Html position={[0, height + 0.55, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
           <div className="world-label">{c.name}<span>{age} {ageWord(age)}</span></div>

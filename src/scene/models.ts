@@ -7,6 +7,7 @@ import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.j
 import type { Character } from '../game/types';
 import { isLive, loadAnyLive } from './live';
 import { isPacked, propBytes } from './prop-packs';
+import { DYES, dress, gearFor, gearKey, type Gear } from './gear';
 
 export type ModelName = 'barbarian' | 'rogue' | 'rogue_hooded' | 'mage' | 'knight' | 'barbarian2' | 'rogue2' | 'rogue_hooded2' | 'mage2' | 'knight2' | 'ranger';
 /** Adventurers 2.0 (light rig, no clips of its own) — animated with the 1.0 clips, which drive the same bone names. */
@@ -39,7 +40,7 @@ export function preloadModels(onProgress?: (done: number, total: number) => void
   return Promise.all(names.map((n) => loadModel(n).catch(() => null).then(() => { done++; onProgress?.(done, names.length); })));
 }
 
-export interface Look3D { model: ModelName; head: ModelName; scale: number; hide: RegExp; tintVariant: number }
+export interface Look3D { model: ModelName; head: ModelName; scale: number; hide: RegExp; tintVariant: number; gear: Gear; /** colour of the hair; −1 is grey */ hair: number }
 /**
  * All five KayKit models share one skeleton, so a head from one can sit on the body of another.
  * Heads × bodies × hats × colours give every person a look of their own; the body steps one place
@@ -50,10 +51,13 @@ const POOLS = [
   { mH: ['barbarian', 'knight'], mB: ['barbarian', 'knight', 'rogue'], fH: ['rogue', 'rogue_hooded'], fB: ['rogue', 'mage', 'knight'], elderM: 'mage', elderB: 'mage' },
   { mH: ['barbarian2', 'knight2', 'ranger'], mB: ['barbarian2', 'knight2', 'ranger', 'rogue2'], fH: ['rogue2', 'rogue_hooded2'], fB: ['rogue2', 'rogue_hooded2', 'mage2', 'ranger'], elderM: 'mage2', elderB: 'mage2' },
 ] as { mH: ModelName[]; mB: ModelName[]; fH: ModelName[]; fB: ModelName[]; elderM: ModelName; elderB: ModelName }[];
-const EXTRAS = ['Helmet', 'HelmetVisor', 'Mask', 'Quiver', 'BearHat'];
+/** The young have hair of a living colour, the old are grey. */
+const HAIR = ['#6b4228', '#33261f', '#9a5a2e', '#c89a52', '#8a3a20', '#4a3226'];
+const EXTRAS = ['Helmet', 'HelmetVisor', 'Mask', 'Quiver'];
+const hooded = (m: ModelName) => m.startsWith('rogue_hooded');
 export function lookFor(c: Pick<Character, 'sex' | 'look' | 'id'> & { generation?: number }, age: number, era: number): Look3D {
   const child = age < 14, elder = age >= 58;
-  const v = c.look.cloth;
+  const v = c.look.cloth, hair = elder ? -1 : c.look.hair % HAIR.length;
   const gen = c.generation ?? 0;
   const h1 = c.look.style + c.look.hair * 2 + c.look.skin;
   const h2 = c.look.hair + c.look.cloth * 3 + (c.look.face ?? 0);
@@ -64,19 +68,24 @@ export function lookFor(c: Pick<Character, 'sex' | 'look' | 'id'> & { generation
   const adult = c.sex === 'f' ? 0.9 + (build - 0.9) * 0.4 : 0.96 + (build - 0.9) * 0.6;
   const scale = child ? 0.5 + Math.max(0, age) * 0.024 : age < 18 ? 0.84 + (age - 14) * 0.012 : elder ? adult * 0.96 : adult;
   const capeOff = child || era >= 4 || h2 % 2 === 0;
-  const off = (hat: boolean) => new RegExp(`(${[...EXTRAS, ...(hat ? [] : ['Hat']), ...(capeOff ? ['Cape'] : [])].join('|')})`);
+  const off = (hat: boolean, bear = false) => new RegExp(`(${[...EXTRAS, ...(bear ? [] : ['BearHat']), ...(hat || bear ? [] : ['Hat']), ...(capeOff ? ['Cape'] : [])].join('|')})`);
   if (c.sex === 'f') {
     const head = P.fH[(h1 + gen) % P.fH.length];
     const body = elder ? P.elderB : child ? P.fB[0] : P.fB[(h2 + gen) % P.fB.length];
-    return { model: body, head, scale, hide: off(false), tintVariant: v };
+    return { model: body, head, scale, hide: off(false), tintVariant: v, hair, gear: gearFor(c.id, 'f', age, era, hooded(head)) };
   }
   // boys and youths never get a bearded head
   const young = age < 18;
   const beardless: ModelName[] = P === POOLS[0] ? ['knight', 'knight'] : ['knight2', 'knight2'];
   const head = young ? beardless[(h1 + gen) % 2] : elder && h1 % 2 === 0 ? P.elderM : P.mH[(h1 + gen) % P.mH.length];
-  const body = elder ? (h2 % 2 ? P.elderB : P.mB[0]) : child ? P.mB[0] : P.mB[(h2 + gen) % P.mB.length];
-  const hat = !child && era <= 2 && h1 % 3 === 0;
-  return { model: body, head, scale, hide: off(hat), tintVariant: v };
+  const bare = elder ? (h2 % 2 ? P.elderB : P.mB[0]) : child ? P.mB[0] : P.mB[(h2 + gen) % P.mB.length];
+  // bare chests and furs end with the ancient world
+  const body: ModelName = era >= 3 && bare.startsWith('barbarian') ? (P === POOLS[0] ? 'rogue' : h1 % 2 ? 'ranger' : 'rogue2') : bare;
+  const gear = gearFor(c.id, 'm', age, era, hooded(head));
+  // the hunter of the stone age may wear the bear he killed
+  if (era === 0 && !young && !elder && head === 'barbarian2') return { model: 'barbarian2', head, scale, hide: off(false, true), tintVariant: v, hair, gear: { ...gear, eyes: undefined } };
+  const hat = !child && !gear.hat && era <= 1 && h1 % 3 === 0;
+  return { model: body, head, scale, hide: off(hat), tintVariant: v, hair, gear };
 }
 
 // ── era recolouring of the shared texture atlas (skin tones are preserved) ──
@@ -98,20 +107,34 @@ function isSkin(r: number, g: number, b: number) {
   if (max !== min) { if (max === r) h = ((g - b) / (max - min)) % 6; else if (max === g) h = (b - r) / (max - min) + 2; else h = (r - g) / (max - min) + 4; h *= 60; if (h < 0) h += 360; }
   return h >= 10 && h <= 40 && s > 0.2 && s < 0.75 && l > 110 && l < 235;
 }
-export function eraTexture(base: THREE.Texture, key: string, era: number, variant: number): THREE.Texture {
-  const k = `${key}|${era}|${variant}`;
+export function eraTexture(base: THREE.Texture, key: string, era: number, variant: number, dye = -1, head = false, hair = 0): THREE.Texture {
+  const k = `${key}|${era}|${dye < 0 ? variant : 'd' + dye + (head ? 'h' + hair : '')}`;
   const hit = texCache.get(k); if (hit) return hit;
   const img = base.image as HTMLImageElement | ImageBitmap;
-  const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
-  const g = cv.getContext('2d')!; g.drawImage(img as CanvasImageSource, 0, 0);
+  const cv = document.createElement('canvas'); cv.width = Math.min(512, img.width); cv.height = Math.min(512, img.height); // plain patches of colour: half the size looks the same and takes a quarter of the memory
+  const g = cv.getContext('2d', { willReadFrequently: true })!; g.drawImage(img as CanvasImageSource, 0, 0, cv.width, cv.height);
   const t = ERA_TINT[era];
-  if (t[3] > 0 || variant) {
+  if (t[3] > 0 || variant || dye >= 0) {
+    const H = [1, 3, 5].map((q) => parseInt((hair < 0 ? '#c9c6c0' : HAIR[hair]).slice(q, q + 2), 16));
+    const D = dye >= 0 ? DYES[era][dye].map((c) => [1, 3, 5].map((q) => parseInt(c.slice(q, q + 2), 16))) : null;
     const d = g.getImageData(0, 0, cv.width, cv.height); const p = d.data;
     const hueShift = ((variant % 4) - 1.5) * 0.1;
+    const put = (i: number, c: number[], q: number, k: number) => { for (let j = 0; j < 3; j++) p[i + j] = Math.min(255, p[i + j] * (1 - k) + c[j] * q * k); };
+    const light = (i: number) => (0.3 * p[i] + 0.59 * p[i + 1] + 0.11 * p[i + 2]) / 255;
+    const hairL = Math.max(0.05, light((((cv.height / 16) | 0) * cv.width + ((cv.width * 3) / 16 | 0)) * 4));
     for (let i = 0; i < p.length; i += 4) {
-      const r = p[i], gg = p[i + 1], b = p[i + 2];
+      const r = p[i], gg = p[i + 1], b = p[i + 2], l = light(i);
+      if (D) {
+        // every KayKit atlas is a grid of 8 × 8 patches, and the first ones are the same in all: skin, hair, eyes
+        const n = i / 4, cx = ((n % cv.width) / cv.width * 8) | 0, cy = (((n / cv.width) | 0) / cv.height * 8) | 0;
+        if (cy < 2 && (cx === 0 || cx === 2)) continue;
+        if (cy < 2 && cx === 1) { put(i, H, THREE.MathUtils.clamp(0.7 + (l / hairL) * 0.3, 0.7, 1.12), 1); continue; }
+        const grey = Math.max(r, gg, b) - Math.min(r, gg, b) <= 26, brown = r >= gg && gg >= b * 0.9;
+        // plate armour belongs to the ages of iron: before and after them it is leather, wool or denim
+        if (grey) { if (!head && (era < 2 || era > 3) && l > 0.16) put(i, D[1], 0.5 + l, 0.7); } else put(i, D[brown ? 1 : 0], Math.min(1.35, 0.52 + l * 1.05), brown ? 0.62 : 0.86);
+        continue;
+      }
       if (isSkin(r, gg, b)) continue;
-      const l = (0.3 * r + 0.59 * gg + 0.11 * b) / 255;
       let nr = r, ng = gg, nb = b;
       if (t[3] > 0) { nr = r * (1 - t[3]) + t[0] * 255 * (0.35 + l) * t[3]; ng = gg * (1 - t[3]) + t[1] * 255 * (0.35 + l) * t[3]; nb = b * (1 - t[3]) + t[2] * 255 * (0.35 + l) * t[3]; }
       p[i] = Math.min(255, nr * (1 + hueShift)); p[i + 1] = Math.min(255, ng); p[i + 2] = Math.min(255, nb * (1 - hueShift));
@@ -154,7 +177,7 @@ export function instantiate(gltf: GLTF, name: ModelName, look: Look3D, era: numb
       m.castShadow = true; m.frustumCulled = false;
       const src = m.material as THREE.MeshStandardMaterial;
       const mat = src.clone();
-      if (src.map) mat.map = eraTexture(src.map, (m.userData.model as string) ?? name, era, look.tintVariant);
+      if (src.map) mat.map = eraTexture(src.map, (m.userData.model as string) ?? name, era, look.tintVariant, look.gear.dye % DYES[era].length, HEAD_RX.test(o.name), look.hair);
       mat.roughness = 0.8; mat.metalness = 0;
       m.material = mat;
     }
@@ -172,7 +195,7 @@ const portraitCache = new Map<string, string>();
 const pending = new Map<string, Promise<string>>();
 export function portraitKey(c: Pick<Character, 'sex' | 'look' | 'id'>, age: number, era: number) {
   const l = lookFor(c, age, era);
-  return `${l.model}+${l.head}|${era}|${l.tintVariant}|${l.hide.source}|${age < 14 ? 'c' : age >= 58 ? 'e' : 'a'}`;
+  return `${l.model}+${l.head}|${l.hair}|${era}|${l.tintVariant}|${l.hide.source}|${gearKey({ ...l.gear, hand: undefined, back: undefined })}|${age < 14 ? 'c' : age >= 58 ? 'e' : 'a'}`;
 }
 export function cachedPortrait(key: string) { return portraitCache.get(key); }
 export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'>, age: number, era: number): Promise<string> {
@@ -180,7 +203,7 @@ export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'>, age: n
   if (portraitCache.has(key)) return Promise.resolve(portraitCache.get(key)!);
   if (pending.has(key)) return pending.get(key)!;
   const look = lookFor(c, age, era);
-  const job = Promise.all([loadModel(look.model), loadModel(look.head), clipsFor(look.model)]).then(([gltf, headGltf, clips]) => {
+  const job = Promise.all([loadModel(look.model), loadModel(look.head), clipsFor(look.model)]).then(async ([gltf, headGltf, clips]) => {
     if (!pr) {
       const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
       renderer.setSize(160, 160); renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -194,6 +217,7 @@ export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'>, age: n
     const mixer = new THREE.AnimationMixer(inst);
     const idle = clips.find((a) => a.name === 'Idle_A');
     if (idle) { mixer.clipAction(idle).play(); mixer.update(0.4); }
+    await dress(inst, { ...look.gear, hand: undefined, back: undefined }, era).catch(() => null);
     pr.scene.add(inst);
     inst.updateMatrixWorld(true);
     // frame the face: fit the camera to the visible head mesh

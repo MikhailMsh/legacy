@@ -2,6 +2,7 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
+import { dress } from './gear';
 import { Land as Ground, noise2, smooth } from './Terrain';
 import type { Character } from '../game/types';
 import { Flame } from './Flame';
@@ -30,7 +31,7 @@ function Generation({ q, i }: { q: Person; i: number }) {
     const look = lookFor(c, q.age, q.era);
     Promise.all([loadModel(look.model), loadModel(look.head), clipsFor(look.model), ...[q.hold, q.left].map((n) => (n ? loadProp(n).catch(() => null) : null))]).then(([g, hg, clips, right, left]) => {
       if (!alive || !holder.current) return;
-      const inst = instantiate(g, look.model, look, q.era, hg);
+      const inst = instantiate(g, look.model, look, q.era, hg); void dress(inst, { ...look.gear, hand: undefined }, q.era).catch(() => {});
       for (const [slot, prop] of [['handslotr', right], ['handslotl', left]] as const) {
         if (!prop) continue; let bone: THREE.Object3D | undefined; inst.traverse((o) => { if (o.name.replace('.', '') === slot) bone = o; }); bone?.add(prop.scene.clone(true));
       }
