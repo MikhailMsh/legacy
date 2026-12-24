@@ -1,3 +1,4 @@
+import { passingNow } from '../ui/Passing';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html, OrbitControls, PerformanceMonitor } from '@react-three/drei';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -128,12 +129,18 @@ function Lights({ era, high, dark }: { era: number; high: boolean; dark: boolean
   const L0 = ERA_LIGHT[era];
   const L1 = dark ? { ...L0, hemi: 0.6, amb: 0.18, sunI: 0.8 } : L0;
   // without bloom and shadows the scene reads darker: lift the fill light so walls and floors keep their colour
+  const sun = useRef<THREE.DirectionalLight>(null);
+  // while the years go by the sun walks once round the house, slowly and without a single flash
+  useFrame(() => {
+    const l = sun.current; if (!l) return; const x = passingNow.x; const a = Math.sin(x * Math.PI * 2) * 0.95; const c = Math.cos(a), s = Math.sin(a);
+    l.position.set(-6 * c + 9 * s, 14 - 4 * Math.sin(x * Math.PI) ** 2, 6 * s + 9 * c);
+  });
   const L = high ? L1 : { ...L1, hemi: L1.hemi * 1.2, amb: L1.amb + (dark ? 0.06 : 0.16) };
   return (
     <>
       <hemisphereLight args={[L.sky, L.ground, L.hemi]} />
       <ambientLight intensity={L.amb} />
-      <directionalLight position={[-6, 14, 9]} intensity={L.sunI} color={L.sun} castShadow={high}
+      <directionalLight ref={sun} position={[-6, 14, 9]} intensity={L.sunI} color={L.sun} castShadow={high}
         shadow-mapSize-width={2048} shadow-mapSize-height={2048} shadow-bias={-0.0005} shadow-normalBias={0.03}
         shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10} shadow-camera-near={1} shadow-camera-far={40} />
       <directionalLight position={[10, 6, 12]} intensity={0.35} color={era === 6 ? '#7fdfff' : '#ffd8b0'} />
@@ -244,6 +251,13 @@ function Diorama({ interactive }: { interactive: boolean }) {
   );
 }
 
+/** Shadows are redrawn on every third frame: the eye does not see the difference, the graphics card does. */
+function CalmShadows() {
+  const n = useRef(0);
+  useFrame(({ gl }) => { gl.shadowMap.autoUpdate = false; if (n.current++ % 3 === 0) gl.shadowMap.needsUpdate = true; });
+  return null;
+}
+
 export function World({ interactive }: { interactive: boolean }) {
   const quality = useStore((s) => s.settings.quality);
   const era = useStore((s) => s.game?.era ?? 0);
@@ -252,16 +266,19 @@ export function World({ interactive }: { interactive: boolean }) {
   const [bgEra, setBgEra] = useState(era);
   useEffect(() => { const id = setTimeout(() => setBgEra(era), 900); return () => clearTimeout(id); }, [era]);
   const visit = useStore((s) => (s.trip?.phase === 'place' ? s.game?.visit : undefined));
-  const [dpr, setDpr] = useState(1.5);
+  // as sharp as the screen allows; a slow machine first loses the refresh rate of shadows, and only then a little sharpness, never below 1.25
+  const native = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
+  const [dpr, setDpr] = useState(native);
   const bg = ERA_LIGHT[bgEra].bg;
   const land = visit ? LANDS[visit.era][visit.land] : undefined;
   const sky = land ? `linear-gradient(${land.sky[0]} 0%, ${land.sky[1]} 34%, ${land.ground} 60%)` : `radial-gradient(ellipse at 50% 40%, ${bg[0]} 0%, ${bg[1]} 75%)`;
   return (
     <div className={'world' + (visit ? ' outdoors weather-' + visit.weather : '')} style={{ background: sky }}>
-      <Canvas orthographic shadows={high ? 'soft' : false} dpr={high ? Math.min(dpr, window.devicePixelRatio || 1) : 1} flat onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
+      <Canvas orthographic shadows={high ? 'soft' : false} dpr={high ? dpr : 1} flat onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         camera={{ position: [18, 15, 18], zoom: 50, near: 0.1, far: 400 }}
         onPointerMissed={() => interactive && useStore.getState().closeAll()}>
-        <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(0.8, d - 0.25))} onIncline={() => setDpr((d) => Math.min(2, d + 0.25))} flipflops={3} />
+        <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(Math.min(native, 1.25), d - 0.25))} onIncline={() => setDpr((d) => Math.min(native, d + 0.25))} flipflops={3} onFallback={() => setDpr(Math.min(native, 1.5))} />
+        <CalmShadows />
         <Suspense fallback={null}>
           <CameraRig interactive={interactive} place={!!visit} />
           {visit ? <PlaceLights era={visit.era} land={visit.land} weather={visit.weather} high={high} /> : <Lights era={bgEra} high={high} dark={!!game && game.phase === 'play' && !hasFire(game)} />}

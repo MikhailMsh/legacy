@@ -5,6 +5,7 @@ import { TitleScene } from './scene/Title';
 import { Hud, MuteButton } from './ui/Hud';
 import { LossCard, QueueModal, StoryCard, TimeWarp, TipCard, TravelCard, PlaceHud, Veil, Outfit, NameCard } from './ui/Modals';
 import { About, Chronicle, Ending, FamilyTree, Intro, MainMenu, NewGame, Pause, Settings, Runs, Credits } from './ui/Screens';
+import { Passing } from './ui/Passing';
 import { FOCUS_ORDER } from './game/data/core';
 import { audio } from './audio/audio';
 
@@ -34,6 +35,7 @@ export default function App() {
   const game = useStore((s) => s.game);
   const toast = useStore((s) => s.toast);
   useStore((s) => s.story);
+  const passing = useStore((s) => !!s.passing);
   const era = game?.era ?? 0;
 
   useEffect(() => { if (loading < 1) return; const b = document.getElementById('boot'); b?.classList.add('gone'); const id = setTimeout(() => b?.remove(), 900); return () => clearTimeout(id); }, [loading >= 1]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -71,7 +73,7 @@ export default function App() {
   const inGame = screen === 'game' && !!game;
   const ended = inGame && game!.phase === 'ending';
   return (
-    <div className={'app era-' + era}>
+    <div className={'app era-' + era + (passing ? ' is-passing' : '')}>
       {screen === 'game' ? <World interactive={inGame && !ended && !overlay} /> : <TitleScene dim={screen === 'newgame' || !!overlay} />}
       {screen === 'menu' && <MainMenu />}
       {screen === 'newgame' && <NewGame />}
@@ -92,6 +94,7 @@ export default function App() {
       {overlay === 'outfit' && inGame && <Outfit />}
       <TravelCard />
       {inGame && <PlaceHud />}
+      {inGame && <Passing />}
       <Veil />
       {overlay === 'intro' && <Intro />}
       <TimeWarp />

@@ -46,6 +46,8 @@ function resolveTop(s: GameState, policy: 'random' | 'reckless' | 'smart' = 'ran
       expect(avail.length).toBeGreaterThan(0);
       if (top.eventId === 'first_fire') return resolveEvent(s, policy === 'reckless' ? 1 : 0);
       if (policy === 'smart' && top.eventId.startsWith('omen_') && avail[0][1] === 0) return resolveEvent(s, 0);
+      // a sensible player promises only what the family does anyway
+      if (policy === 'smart' && top.eventId.startsWith('will_')) return resolveEvent(s, /kids|invent|wealth/.test(top.eventId) ? 0 : 1);
       const pickI = policy === 'reckless' ? (avail.find(([c]) => c.risk)?.[1] ?? avail[0][1]) : avail[Math.floor(r * avail.length)][1];
       return resolveEvent(s, pickI);
     }

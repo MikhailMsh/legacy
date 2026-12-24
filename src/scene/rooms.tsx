@@ -2,6 +2,7 @@ import { useStore } from '../store';
 import { BUILD, EARNED } from './earned';
 import { createContext, useContext, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { CaveArt, CaveRock } from './CaveRock';
 import * as THREE from 'three';
 import type { FocusKind } from '../game/types';
 import { mat } from './textures';
@@ -57,33 +58,20 @@ export interface Progress { fire: boolean; turn: number; married: boolean; kids:
 export function Later({ pr, of }: { pr: Progress; of: Item[][] }) { return <>{of.slice(0, pr.grown).map((g, i) => <Set3 key={i} of={g} />)}</>; }
 
 // ───────── 0: Cave ─────────
-const CAVE: Item[] = (() => {
-  const big = ['rock_3_q', 'rock_3_m', 'rock_3_r', 'rock_3_p', 'rock_3_k'];
-  const out: Item[] = [];
-  // a boulder sits almost half in the earth
-  const rock = (n: string, h: number, x: number, z: number, turn: number) => out.push([n, h, x, z, turn, -0.3 - h * 0.44]);
-  // the hill the cave is cut into: boulders rise behind both walls, highest at the corner, and close the ends
-  [-5.4, -2.6, 0.2, 2.9, 5.9].forEach((x, i) => rock(big[i % 5], 10.6 - i * 0.7, x, i >= 3 ? -11.9 : -10 + i * 0.2, i * 1.7));
-  [-3.2, -0.4, 2.3, 4.9].forEach((z, i) => rock(big[(i + 2) % 5], 10.2 - i * 0.9, i === 0 ? -10.9 : -10 + i * 0.12, z, i * 2.1 + 0.5));
-  rock('rock_3_r', 12, -11, -11, 0.6); rock('rock_3_g', 4.6, 6.9, -6.2, 0.4); rock('rock_3_j', 4.4, -6.3, 6.9, 1.2);
-  return out;
-})();
 function Cave({ pr }: { pr: Progress }) {
-  const stone = mat('#b9b4c4', { map: 'rock', rep: [2, 0.7] });
   return (
     <group>
       <Floor map="dirt" rep={[3, 3]} />
-      <Walls h={3.3} m={stone} />
-      <Set3 of={CAVE} />
+      <CaveRock />
       <St k="hearth">
-        <Set3 of={[...Array.from({ length: 8 }, (_, i): Item => ['rock_1_a', 0.24, Math.cos(i * 0.785) * 0.66, 0.4 + Math.sin(i * 0.785) * 0.66, i * 1.3]), ['resource_lumber', 0.22, 0, 0.4, 0.5], ['v_log', 0.42, -1.5, 1.5, 0.75]]} />
+        <Set3 of={[...Array.from({ length: 8 }, (_, i): Item => ['rock_1_a', 0.24, Math.cos(i * 0.785) * 0.66, 0.4 + Math.sin(i * 0.785) * 0.66, i * 1.3]), ['resource_lumber', 0.22, 0, 0.4, 0.5], ['v_stump', 0.4, -1.5, 1.5, 0.75]]} />
         {pr.fire && <><Fire p={[0, 0.14, 0.4]} s={1.05} intensity={11} dist={16} /></>}
       </St>
       <St k="craft">
-        {pr.did.craft ? <Set3 of={[['weaponrack', 1.2, 3.5, -3.9, 0.2], ['bone_A', 0.36, 3.2, -2.5, 0.7]]} /> : <Set3 of={[['rock_3_a', 0.7, 3.2, -3.6, 0.5]]} />}
+        {pr.did.craft ? <Set3 of={[['weaponrack', 1.2, 3.5, -3.9, 0.2], ['bone_A', 0.36, 3.2, -2.5, 0.7]]} /> : <Set3 of={[['rock_3_a', 0.8, 3.2, -3.6, 0.5, -0.36]]} />}
       </St>
       <St k="lore">
-        {pr.did.lore ? <mesh position={[-1.6, 1.62, -4.985]} material={mat('#ffffff', { map: 'caveart' })}><planeGeometry args={[2.9, 2.0]} /></mesh> : <Set3 of={[['rock_1_j', 0.4, -1.6, -4.3]]} />}
+        <CaveArt shown={pr.did.lore} />
       </St>
       <St k="community">
         {pr.did.community ? <Set3 of={[['post_skull', 2.5, 4.0, 2.9, -0.6]]} /> : <Set3 of={[['v_stump', 0.6, 3.9, 2.9]]} />}

@@ -89,7 +89,13 @@ interface Store {
   /** Children born just now, waiting for a name. */
   newborn: string[];
   nameChild: (id: string, name: string) => void;
+  /** time going by: the interface shows the years while the next scene is being fetched */
+  passing: { key: number; from: number; years: number; ms: number; ready: boolean; marks: { at: number; text: string; kind: 'birth' | 'death' | 'news' }[]; next?: GameState; then?: () => void } | null;
+  endPassing: () => void;
+  settle: (g: GameState, next: GameState) => void;
   veil: boolean;
+  /** how much of the loading is really done, 0..1 */
+  veilP: number;
   dive: number;
   goHome: () => void;
   setSpot: (id: string | null) => void;
@@ -116,6 +122,17 @@ interface Store {
   updateSettings: (p: Partial<Settings>) => void;
 }
 
+const PASS_MS = { 1: 1900, 5: 2900, 10: 3700 } as const;
+/** What the player sees come up on the line of years. */
+function marksOf(g: GameState, next: GameState) {
+  const out: { at: number; text: string; kind: 'birth' | 'death' | 'news' }[] = []; const n = E.stepOf(g); const pos = (y: number, i: number) => Math.min(0.92, Math.max(0.08, (y - g.year) / n || 0.2 + ((i * 0.37) % 0.6)));
+  Object.values(next.characters).forEach((c, i) => {
+    if (!g.characters[c.id] && c.motherId) out.push({ at: n === 1 ? 0.3 + ((i * 0.31) % 0.5) : pos(c.birthYear, i), text: `${c.sex === 'm' ? 'Родился' : 'Родилась'} ${c.name}`, kind: 'birth' });
+    else if (c.status === 'dead' && g.characters[c.id]?.status === 'alive') out.push({ at: 0.25 + ((i * 0.37) % 0.6), text: `${c.name}: ${c.sex === 'm' ? 'ушёл' : 'ушла'} навсегда`, kind: 'death' });
+  });
+  for (const [i, l] of (next.lastSummary?.lines ?? []).filter((x) => /^(МИР|НОВАЯ ЭПОХА|ГОЛОД|Клятва|Лютая зима|По стране идёт мор|Надвигается беда)/.test(x)).slice(0, 2).entries()) out.push({ at: 0.45 + i * 0.27, text: l.replace(/^МИР: /, '').split(/[.:](?= |$)/)[0], kind: 'news' });
+  return out.sort((a, b) => a.at - b.at);
+}
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 let toastTimer: ReturnType<typeof setTimeout> | undefined;
 
@@ -169,12 +186,18 @@ export const useStore = create<Store>((set, get) => ({
   depart: () => { set({ overlay: null }); get().advance(undefined, true); },
   newborn: [],
   nameChild: (id, name) => { get().apply((g) => E.rename(g, id, name), 'birth'); set({ newborn: get().newborn.filter((x) => x !== id) }); },
+  passing: null,
+  endPassing: () => {
+    const p = get().passing; if (!p) return; set({ passing: null });
+    const g = get().game; if (p.next && g) get().settle(g, p.next); p.then?.();
+  },
   veil: false,
+  veilP: 0,
   dive: 0,
   goHome: () => {
     // blurred road with footsteps, then the house comes back with a dive of the camera
-    set({ veil: true, spot: null, outcome: -1, acting: null, walk: null });
-    setTimeout(() => get().endTrip(), 500);
+    set({ veil: true, veilP: 0.3, spot: null, outcome: -1, acting: null, walk: null });
+    setTimeout(() => { get().endTrip(); set({ veilP: 1 }); }, 500);
     setTimeout(() => set({ veil: false, dive: performance.now() }), 1700);
   },
   setSpot: (id) => set({ spot: id }),
@@ -199,7 +222,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ game: g, screen: 'game', overlay: null, selectedId: null, losses: [] });
   },
   apply: (fn, sound) => {
-    const g = get().game; if (!g) return;
+    const g = get().game; if (!g || get().passing) return;
     const next = fn(g);
     if (next === g) return;
     if (sound) audio.sfx(sound);
@@ -227,7 +250,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ game: next, selectedId: sel && next.characters[sel]?.status === 'alive' ? sel : null, hasSave: true });
   },
   advance: (focus, sure) => {
-    const g = get().game; if (!g || !E.canAdvance(g) || get().trip) return;
+    const g = get().game; if (!g || !E.canAdvance(g) || get().trip || get().passing) return;
     set({ inv: false, shop: false, shelf: false, relic: null, selectedId: null });
     // nobody leaves by accident: the parting is asked for first
     if (!sure && g.deed === 'explore' && E.deedStatus(g, 'explore').ok) { get().setOverlay('outfit'); return; }
@@ -236,37 +259,49 @@ export const useStore = create<Store>((set, get) => ({
       set({ trip: { phase: 'out', ids: E.explorersFor(g).map((c) => c.id), name: E.deedStatus(g, 'explore').name, era: g.era } });
       audio.sfx('click');
       // the era's moving models arrive while the party walks to the door; without them the journey does without them
-      Promise.race([Promise.all([wait(2200), loadPack(g.era).catch(() => null)]), wait(8000)]).then(() => {
+      const key = Date.now(); const ready = () => { const p = get().passing; if (p?.key === key) set({ passing: { ...p, ready: true } }); };
+      void Promise.race([loadPack(g.era).catch(() => null), wait(8000)]).then(ready);
+      set({ passing: { key, from: g.year, years: E.stepOf(g), ms: 2600, ready: false, marks: [], then: () => {
         const now = get().game; if (!now) return;
         if (!!now.flags.nolive === hasPack(g.era)) set({ game: { ...now, flags: { ...now.flags, nolive: !hasPack(g.era) } } });
         get().advanceNow(focus);
         const n = get().game; const d = n?.lastDeed;
         const t = get().trip;
         if (t && n?.visit) {
-          set({ veil: true });
+          set({ veil: true, veilP: 0.04 });
           const vis = n.visit;
           const land = E.LANDS[vis.era][vis.land];
           const need = ['hex_grass', 'hex_river_A', 'hex_road_A', 'road_straight', 'cloud_big', 'cloud_small', ...land.far, ...land.trees, ...land.small, ...vis.finds.flatMap((id) => [...(E.findOf(vis, id)?.parts ?? []), ...(LIVE_TWIN[`${vis.era}:${id}`] ? [LIVE_TWIN[`${vis.era}:${id}`]] : [])].map((p) => p[0]))];
           const began = performance.now();
-          Promise.race([Promise.all([preloadProps(need.filter((x) => !isLive(x))), ...need.filter(isLive).map((x) => loadLive(x, vis.era).catch(() => null))]), wait(9000)]).then(() => {
+          const jobs = [...new Set(need)].map((x) => (isLive(x) ? loadLive(x, vis.era).catch(() => null) : preloadProps([x]))); let came = 0;
+          for (const j of jobs) void j.then(() => set({ veilP: Math.max(get().veilP, 0.04 + (0.96 * ++came) / jobs.length) }));
+          Promise.race([Promise.all(jobs), wait(9000)]).then(() => {
+            set({ veilP: 1 });
             setTimeout(() => {
               set({ trip: { ...t, phase: 'place', text: d?.text, ok: d?.ok } });
               setTimeout(() => set({ veil: false, dive: performance.now() }), 700);
             }, Math.max(0, 900 - (performance.now() - began)));
           });
         } else if (t) set({ trip: { ...t, phase: 'away', text: d?.text, ok: d?.ok } });
-      });
+      } } });
       return;
     }
-    get().advanceNow(focus);
+    const next = E.advanceTurn(g, focus); if (next === g) return;
+    const key = Date.now(); audio.sfx('turn');
+    set({ passing: { key, from: g.year, years: E.stepOf(g), ms: PASS_MS[E.stepOf(g)], ready: false, marks: marksOf(g, next), next } });
+    // while the years run: what the house will gain, the moving models of the age, and the save
+    const need = newlyEarned(g, next).map((d) => d.n);
+    void Promise.race([Promise.all([preloadProps(need), loadPack(next.era).catch(() => null)]), wait(5000)]).then(() => { const p = get().passing; if (p?.key === key) set({ passing: { ...p, ready: true } }); });
   },
   advanceNow: (focus) => {
     const g = get().game; if (!g || !E.canAdvance(g)) return;
-    const next = E.advanceTurn(g, focus);
+    get().settle(g, E.advanceTurn(g, focus));
+  },
+  settle: (g, next) => {
     if (next.lastDeed && next.lastDeed.kind !== 'explore') { set({ fx: { ids: next.lastDeed.ids, kind: next.lastDeed.kind, until: performance.now() + 4500 } }); setTimeout(() => set({ fx: null }), 4600); }
     const died = Object.values(next.characters).some((c) => c.status === 'dead' && g.characters[c.id]?.status === 'alive');
     const born = Object.keys(next.characters).length > Object.keys(g.characters).length;
-    audio.sfx(died ? 'death' : born ? 'birth' : 'turn');
+    if (died || born) audio.sfx(died ? 'death' : 'birth');
     saveGame(next);
     const ns = newStats(g, next);
     // new stats are explained by the one-time tip cards

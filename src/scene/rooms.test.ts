@@ -17,7 +17,7 @@ export function audit(era: number): string[] {
   out.push(SHELF);
   const bad: string[] = []; const at = (b: Box) => `${b.n}(${b.x.toFixed(1)},${b.z.toFixed(1)})`;
   out.forEach((a, i) => {
-    if (!a.solid && !(era === 0 && /^rock_3/.test(a.n))) { const c = corners(a); const x = Math.min(...c.map((q) => q[0])), z = Math.min(...c.map((q) => q[1])), X = Math.max(...c.map((q) => q[0])), Z = Math.max(...c.map((q) => q[1])); const W = era === 0 ? -5.2 : -5.0;
+    if (!a.solid && !(era === 0 && /^rock_3/.test(a.n))) { const c = corners(a); const x = Math.min(...c.map((q) => q[0])), z = Math.min(...c.map((q) => q[1])), X = Math.max(...c.map((q) => q[0])), Z = Math.max(...c.map((q) => q[1])); const W = era === 0 ? -4.92 : -5.0;
       if (x < W - 0.01) bad.push(`${at(a)} в левой стене на ${(W - x).toFixed(2)}`); if (z < W - 0.01) bad.push(`${at(a)} в задней стене на ${(W - z).toFixed(2)}`); if (X > 5.2 || Z > 5.2) bad.push(`${at(a)} за краем пола на ${(Math.max(X, Z) - 5.2).toFixed(2)}`); }
     for (const b of out.slice(i + 1)) { if (a.solid && b.solid) continue; if (era === 0 && /^rock_3/.test(a.n) && /^rock_3/.test(b.n)) continue; const d = depth(a, b); if (d > 0.05 && !fine(a, b, d)) bad.push(`${at(a)} × ${at(b)} на ${d.toFixed(2)}`); }
   });

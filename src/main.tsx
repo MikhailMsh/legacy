@@ -19,17 +19,21 @@ import App from './App';
 import { useStore } from './store';
 import { preloadModels, preloadProps, PROP_NAMES } from './scene/models';
 import { preloadPainted } from './scene/textures';
+import { preloadCave } from './scene/CaveRock';
 import { DefaultLoadingManager } from 'three';
 // one progress bar for everything: hero models, props and painted textures
 let modelsReady = false; let assets = { loaded: 0, total: 0 };
+const boot = (v: number) => (window as unknown as { __boot?: (v: number) => void }).__boot?.(0.6 + 0.4 * v);
+boot(0.01);
 const report = () => {
   const p = assets.total ? assets.loaded / assets.total : 0;
   const v = modelsReady && assets.loaded >= assets.total ? 1 : Math.min(0.98, p);
+  boot(v);
   if (v > useStore.getState().loading || v === 1) useStore.setState({ loading: v });
 };
 DefaultLoadingManager.onProgress = (_u, loaded, total) => { assets = { loaded, total }; report(); };
 DefaultLoadingManager.onError = () => { assets.loaded++; report(); };
-Promise.all([preloadModels(), preloadPainted()]).then(() => { modelsReady = true; setTimeout(report, 300); });
+Promise.all([preloadModels(), preloadPainted(), preloadCave().catch(() => null)]).then(() => { modelsReady = true; setTimeout(report, 300); });
 setTimeout(() => useStore.setState({ loading: 1 }), 15000); // never block the menu forever
 
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>);

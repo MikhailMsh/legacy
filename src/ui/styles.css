@@ -525,7 +525,7 @@ body { font-size: 14px; }
 /* each print is pressed in, stays, then the wind takes it; the next one is always further to the right */
 @keyframes footfall { 0% { opacity: 0; } 3% { opacity: .95; } 42% { opacity: .8; } 74%, 100% { opacity: 0; } }
 .veil-text { font-family: var(--serif); font-size: 30px; letter-spacing: .3em; color: var(--gold-2); text-transform: uppercase; animation: veilpulse 1.2s ease-in-out infinite alternate; }
-.veil-text::after { content: '…'; }
+.veil-text::after { content: ''; }
 @keyframes veilpulse { to { opacity: .55; } }
 .spot-card .effects { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; } .spot-card .effects em { font-style: normal; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: rgba(120,180,90,.16); color: #bfe3a5; } .spot-card .effects em.neg { background: rgba(200,80,60,.16); color: #f0b0a0; } .spot-card .choice { display: flex; flex-direction: column; align-items: flex-start; }
 
@@ -711,3 +711,23 @@ body.in-place .hud { display: none; }
 .studio { text-align: center; padding: 6px 0 16px; border-bottom: 1px solid var(--line); margin-bottom: 14px; } .studio h3 { margin: 0; font-size: 30px; } .studio p { margin: 6px 0 0; }
 @media (hover: none) { .forecast { display: none; } }
 .studio a { color: var(--gold-2); font-weight: 600; } .studio h3 { font-size: 38px; }
+.omen.sign { background: rgba(38, 60, 84, .92); border-color: #7fa9cf; color: #e2f0ff; } .omen.sign.odd { background: rgba(92, 62, 22, .92); border-color: #d9a24a; color: #ffeccb; } .omen.vow { background: rgba(66, 40, 82, .92); border-color: #b48bd0; color: #f3e6ff; } .omen.vow.ok { background: rgba(38, 74, 34, .9); border-color: #7fb565; color: #e6f8d8; } .veil-text b { display: inline-block; min-width: 3.4em; letter-spacing: .06em; font-variant-numeric: tabular-nums; }
+
+/* Choosing how long a turn is */
+.paces { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; } .pace { display: grid; gap: 3px; padding: 10px 12px; text-align: center; border-radius: 10px; border: 1px solid var(--line); background: rgba(20, 13, 8, .6); color: var(--ink); cursor: pointer; font: inherit; }
+.pace strong { font-size: 22px; color: var(--gold-2); } .pace b { font-size: 14px; } .pace span { font-size: 12.5px; opacity: .85; line-height: 1.3; } .pace em { font-style: normal; font-size: 12px; color: var(--gold); } .pace.on { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; background: rgba(90, 58, 20, .5); }
+@media (max-width: 560px) { .paces { grid-template-columns: 1fr; } }
+/* The years go by */
+.passing { position: fixed; inset: 0; z-index: 50; cursor: pointer; overflow: hidden; animation: fade .35s; }
+.season-tint { position: absolute; inset: 0; transition: background-color .9s; background-color: rgba(120, 190, 110, .10); } .season-1 .season-tint { background-color: rgba(255, 205, 90, .12); } .season-2 .season-tint { background-color: rgba(220, 110, 40, .16); } .season-3 .season-tint { background-color: rgba(150, 190, 240, .20); }
+.season-bits i { position: absolute; top: -20px; width: 11px; height: 11px; border-radius: 70% 0 70% 0; background: #f3b8c8; opacity: .85; animation: drift 5s linear infinite; transition: background-color .7s, border-radius .7s; } .season-1 .season-bits i { background: #a9cf6a; opacity: .55; } .season-2 .season-bits i { background: #e08a35; } .season-3 .season-bits i { background: #fff; border-radius: 50%; }
+@keyframes drift { from { translate: 0 0; rotate: 0deg; } 50% { translate: 40px 50vh; } to { translate: -20px 108vh; rotate: 400deg; } }
+.passing-card { position: absolute; left: 50%; bottom: 22px; transform: translateX(-50%); width: min(720px, 92vw); padding: 14px 26px 18px; border-radius: 16px; background: rgba(22, 14, 9, .94); border: 1px solid var(--gold-dim); text-align: center; color: var(--ink); min-height: 128px; box-sizing: border-box; }
+.passing-year { display: inline-flex; align-items: baseline; gap: 10px; } .passing-year span { font-size: 16px; opacity: .75; } .passing-year b { font: 800 44px/1 var(--sans); color: var(--gold-2); font-variant-numeric: tabular-nums; } .passing-say { font-size: 15px; opacity: .85; margin: 4px 0 14px; }
+.passing-line { position: relative; height: 6px; border-radius: 3px; background: rgba(255, 226, 170, .16); margin: 0 8px; } .passing-line > i { position: absolute; inset: 0 auto 0 0; border-radius: 3px; background: linear-gradient(90deg, #b57a2c, #ffd98a); } .passing-line u { position: absolute; top: -3px; width: 2px; height: 12px; margin-left: -1px; background: rgba(255, 226, 170, .3); } .passing-line u.on { background: #ffd98a; }
+.passing-line s { position: absolute; top: -4px; width: 14px; height: 14px; margin-left: -7px; border-radius: 50%; border: 2px solid #1c120b; background: #d9c7a2; transform: scale(0); transition: transform .3s cubic-bezier(.3, 1.6, .5, 1); box-sizing: border-box; } .passing-line s.on { transform: scale(1); } .passing-line s.birth { background: #9ed27c; } .passing-line s.death { background: #e0705a; }
+.passing-news { min-height: 44px; margin-top: 12px; } .passing-news p { margin: 0; font-size: 15px; line-height: 22px; animation: risein .3s; } .passing-news .birth { color: #c4ecaa; } .passing-news .death { color: #ffb6a4; }
+@media (prefers-reduced-motion: reduce) { .season-bits { display: none; } }
+.hotbar { transition: opacity .25s; } .is-passing .hotbar, .is-passing .advice { opacity: 0; pointer-events: none; }
+.newgame-card > .row-end { position: sticky; bottom: -1px; padding: 10px 0 14px; margin-bottom: -14px; background: linear-gradient(transparent, #1c130c 30%); }
+@media (max-height: 800px) { .newgame-card h3 { margin: 8px 0 4px; } .newgame-card .founder { padding: 8px 12px; } .pace { padding: 7px 10px; } }

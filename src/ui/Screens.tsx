@@ -39,6 +39,7 @@ export function NewGame() {
   const reroll = useStore((s) => s.rerollDraft);
   const confirm = useStore((s) => s.confirmFounder);
   const setScreen = useStore((s) => s.setScreen);
+  const step = useStore((s) => s.settings.step ?? 10);
   const [name, setName] = useState(draft?.familyName ?? FAMILY_NAMES[0]);
   const founders = draft ? Object.values(draft.characters).filter((c) => c.generation === 1) : [];
   const [pick, setPick] = useState<string | null>(null);
@@ -47,7 +48,7 @@ export function NewGame() {
   const clean = name.trim().slice(0, 18);
   const start = () => {
     if (!pick || !clean) return;
-    const d = { ...draft, familyName: clean };
+    const d = { ...draft, familyName: clean, step };
     useStore.setState({ draft: d });
     confirm(pick);
   };
@@ -75,6 +76,10 @@ export function NewGame() {
             </button>
           ))}
         </div>
+        <h3>Сколько лет в одном ходу?</h3>
+        <div className="paces" role="radiogroup" aria-label="Темп игры">
+          {([1, 5, 10] as const).map((n) => <button key={n} role="radio" aria-checked={step === n} className={'pace' + (step === n ? ' on' : '')} onClick={() => { audio.sfx('click'); useStore.getState().updateSettings({ step: n }); }}><strong>{E.yearsText(n)}</strong><b>{E.PACE[n].name}</b><span>{E.PACE[n].desc}</span><em>{E.PACE[n].turns}</em></button>)}
+        </div>
         <div className="family-line">
           <button className="btn ghost small" onClick={() => { audio.sfx('click'); reroll(clean); }}><Icon name="dice" size={16} /> Другие герои</button>
         </div>
@@ -89,7 +94,7 @@ export function NewGame() {
 
 // ───────── Intro / onboarding ─────────
 const INTRO = [
-  { t: 'Один род. Десять тысяч лет.', p: 'Ведите семью от костра в пещере до звёзд. Ход — 10 лет. Решения возвращаются через поколения.' },
+  { t: 'Один род. От костра до звёзд.', p: 'Выбирайте занятие, решайте судьбы и проживайте год за годом. Решения возвращаются через поколения.' },
 ];
 export function Intro() {
   const [i, setI] = useState(0);
@@ -302,7 +307,7 @@ export function About() {
         <ul className="controls">
           <li><b>ЛКМ</b> — выбрать персонажа, реликвию или место занятия</li>
           <li><b>ПКМ</b> — сдвинуть обзор · <b>колесо</b> — приблизить</li>
-          <li><b>Пробел</b> — прожить 10 лет · <b>1–4</b> — занятие рода</li>
+          <li><b>Пробел</b> — прожить ход · <b>1–4</b> — занятие рода</li>
           <li><b>T</b> — древо · <b>L</b> — летопись · <b>Esc</b> — меню</li>
         </ul>
         <div className="row-end"><button className="btn primary" onClick={() => s.setOverlay(null)}>Закрыть</button></div>

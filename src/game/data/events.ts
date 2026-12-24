@@ -1100,9 +1100,10 @@ for (const e of EVENTS) {
   }
 }
 
-export const EVENT_MAP: Record<string, GameEventDef> = Object.fromEntries([...EVENTS, ...OMENS].map((e) => [e.id, e]));
+export const EVENT_MAP: Record<string, GameEventDef> = Object.fromEntries([...EVENTS, ...OMENS, ...LAW_EVENTS, ...WILL_EVENTS].map((e) => [e.id, e]));
 
 // ── Era variants of event texts (data/voice*.ts); the base short text lives in each event above ──
+import { LAW_EVENTS, WILL_EVENTS } from './fate';
 import { VOICE, type VText } from './voice';
 import { VOICE2 } from './voice2';
 import { VOICE3 } from './voice3';

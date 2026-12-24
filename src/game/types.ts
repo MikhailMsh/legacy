@@ -92,6 +92,8 @@ export interface TurnSummary {
 export interface GameState {
   version: number;
   seed: number;
+  /** years in one turn */
+  step?: 1 | 5 | 10;
   rng: number;
   familyName: string; // e.g. "Сокола" → «Род Сокола»
   year: number;       // years since founding
@@ -123,11 +125,23 @@ export interface GameState {
   lastDeed?: { kind: 'explore' | 'build' | 'teach'; name: string; text: string; ok: boolean; ids: string[]; year: number };
   house?: Record<number, number>;
   deedPlan?: { party: string[]; food: boolean; arms: boolean; gifts: boolean };
-  visit?: { /** fresh gains that may be staked again */ bet?: { n: number; gain: Partial<Record<StatKey, number>>; who: string }; era: number; land: number; weather: 'clear' | 'fog' | 'storm' | 'fair'; finds: string[]; done: string[]; party: string[]; lead: string; supplies?: { food: boolean; arms: boolean; gifts: boolean }; picks: number; max: number; why: string; pushed: boolean; seed: number;
+  visit?: { sign?: string; /** fresh gains that may be staked again */ bet?: { n: number; gain: Partial<Record<StatKey, number>>; who: string }; era: number; land: number; weather: 'clear' | 'fog' | 'storm' | 'fair'; finds: string[]; done: string[]; party: string[]; lead: string; supplies?: { food: boolean; arms: boolean; gifts: boolean }; picks: number; max: number; why: string; pushed: boolean; seed: number;
     log: { spot: string; label: string; text: string; ok: boolean; who: string; hurt?: string; died?: boolean; d: Partial<Record<StatKey, number>>; act?: string }[] };
   /** A threat announced ahead: which stat it will ask for and on which turn it comes. */
   omen?: { stat: 'wealth' | 'honor' | 'unity'; at: number };
   omenLast?: number;
+  /** Laws the family has taken, one in an age: «era:id». */
+  laws?: string[];
+  /** The character of the coming decade, known before the turn is played. */
+  sign?: string;
+  signLast?: string;
+  /** A promise to a dying head: what, how much, by which turn, and where the count began. */
+  vow?: { kind: 'trips' | 'kids' | 'invent' | 'honor' | 'wealth' | 'unity' | 'house'; need: number; due: number; from: string; base: number };
+  vowsKept?: number;
+  willOf?: string;
+  willSex?: Sex;
+  trips?: number;
+  timesSeen?: Record<string, number>;
   lastFun?: number;
   /** Absurd ends already told in this story. */
   laughed?: string[];
@@ -184,7 +198,9 @@ export type Effect =
   | { t: 'adopt'; adult?: boolean; male?: boolean; note?: string }
   | { t: 'birth' }
   | { t: 'stake'; mult: number; debt?: boolean }  // everything the family owns: grows or burns
-  | { t: 'repay'; mult: number };
+  | { t: 'repay'; mult: number }
+  | { t: 'law'; id: string }
+  | { t: 'vow'; id: 'trips' | 'kids' | 'invent' | 'honor' | 'wealth' | 'unity' | 'house' };
 
 export interface Choice {
   label: string;

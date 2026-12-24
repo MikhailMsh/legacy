@@ -30,7 +30,7 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
   const actor = p.actorId ? g.characters[p.actorId] : undefined;
   return (
     <div className={'modal event-modal' + (def.crisis ? ' crisis' : '')} role="dialog" aria-label={def.title}>
-      <div className="modal-kicker">{def.id.startsWith('omen_') ? <span className="crisis-tag">Беда пришла</span> : def.crisis ? <span className="crisis-tag">Кризис</span> : def.id.startsWith('fun_') ? <span className="fun-tag">Казус</span> : null}{ERAS[g.era].name} · год рода {g.year}</div>
+      <div className="modal-kicker">{def.id.startsWith('law_') ? <span className="fun-tag">Навсегда</span> : def.id.startsWith('will_') ? <span className="fun-tag">Клятва</span> : def.id.startsWith('omen_') ? <span className="crisis-tag">Беда пришла</span> : def.crisis ? <span className="crisis-tag">Кризис</span> : def.id.startsWith('fun_') ? <span className="fun-tag">Казус</span> : null}{ERAS[g.era].name} · год рода {g.year}</div>
       <h2>{def.title}</h2>
       {actor && (
         <div className="actor-line">
@@ -48,7 +48,7 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
               <span className="choice-label">{E.fillText(g, ch.label, p.actorId, p.heirloom)}</span>
               <span className="hints">
                 {!av.ok && <em className="hint bad">{av.why}</em>}
-                {E.effectHints(ch).map((h, j) => <em key={j} className={'hint ' + (h.good ? 'good' : 'bad')}>{h.text}</em>)}
+                {E.effectHints(ch, g).map((h, j) => <em key={j} className={'hint ' + (h.good ? 'good' : 'bad')}>{h.text}</em>)}
               </span>
             </button>
           );
@@ -338,7 +338,7 @@ export function TravelCard() {
   const [ready, setReady] = useState(false);
   useEffect(() => { setReady(false); if (trip?.phase === 'away') { const t = setTimeout(() => setReady(true), 1800); return () => clearTimeout(t); } }, [trip?.phase]);
   if (!trip || trip.phase === 'back') return null;
-  const e = trip.era;
+  const e = trip.era; const years = E.yearsText(useStore.getState().game?.step ?? 10);
   return (
     <div className={'travel' + (trip.phase === 'out' ? ' leaving' : '')}>
       {trip.phase === 'away' && (
@@ -349,7 +349,7 @@ export function TravelCard() {
             <div className="tb-walkers">{trip.ids.map((id, i) => <i key={id} style={{ animationDelay: `${i * 0.18}s` }} />)}{!trip.ids.length && <i />}</div>
           </div>
           <div className="travel-text">
-            <div className="modal-kicker">{trip.name} · 10 лет в пути</div>
+            <div className="modal-kicker">{trip.name} · {years} в пути</div>
             <p className={ready ? 'show' : ''}>{ready ? trip.text : 'Дорога, дорога, дорога…'}</p>
             <button className="btn primary" disabled={!ready} onClick={endTrip}>Вернуться домой</button>
           </div>
@@ -468,11 +468,14 @@ export function PlaceHud() {
 export function Veil() {
   const veil = useStore((s) => s.veil);
   const era = useStore((s) => s.game?.era ?? 0);
+  const to = useStore((s) => s.veilP);
+  const [pct, setPct] = useState(0);
+  useEffect(() => { if (!veil) { setPct(0); return; } const id = setInterval(() => setPct((p) => (p < Math.round(to * 100) ? Math.min(Math.round(to * 100), p + 4) : p)), 30); return () => clearInterval(id); }, [veil, to]);
   if (!veil) return null;
   return (
     <div className="veil">
       <Footsteps era={era} />
-      <div className="veil-text">Загрузка</div>
+      <div className="veil-text">Загрузка <b>{pct}%</b></div>
     </div>
   );
 }
@@ -524,7 +527,7 @@ export function Outfit() {
       <div className="modal outfit" data-outfit>
         <div className="modal-kicker">{E.deedStatus(g, 'explore').name}</div>
         <h2 className="ask">Отправиться в поход?</h2>
-        <p className="story">{HOME[g.era]} без них пройдёт 10 лет.{E.living(g).length > party.size ? '' : ' Очаг опустеет.'}</p>
+        <p className="story">{HOME[g.era]} без них пройдёт {E.yearsText(E.stepOf(g))}.{E.living(g).length > party.size ? '' : ' Очаг опустеет.'}</p>
         <h2>Кто идёт</h2>
         <div className="outfit-party">
           {opts.map(({ c, ok, why }) => {

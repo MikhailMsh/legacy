@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { passingNow } from '../ui/Passing';
 import { useStore } from '../store';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
@@ -25,7 +26,8 @@ export function releaseSpots(id: string) { for (const [k, v] of reserved) if (v 
 
 // ── everyone's position, so people step around each other instead of walking through ──
 const positions = new Map<string, { x: number; z: number }>();
-const PERSON_R = 0.42;
+if (import.meta.env.DEV) (window as unknown as { __pos: typeof positions }).__pos = positions;
+const PERSON_R = 0.42, BODY = 0.78;
 /** Push a point out of the station objects (fire, tables, shelves) and away from other people. */
 function steer(id: string, x: number, z: number, era: number, dt: number, moving: boolean): [number, number] {
   let px = 0, pz = 0;
@@ -43,6 +45,12 @@ function steer(id: string, x: number, z: number, era: number, dt: number, moving
   }
   const gain = (moving ? 2.2 : 1.2) * dt;
   let nx = x + px * gain, nz = z + pz * gain;
+  // bodies never share a place: whatever overlap is left is taken out at once, half by each of the two
+  for (const [oid, o] of positions) {
+    if (oid === id) continue;
+    const dx = nx - o.x, dz = nz - o.z, d = Math.hypot(dx, dz) || 0.01; const over = BODY - d;
+    if (over > 0) { const k = (over / d) * 0.5 * Math.min(1, dt * 14); nx += dx * k; nz += dz * k; }
+  }
   for (const b of solids(era)) { const o = pushOut(b, nx, nz, 0.24); if (o) { const k = Math.min(1, dt * 9); nx += o[0] * k; nz += o[1] * k; } }
   return [nx, nz];
 }
@@ -113,12 +121,16 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
 
   const start = useMemo<XZ>(() => {
     const L = LAYOUTS[era];
-    return L.wander[Math.floor(Math.random() * L.wander.length)];
+    // everyone begins in the emptiest corner, not on somebody's head
+    let best: XZ = L.wander[0], room = -1;
+    for (const w of [...L.wander, ...L.elderSpots].sort(() => Math.random() - 0.5)) { let d = 9; for (const o of positions.values()) d = Math.min(d, Math.hypot(w[0] - o.x, w[1] - o.z)); if (d > room) { room = d; best = w; } }
+    positions.set(c.id, { x: best[0], z: best[1] });
+    return best;
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useFrame(({ clock }, dtRaw) => {
     const g = root.current; if (!g) return;
-    const dt = Math.min(dtRaw, 0.05);
+    const dt = Math.min(dtRaw, 0.05) * (passingNow.x > 0 ? 2.2 : 1); // people hurry while the years go by
     const s = st.current;
     const L = LAYOUTS[era];
     const t = clock.elapsedTime + s.phase;
