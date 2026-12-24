@@ -46,7 +46,7 @@ function statStory(keys: StatKey[]) {
 }
 
 export type Screen = 'menu' | 'newgame' | 'game';
-export type Overlay = null | 'tree' | 'chronicle' | 'pause' | 'settings' | 'intro' | 'about' | 'runs' | 'credits' | 'outfit';
+export type Overlay = null | 'tree' | 'chronicle' | 'pause' | 'settings' | 'howto' | 'about' | 'runs' | 'credits' | 'outfit';
 
 interface Store {
   screen: Screen;
@@ -232,7 +232,7 @@ export const useStore = create<Store>((set, get) => ({
     const g = E.chooseFounder(d, id);
     saveGame(g);
     audio.sfx('chime');
-    set({ game: g, draft: null, screen: 'game', overlay: get().settings.introSeen ? null : 'intro', selectedId: null, hasSave: true });
+    set({ game: g, draft: null, screen: 'game', overlay: null, selectedId: null, hasSave: true });
   },
   continueGame: () => {
     const g = loadGame(); if (!g) return;

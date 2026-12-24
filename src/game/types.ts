@@ -143,6 +143,8 @@ export interface GameState {
   willOf?: string;
   willSex?: Sex;
   trips?: number;
+  /** hints shown in this turn */
+  tipAt?: { turn: number; n: number };
   /** the last occupation and how many turns in a row */
   lastFocus?: FocusKind;
   focusRow?: number;

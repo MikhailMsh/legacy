@@ -9,7 +9,7 @@ import type {
 } from './types';
 import {
   ALL_TRAITS, ERAS, ERA_GOALS, FAMILY_NAMES, FIRST_DISCOVERY, familyTitleFor, surnameOf, SURNAMES, DEED_SURNAMES, genPlural, surnameFromPlural, FINALE_AFTER, FINAL_ERA, FOCUS_STAT, GOOD_TRAITS, HEIRLOOMS,
-  MAX_TRADITIONS, MAX_TURNS_IN_ERA, MIN_TURNS_IN_ERA, NAMES, STAT_NAMES, TRADITIONS, TRAITS,
+  MAX_TRADITIONS, MAX_TURNS_IN_ERA, MIN_TURNS_IN_ERA, NAMES, STAT_DESC, STAT_NAMES, TRADITIONS, TRAITS,
 } from './data/core';
 import { EVENTS, EVENT_MAP, eventDef } from './data/events';
 import { ERA_DANGER, FIND, FINDS, LANDS, WEATHER, type Find, type FindChoice, type Weather } from './data/places';
@@ -1721,57 +1721,36 @@ export function recallFor(s: GameState, eventId: string): string | null {
 }
 
 
-// ───────── Guided tour: each step points at a real element (data-tour) when it first matters ─────────
-export interface Tip { id: string; target?: string; title: string; text: string; ask?: boolean }
-export const TIPS: Record<string, Tip> = {
-  ask: { id: 'ask', title: 'Показать, как играть?', text: 'Короткое обучение: подсветим главное на экране. Его можно пропустить в любой момент.', ask: true },
-  crest: { id: 'crest', target: 'crest', title: 'Ваш род', text: 'Имя рода, эпоха и глава семьи.' },
-  goal: { id: 'goal', target: 'goal', title: 'Цель эпохи', text: 'Изобретите ключевое открытие и проживите 6 ходов — откроется новая эпоха.' },
-  focus: { id: 'focus', target: 'focus', title: 'Чем занят род', text: 'Выберите, чем род займётся весь следующий ход. Под названием — сколько это принесёт. Чем длиннее ход, тем больше.' },
-  advance: { id: 'advance', target: 'advance', title: 'Прожить время', text: 'Нажмите — пройдёт один ход. Над кнопкой прогноз.' },
-  unity: { id: 'unity', target: 'stat-unity', title: 'Единство', text: 'Держит семью вместе. Само тает каждый ход. На дне — ссоры, уходы, распад рода.' },
-  wealth: { id: 'wealth', target: 'stat-wealth', title: 'Достаток', text: 'Еда и запасы. Семья съедает 1,2 на человека за ход. У нуля — голод.' },
-  knowledge: { id: 'knowledge', target: 'stat-knowledge', title: 'Знания', text: 'Копятся занятием мудрецов. Тратятся на изобретения.' },
-  honor: { id: 'honor', target: 'stat-honor', title: 'Слава', text: 'Имя рода. Защищает, зовёт знатных женихов. Без дел забывается.' },
-  inv: { id: 'inv', target: 'inv', title: 'Изобретения', text: 'Тратьте здесь Знания. Каждое изобретение облегчает жизнь и встаёт на полку.' },
-  shop: { id: 'shop', target: 'shop', title: 'Покупки', text: 'Тратьте Достаток и Славу: пир, лекарь, союзы, мир с врагами.' },
-  shelf: { id: 'shelf', target: 'shelf', title: 'Полка рода', text: 'Изобретения и реликвии. Нажмите на предмет: почтить, продать, подарить.' },
-  family: { id: 'family', target: 'family', title: 'Семья', text: 'Все живые родичи. Нажмите на лицо — узнаете характер и судьбу.' },
-  era: { id: 'era', target: 'era', title: 'Эпоха готова', text: 'Можно шагнуть дальше. Или задержаться и окрепнуть.' },
-  deeds: { id: 'deeds', target: 'deeds', title: 'Особое дело', text: 'Кроме работы, род может взяться за одно дело: поход, стройку или учёбу. Нажмите, чтобы выбрать.' },
-  omen: { id: 'omen', target: 'omen', title: 'Красная плашка: идёт беда', text: 'Здесь написано, что нужно накопить и к какому сроку. Успеете — откупитесь. Не успеете — рискнёте жизнью родича или потеряете много. Нажмите на плашку, чтобы узнать больше.' },
-  sign: { id: 'sign', target: 'sign', title: 'Синяя плашка: знамение', text: 'Ближайший ход не такой, как другие: что-то даст больше, что-то меньше. Проценты написаны на плашке. Потом всё станет как было.' },
-  vow: { id: 'vow', target: 'vow', title: 'Фиолетовая плашка: клятва', text: 'Вы обещали умершему главе. На плашке — что сделать, сколько уже сделано и сколько ходов осталось. Успеете — награда, нет — стыд.' },
-  quarrel: { id: 'quarrel', target: 'stat-unity', title: 'Семья на грани', text: 'Единство низкое: пойдут ссоры и уходы. Поднимите его домашними делами и праздниками.' },
-};
-/** Tour steps due now and not seen yet; the first one is shown. */
+// ───────── The rules in plain words. The only place where they are written: hints on the screen and the page «Как играть» both read from here ─────────
+export interface Tip { id: string; target?: string; title: string; text: string }
+export const TIPS: Record<string, Tip> = Object.fromEntries(([
+  ['focus', 'focus', 'Чем занят род', 'Выберите одно занятие. Число внизу — сколько оно принесёт за ход.'],
+  ['advance', 'advance', 'Прожить время', 'Нажмите, и пройдёт один ход. Прогноз виден, если навести на кнопку.'],
+  ['goal', 'goal', 'Новая эпоха', 'Сделайте все открытия эпохи и проживите нужное число ходов. На полоске видно, что осталось.'],
+  ['wealth', 'stat-wealth', 'Достаток', STAT_DESC.wealth], ['knowledge', 'stat-knowledge', 'Знания', STAT_DESC.knowledge], ['honor', 'stat-honor', 'Слава', STAT_DESC.honor], ['unity', 'stat-unity', 'Единство', STAT_DESC.unity],
+  ['deeds', 'deeds', 'Поход, стройка, учёба', 'Кроме занятия, можно взять одно дело на ход. Поход — добыча и риск. Стройка — дом крепче. Учёба — новая черта у ребёнка.'],
+  ['inv', 'inv', 'Изобретения', 'Здесь тратят Знания. Одно открытие за ход. Каждое облегчает жизнь.'],
+  ['shop', 'shop', 'Влияние', 'Здесь тратят Достаток и Славу: праздник, лекарь, союз, мир с врагом.'],
+  ['shelf', 'shelf', 'Полка рода', 'Реликвии и открытия. Нажмите на предмет: почтить, продать или подарить.'],
+  ['family', 'family', 'Семья', 'Нажмите на лицо, чтобы узнать характер и судьбу.'],
+  ['omen', 'omen', 'Беда (красная плашка)', 'Накопите к сроку то, что на ней написано. Не успеете — рискуете жизнью родича.'],
+  ['sign', 'sign', 'Знамение (синяя плашка)', 'Следующий ход особенный: что-то выгоднее, что-то опаснее.'],
+  ['vow', 'vow', 'Клятва (фиолетовая плашка)', 'Обещание умершему главе. Успеете — награда, не успеете — стыд.'],
+  ['era', 'era', 'Эпоха готова', 'Можно шагнуть дальше. Или задержаться и окрепнуть.'],
+] as [string, string, string, string][]).map(([id, target, title, text]) => [id, { id, target, title, text }]));
+export const HOW_TO: [string, string[]][] = [['Каждый ход', ['focus', 'advance', 'deeds']], ['Запасы рода', ['wealth', 'knowledge', 'honor', 'unity']], ['На что тратить', ['inv', 'shop', 'shelf']], ['Что впереди', ['goal', 'omen', 'sign', 'vow']]];
+/** Hints due now: each only once, when its thing first matters, and no more than two in a turn. */
 export function dueTips(s: GameState): Tip[] {
-  if (s.phase !== 'play') return [];
-  const seen = new Set(s.tips ?? []);
-  if (!seen.has('ask')) return [TIPS.ask];
-  // new things are explained once to everybody, even to those who skipped the tour
-  const news = [s.omen && TIPS.omen, s.sign && TIPS.sign, s.vow && TIPS.vow].filter((x): x is Tip => !!x && !seen.has(x.id));
-  if (s.flags.noTutorial) return s.queue.length ? [] : news;
-  const u = unlockedStats(s);
-  const out: Tip[] = [TIPS.crest, TIPS.goal, TIPS.focus, TIPS.advance];
-  if (u.unity && s.turn >= 1) out.push(TIPS.unity);
-  if (u.wealth && s.turn >= 1) out.push(TIPS.wealth);
-  if (u.knowledge) out.push(TIPS.knowledge, TIPS.inv);
-  if (u.honor) out.push(TIPS.honor);
-  if (s.turn >= 1 && living(s).length >= 2) out.push(TIPS.family);
-  if ((s.inventions?.length ?? 0) + s.heirlooms.length >= 1 && s.turn >= 1) out.push(TIPS.shelf);
-  if (u.wealth && s.turn >= 1 && SHOP.some((it) => !canBuy(s, it))) out.push(TIPS.shop);
-  if (s.turn >= 1) out.push(TIPS.deeds);
-  if (s.omen) out.push(TIPS.omen);
-  if (s.sign) out.push(TIPS.sign);
-  if (s.vow) out.push(TIPS.vow);
-  if (s.eraReady) out.push(TIPS.era);
-  if (u.unity && s.stats.unity < 40 && s.turn >= 2) out.push(TIPS.quarrel);
-  return out.filter((t) => !seen.has(t.id));
+  if (s.phase !== 'play' || s.flags.noTutorial) return [];
+  const seen = new Set(s.tips ?? []); const u = unlockedStats(s); const T = s.turn;
+  const now = [s.omen && 'omen', s.vow && 'vow', s.sign && 'sign', s.eraReady && 'era'].filter((x): x is string => !!x && !seen.has(x)).slice(0, 1);
+  const calm = ['focus', 'advance', T >= 1 && u.wealth && 'wealth', T >= 1 && 'goal', u.knowledge && 'inv', T >= 1 && living(s).length >= 2 && 'deeds', T >= 2 && u.unity && 'unity', T >= 3 && u.honor && 'honor', T >= 3 && living(s).length >= 2 && 'family', T >= 4 && u.wealth && SHOP.some((it) => !canBuy(s, it)) && 'shop'].filter((x): x is string => !!x && !seen.has(x));
+  const left = 2 - (s.tipAt?.turn === T ? s.tipAt.n : 0);
+  return [...now, ...calm].slice(0, Math.max(0, left)).map((id) => TIPS[id]);
 }
-export function skipTour(prev: GameState): GameState { return { ...prev, tips: [...new Set([...(prev.tips ?? []), 'ask'])], flags: { ...prev.flags, noTutorial: true } }; }
-export function restartTour(prev: GameState): GameState { return { ...prev, tips: ['ask'], flags: { ...prev.flags, noTutorial: false } }; }
-export function markTip(prev: GameState, id: string): GameState { return { ...prev, tips: [...(prev.tips ?? []), id] }; }
+export function skipTour(prev: GameState): GameState { return { ...prev, flags: { ...prev.flags, noTutorial: true } }; }
+export function restartTour(prev: GameState): GameState { return { ...prev, tips: [], tipAt: undefined, flags: { ...prev.flags, noTutorial: false } }; }
+export function markTip(prev: GameState, id: string): GameState { return { ...prev, tips: [...(prev.tips ?? []), id], tipAt: { turn: prev.turn, n: (prev.tipAt?.turn === prev.turn ? prev.tipAt.n : 0) + 1 } }; }
 
 
 // ───────── Endings: what the player has found so far, and the saga of this family ─────────

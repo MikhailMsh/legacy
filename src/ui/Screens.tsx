@@ -25,6 +25,7 @@ export function MainMenu() {
         <nav className="menu-links">
           {loadRuns().length > 0 && <button onClick={() => { audio.init(); s.setOverlay('runs'); }}>Летопись родов</button>}
           <button onClick={() => { audio.init(); s.setOverlay('settings'); }}>Настройки</button>
+          <button onClick={() => { audio.init(); s.setOverlay('howto'); }}>Как играть</button>
           <button onClick={() => { audio.init(); s.setOverlay('about'); }}>Об игре</button>
           <button onClick={() => { audio.init(); s.setOverlay('credits'); }}>Авторы</button>
         </nav>
@@ -93,21 +94,20 @@ export function NewGame() {
 }
 
 // ───────── Intro / onboarding ─────────
-const INTRO = [
-  { t: 'Один род. От костра до звёзд.', p: 'Выбирайте занятие, решайте судьбы и проживайте год за годом. Решения возвращаются через поколения.' },
-];
-export function Intro() {
-  const [i, setI] = useState(0);
-  const close = () => { useStore.getState().updateSettings({ introSeen: true }); useStore.getState().setOverlay(null); };
-  const s = INTRO[i];
+/** The rules on one page. The words are the same as in the hints on the screen, because they are the very same words. */
+export function HowTo() {
+  const s = useStore();
   return (
     <div className="modal-wrap dim">
-      <div className="modal intro">
-                <h2>{s.t}</h2>
-        <p className="story">{s.p}</p>
-                <div className="row-end">
-          {INTRO.length > 1 && <button className="btn ghost" onClick={close}>Пропустить</button>}
-          {i < INTRO.length - 1 ? <button className="btn primary" onClick={() => { audio.sfx('click'); setI(i + 1); }}>Далее</button> : <button className="btn primary" onClick={close}>Начать</button>}
+      <div className="modal howto">
+        <h2>Как играть</h2>
+        <div className="howto-grid">
+          {E.HOW_TO.map(([title, ids]) => <section key={title}><h3>{title}</h3>{ids.map((id) => <p key={id}><b>{E.TIPS[id].title}</b>{E.TIPS[id].text}</p>)}</section>)}
+        </div>
+        <ul className="controls"><li><b>Пробел</b> прожить ход</li><li><b>1–4</b> занятие</li><li><b>Колесо</b> ближе и дальше</li><li><b>T</b> древо</li><li><b>L</b> летопись</li><li><b>Esc</b> меню</li></ul>
+        <div className="row-end">
+          {s.game && s.screen === 'game' && <button className="btn ghost" onClick={() => { s.apply(E.restartTour, 'click'); s.setOverlay(null); }}>Показать подсказки заново</button>}
+          <button className="btn primary" onClick={() => s.setOverlay(null)}>Понятно</button>
         </div>
       </div>
     </div>
@@ -254,7 +254,7 @@ export function Pause() {
           <button className="btn" onClick={() => s.manualSave()}><Icon name="save" size={16} /> Сохранить</button>
           <button className="btn" onClick={() => { s.continueGame(); s.showToast('Загружено последнее сохранение'); }}>Загрузить сохранение</button>
           <button className="btn" onClick={() => s.setOverlay('settings')}>Настройки</button>
-          {s.game && <button className="btn" onClick={() => { s.apply(E.restartTour, 'click'); s.setOverlay(null); }}>Пройти обучение заново</button>}
+          <button className="btn" onClick={() => s.setOverlay('howto')}>Как играть</button>
           <button className="btn" onClick={() => s.setOverlay('runs')}>Летопись родов</button>
           <button className="btn" onClick={() => s.setOverlay('credits')}>Авторы</button>
           {!confirm ? <button className="btn ghost" onClick={() => setConfirm(true)}>Выйти в главное меню</button>
@@ -289,7 +289,6 @@ export function Settings() {
         <p className="muted small">{{ easy: 'Беды реже, люди живут дольше, ошибки прощаются.', normal: 'Баланс: решения важны, но удача тоже вмешивается.', hard: 'Почти всё решают ваши выборы: удача почти не сглаживает их, жизнь дороже, беды чаще. Дойти до конца можно, но не гарантировано.' }[st.difficulty ?? 'normal']}</p>
         <label className="check"><input type="checkbox" checked={!st.autoNames} onChange={(e) => s.updateSettings({ autoNames: !e.target.checked })} /> Спрашивать имена новорождённых</label>
         <p className="muted small">«Быстрая» графика отключает тени и свечение. Подходит для слабых компьютеров.</p>
-        <button className="btn ghost" onClick={() => s.updateSettings({ introSeen: false })} disabled={!st.introSeen}>Показать обучение снова</button>
         <div className="row-end"><button className="btn primary" onClick={back}>Готово</button></div>
       </div>
     </div>
@@ -303,13 +302,7 @@ export function About() {
       <div className="modal">
         <h2>Об игре</h2>
         <p className="story">LEGACY — игра о роде, проходящем через семь эпох: каменный век, первые поселения, древний мир, средневековье, индустриальную эпоху, новое время и будущее.</p>
-        <h3>Управление</h3>
-        <ul className="controls">
-          <li><b>ЛКМ</b> — выбрать персонажа, реликвию или место занятия</li>
-          <li><b>ПКМ</b> — сдвинуть обзор · <b>колесо</b> — приблизить</li>
-          <li><b>Пробел</b> — прожить ход · <b>1–4</b> — занятие рода</li>
-          <li><b>T</b> — древо · <b>L</b> — летопись · <b>Esc</b> — меню</li>
-        </ul>
+        <button className="btn" onClick={() => s.setOverlay('howto')}>Как играть</button>
         <div className="row-end"><button className="btn primary" onClick={() => s.setOverlay(null)}>Закрыть</button></div>
       </div>
     </div>

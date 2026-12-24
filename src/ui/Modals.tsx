@@ -218,7 +218,8 @@ export function TipCard() {
   const naming = useStore((s) => s.newborn.length > 0);
   const apply = useStore((s) => s.apply);
   const trip = useStore((s) => s.trip);
-  const tip = g && !story && !losses.length && !g.queue.length && !trip && !naming ? E.dueTips(g)[0] : undefined;
+  const busy = useStore((s) => !!s.overlay || !!s.passing);
+  const tip = g && !busy && !story && !losses.length && !g.queue.length && !trip && !naming ? E.dueTips(g)[0] : undefined;
   const [rect, setRect] = useState<DOMRect | null>(null);
   useEffect(() => {
     if (!tip?.target) { setRect(null); return; }
@@ -233,23 +234,15 @@ export function TipCard() {
     tick();
     return () => cancelAnimationFrame(raf);
   }, [tip?.id, tip?.target]);
+  // using the thing itself is the best «understood»
+  useEffect(() => {
+    if (!tip) return; const { id, target } = tip;
+    const on = (e: MouseEvent) => { if ((e.target as HTMLElement | null)?.closest?.(`[data-tour="${target}"]`)) apply((s) => E.markTip(s, id)); };
+    document.addEventListener('click', on, true); return () => document.removeEventListener('click', on, true);
+  }, [tip?.id, tip?.target, apply]);
   if (!g || !tip) return null;
   const all = E.dueTips(g).length;
   const next = () => apply((s) => E.markTip(s, tip.id), 'click');
-  if (tip.ask) {
-    return (
-      <div className="modal-wrap dim">
-        <div className="modal story-card tip-card" role="dialog" aria-label={tip.title}>
-          <h2>{tip.title}</h2>
-          <p className="story">{tip.text}</p>
-          <div className="modal-actions">
-            <button className="btn" onClick={() => apply(E.skipTour, 'click')}>Нет, сам разберусь</button>
-            <button className="btn primary" onClick={next} autoFocus>Да, покажите</button>
-          </div>
-        </div>
-      </div>
-    );
-  }
   const pad = 8, W = 300;
   const vw = window.innerWidth, vh = window.innerHeight;
   let box: React.CSSProperties = { left: vw / 2 - W / 2, top: vh / 2 - 80 };
@@ -269,8 +262,8 @@ export function TipCard() {
         <b>{tip.title}</b>
         <p>{tip.text}</p>
         <div className="tour-actions">
-          <button className="link" onClick={() => apply(E.skipTour, 'click')}>Пропустить обучение</button>
-          <button className="btn primary small" onClick={next} autoFocus>{all > 1 ? 'Дальше' : 'Понятно'}</button>
+          <button className="link" onClick={() => apply(E.skipTour, 'click')}>Больше не показывать</button>
+          <button className="btn primary small" onClick={next}>{all > 1 ? 'Дальше' : 'Понятно'}</button>
         </div>
       </div>
     </div>

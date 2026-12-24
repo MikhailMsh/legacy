@@ -761,3 +761,25 @@ body.in-place .hud { display: none; }
 @media (max-width: 860px) { .slot, .slot.deed, .slot[data-focus] { width: 80px; height: 88px; padding: 7px 4px 6px; } .slot b { font-size: 11px; } }
 .find-tag small { display: block; font-size: 11.5px; font-weight: 500; opacity: .85; } .find-tag.river { background: #2b6f9c; color: #fff; border-color: #bfe4fb; }
 .btn.dare.rolling { animation: roll .12s linear infinite alternate; } @keyframes roll { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
+
+/* ── Lighter interface: thin glass instead of heavy boards, a soft sheen along the top edge ── */
+.panel { background: linear-gradient(180deg, rgba(255, 238, 206, .13), rgba(255, 238, 206, .02) 34%, rgba(255, 238, 206, 0)), rgba(26, 18, 13, .78); border-color: rgba(236, 200, 128, .24); box-shadow: 0 8px 24px rgba(0, 0, 0, .28), inset 0 1px 0 rgba(255, 244, 220, .24); }
+.slot { background: rgba(255, 238, 206, .04); border-color: transparent; } .slot:hover { background: rgba(255, 238, 206, .1); border-color: rgba(236, 200, 128, .35); } .slot.on { background: linear-gradient(180deg, rgba(255, 214, 130, .34), rgba(224, 170, 80, .14)); border-color: var(--gold-2); }
+.slot kbd { opacity: 0; } .hotbar:hover .slot kbd { opacity: .55; } .slot-group > small { opacity: .7; }
+.btn.primary { box-shadow: inset 0 1px 0 rgba(255, 252, 235, .65), inset 0 -8px 14px rgba(90, 52, 10, .22), 0 4px 14px rgba(0, 0, 0, .25); }
+.amt { font-style: normal; font-weight: 700; font-size: 14px; display: inline-flex; align-items: center; gap: 3px; color: var(--ink); } .amt svg { opacity: .85; }
+.fate-chip { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 4px 14px rgba(0, 0, 0, .22); }
+.world { transition: background-color 1.2s ease; } .vignette { opacity: .5; }
+/* fine grain over the picture: takes the plastic look off flat colours */
+.grain { position: absolute; inset: 0; pointer-events: none; opacity: .1; mix-blend-mode: overlay; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .5 0 0 0 0 .5 0 0 0 0 .5 1.6 0 0 0 -.3'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"); }
+/* The rules on one page */
+.howto { width: min(860px, 94vw); } .howto-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 34px; } .howto h3 { margin: 10px 0 4px; } .howto section p { margin: 0 0 9px; font-size: 15px; line-height: 1.4; } .howto section b { display: block; color: var(--gold-2); } .howto .controls { display: flex; flex-wrap: wrap; gap: 4px 20px; list-style: none; padding: 10px 0 0; margin: 6px 0 0; border-top: 1px solid var(--line); font-size: 14px; }
+@media (max-width: 700px) { .howto-grid { grid-template-columns: 1fr; } }
+
+.howto { width: min(1180px, 95vw); max-width: none; } .howto-grid { grid-template-columns: repeat(4, 1fr); gap: 6px 28px; }
+@media (max-width: 1000px) { .howto-grid { grid-template-columns: 1fr 1fr; } } @media (max-width: 600px) { .howto-grid { grid-template-columns: 1fr; } }
+/* Hints stand beside the thing and do not stop the game */
+.tour { pointer-events: none; } .tour-dim { display: none; } .tour-hole { box-shadow: 0 0 0 2px var(--gold), 0 0 26px 4px rgba(240, 190, 90, .4); } .tour-box { pointer-events: auto; } .hud:has(~ .tour) .advice, body:has(.tour) .advice { visibility: hidden; }
+.tour-hole { animation: none; }
+.place-head, .place-head h2, .era-6 .place-head h2 { color: #fff6e2; } .place-head h2, .place-head p, .era-6 .place-head p { text-shadow: 0 1px 2px rgba(20, 12, 4, .75), 0 2px 14px rgba(20, 12, 4, .7); }
+.left-col { max-height: calc(100vh - 182px); }

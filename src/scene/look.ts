@@ -1,5 +1,23 @@
 // The light of the whole game, tuned in one place: a thin sky rim on every solid thing, living ground, living water.
 import * as THREE from 'three';
+import type { Mirror } from './Mirror';
+
+/** Haze may stand in a ring round the house instead of between the eye and the distance: a fog with a negative «near» is measured along the ground from the middle, with ragged edges. */
+if (!THREE.ShaderChunk.fog_vertex.includes('vFogW')) {
+  const C = THREE.ShaderChunk as Record<string, string>;
+  C.fog_pars_vertex = '#ifdef USE_FOG\n varying float vFogDepth; varying vec2 vFogW;\n#endif';
+  C.fog_vertex = '#ifdef USE_FOG\n vFogDepth = - mvPosition.z; vFogW = (transpose(mat3(viewMatrix)) * (mvPosition.xyz - viewMatrix[3].xyz)).xz;\n#endif';
+  C.fog_pars_fragment = '#ifdef USE_FOG\n uniform vec3 fogColor; varying float vFogDepth; varying vec2 vFogW;\n #ifdef FOG_EXP2\n uniform float fogDensity;\n #else\n uniform float fogNear; uniform float fogFar;\n #endif\n#endif';
+  C.fog_fragment = `#ifdef USE_FOG
+    #ifdef FOG_EXP2
+      float fogFactor = 1.0 - exp(- fogDensity * fogDensity * vFogDepth * vFogDepth);
+    #else
+      float fogD = fogNear < 0.0 ? length(vFogW) + sin(vFogW.x * 0.45 + vFogW.y * 0.2) * 0.9 + sin(vFogW.y * 0.7 - vFogW.x * 0.33) * 0.7 : vFogDepth;
+      float fogFactor = smoothstep(abs(fogNear), fogFar, fogD);
+    #endif
+    gl_FragColor.rgb = mix(gl_FragColor.rgb, fogColor, fogFactor);
+  #endif`;
+}
 
 const NOISE = /* glsl */`
 float lkH(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -74,11 +92,11 @@ export function softRoad(base: THREE.Material): THREE.Material {
 }
 export const lookTime = { value: 0 };
 /** A river: ripples running along it, a net of light on the bottom, sky at a low angle. */
-export function waterMaterial(sky: string): THREE.Material {
+export function waterMaterial(sky: string, mirror?: Mirror): THREE.Material {
   const m = new THREE.MeshStandardMaterial({ color: '#2f83b8', roughness: 0.16, metalness: 0 });
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.uT = lookTime; sh.uniforms.uSky = { value: new THREE.Color(sky) };
-    sh.fragmentShader = `uniform float uT; uniform vec3 uSky;
+    sh.uniforms.uT = lookTime; sh.uniforms.uSky = { value: new THREE.Color(sky) }; const mi = mirror ?? { tex: { value: null }, mx: { value: new THREE.Matrix4() }, on: { value: 0 } }; sh.uniforms.uMir = mi.tex; sh.uniforms.uMx = mi.mx; sh.uniforms.uOn = mi.on;
+    sh.fragmentShader = `uniform float uT; uniform vec3 uSky; uniform sampler2D uMir; uniform mat4 uMx; uniform float uOn;
       float lkCell(vec2 p) { vec2 i = floor(p), f = fract(p); float a = 8.0, b = 8.0; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(x, y); float h = lkH(i + g); vec2 o = 0.5 + 0.42 * sin(uT * 0.9 + 6.283 * vec2(h, lkH(i + g + 17.0))); float d = length(g + o - f); if (d < a) { b = a; a = d; } else if (d < b) b = d; } return b - a; }
       ` + sh.fragmentShader
       .replace('#include <map_fragment>', `{ vec2 r = vec2(vLkW.x - vLkW.z, vLkW.x + vLkW.z) * 0.7071; vec2 s = vec2(r.x - uT * 0.35, r.y);
@@ -86,7 +104,10 @@ export function waterMaterial(sky: string): THREE.Material {
         float net = 1.0 - smoothstep(0.0, 0.16, lkCell(s * 1.25 + 0.25 * lkN(s * 2.0 + uT * 0.3))); diffuseColor.rgb += vec3(0.35, 0.55, 0.5) * net * (0.25 + 0.45 * deep); }`)
       .replace('#include <normal_fragment_maps>', `{ vec2 r = vec2(vLkW.x - vLkW.z, vLkW.x + vLkW.z) * 0.7071; vec2 s = vec2(r.x - uT * 0.55, r.y) * vec2(2.4, 5.0); float e = 0.2, h = lkN(s); vec2 d = vec2(lkN(s + vec2(e, 0.0)) - h, lkN(s + vec2(0.0, e)) - h) / e;
         normal = normalize(normal - (viewMatrix * vec4(d.x + d.y, 0.0, d.y - d.x, 0.0)).xyz * 0.16); }`)
-      .replace('#include <opaque_fragment>', `outgoingLight = mix(outgoingLight, uSky, 0.12 + 0.6 * pow(1.0 - saturate(dot(normal, geometryViewDir)), 4.0));\n#include <opaque_fragment>`);
+      .replace('#include <opaque_fragment>', `outgoingLight = mix(outgoingLight, uSky, 0.12 + 0.6 * pow(1.0 - saturate(dot(normal, geometryViewDir)), 4.0));
+        { vec2 rp = vec2(vLkW.x - vLkW.z, vLkW.x + vLkW.z) * 0.7071; vec4 q = uMx * vec4(vLkW, 1.0); vec2 wob = vec2(lkN(vec2(rp.x * 1.6 - uT * 0.6, rp.y * 5.0)), lkN(vec2(rp.x * 2.3 + uT * 0.5, rp.y * 6.0 + 7.0))) - 0.5;
+          vec4 mr = texture2D(uMir, q.xy / q.w + wob * vec2(0.012, 0.02)); outgoingLight = mix(outgoingLight, mr.rgb / max(mr.a, 0.01), mr.a * uOn * 0.62); }
+#include <opaque_fragment>`);
     worldPos(sh as unknown as Sh); // last: its helpers must stand above everything
   };
   m.customProgramCacheKey = () => 'water'; return m;

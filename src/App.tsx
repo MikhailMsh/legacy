@@ -4,7 +4,7 @@ import { World } from './scene/World';
 import { TitleScene } from './scene/Title';
 import { Hud, MuteButton } from './ui/Hud';
 import { LossCard, QueueModal, StoryCard, TimeWarp, TipCard, TravelCard, PlaceHud, Veil, Outfit, NameCard } from './ui/Modals';
-import { About, Chronicle, Ending, FamilyTree, Intro, MainMenu, NewGame, Pause, Settings, Runs, Credits } from './ui/Screens';
+import { About, Chronicle, Ending, FamilyTree, HowTo, MainMenu, NewGame, Pause, Settings, Runs, Credits } from './ui/Screens';
 import { Passing } from './ui/Passing';
 import { FOCUS_ORDER } from './game/data/core';
 import { audio } from './audio/audio';
@@ -96,7 +96,7 @@ export default function App() {
       {inGame && <PlaceHud />}
       {inGame && <Passing />}
       <Veil />
-      {overlay === 'intro' && <Intro />}
+      {overlay === 'howto' && <HowTo />}
       <TimeWarp />
       {!(inGame && !ended) && <MuteButton floating />}
       {toast && <div className="toast">{toast}</div>}

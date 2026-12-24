@@ -1,4 +1,5 @@
 import { passingNow } from '../ui/Passing';
+import { mirrorsAllowed } from './Mirror';
 import { DeedScene } from './DeedScene';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html, OrbitControls, PerformanceMonitor } from '@react-three/drei';
@@ -114,7 +115,7 @@ function PlaceLights({ era, land, weather, high }: { era: number; land: number; 
   const scene = useThree((s) => s.scene);
   useEffect(() => {
     // haze lies between the stage and the skyline; the camera stands DIST away
-    scene.fog = weather === 'fog' ? new THREE.Fog(L.sky[1], DIST - 2, DIST + 21) : new THREE.Fog(L.sky[1], DIST + 6, DIST + 30);
+    scene.fog = weather === 'fog' ? new THREE.Fog(L.sky[1], DIST - 2, DIST + 21) : new THREE.Fog(L.sky[1], DIST + 1, DIST + 22);
     return () => { scene.fog = null; };
   }, [scene, weather, L]);
   return (
@@ -126,6 +127,8 @@ function PlaceLights({ era, land, weather, high }: { era: number; land: number; 
     </>
   );
 }
+/** The colour of the distance in every age; the page behind the picture has it too. */
+const MIST = ['#aab39d', '#bcc39a', '#d6c9a2', '#aebfae', '#aaa69f', '#b4c6cf', '#9fb4c9'];
 function Lights({ era, high, dark }: { era: number; high: boolean; dark: boolean }) {
   const L0 = ERA_LIGHT[era];
   const L1 = dark ? { ...L0, hemi: 0.6, amb: 0.18, sunI: 0.8 } : L0;
@@ -136,6 +139,9 @@ function Lights({ era, high, dark }: { era: number; high: boolean; dark: boolean
     const l = sun.current; if (!l) return; const x = passingNow.x; const a = Math.sin(x * Math.PI * 2) * 0.95; const c = Math.cos(a), s = Math.sin(a);
     l.position.set(-6 * c + 9 * s, 14 - 4 * Math.sin(x * Math.PI) ** 2, 6 * s + 9 * c);
   });
+  // mist stands in a ring at the edges of the land, so the world has no visible end
+  const scene = useThree((s) => s.scene);
+  useEffect(() => { const c = new THREE.Color(MIST[era]); if (dark) c.multiplyScalar(0.55); const f = new THREE.Fog(c, -14, 25); scene.fog = f; return () => { if (scene.fog === f) scene.fog = null; }; }, [scene, era, dark]);
   const L = high ? L1 : { ...L1, hemi: L1.hemi * 1.2, amb: L1.amb + (dark ? 0.06 : 0.16) };
   return (
     <>
@@ -271,15 +277,14 @@ export function World({ interactive }: { interactive: boolean }) {
   // as sharp as the screen allows; a slow machine first loses the refresh rate of shadows, and only then a little sharpness, never below 1.25
   const native = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
   const [dpr, setDpr] = useState(native);
-  const bg = ERA_LIGHT[bgEra].bg;
   const land = visit ? LANDS[visit.era][visit.land] : undefined;
-  const sky = land ? `linear-gradient(${land.sky[0]} 0%, ${land.sky[1]} 34%, ${land.ground} 60%)` : `radial-gradient(ellipse at 50% 40%, ${bg[0]} 0%, ${bg[1]} 75%)`;
+  const sky = land ? `linear-gradient(${land.sky[0]} 0%, ${land.sky[1]} 34%, ${land.ground} 60%)` : MIST[bgEra];
   return (
     <div className={'world' + (visit ? ' outdoors weather-' + visit.weather : '')} style={{ background: sky }}>
       <Canvas orthographic shadows={high ? 'soft' : false} dpr={high ? dpr : 1} flat onCreated={({ gl }) => { gl.toneMapping = THREE.NeutralToneMapping; }} gl={{ antialias: true, alpha: true, powerPreference: 'high-performance' }}
         camera={{ position: [18, 15, 18], zoom: 50, near: 0.1, far: 400 }}
         onPointerMissed={() => interactive && useStore.getState().closeAll()}>
-        <PerformanceMonitor onDecline={() => setDpr((d) => Math.max(Math.min(native, 1.25), d - 0.25))} onIncline={() => setDpr((d) => Math.min(native, d + 0.25))} flipflops={3} onFallback={() => setDpr(Math.min(native, 1.5))} />
+        <PerformanceMonitor onDecline={() => setDpr((d) => { if (d <= Math.min(native, 1.25)) mirrorsAllowed.yes = false; return Math.max(Math.min(native, 1.25), d - 0.25); })} onIncline={() => setDpr((d) => Math.min(native, d + 0.25))} flipflops={3} onFallback={() => setDpr(Math.min(native, 1.5))} />
         <CalmShadows />
         <Suspense fallback={null}>
           <CameraRig interactive={interactive} place={!!visit} />
@@ -289,6 +294,7 @@ export function World({ interactive }: { interactive: boolean }) {
       </Canvas>
       <div className="weather" />
       <div className="vignette" />
+      <div className="grain" />
     </div>
   );
 }

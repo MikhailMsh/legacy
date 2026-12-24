@@ -1,7 +1,8 @@
 // The land as one smooth surface: meadows, a river bed with sandy banks, a road that lies flat, hills that rise far behind.
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
+import { newMirror, useMirror } from './Mirror';
 import { lookTime, terrainMaterial, waterMaterial } from './look';
 
 const H = (x: number, y: number) => { const s = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -34,12 +35,12 @@ export function Land({ color, height, sky, size = 66, seg = 150, water = true, s
     g.computeVertexNormals(); return g;
   }, [height, size, seg]);
   useEffect(() => () => geo.dispose(), [geo]);
-  const ground = useMemo(() => terrainMaterial(color, snow, dry), [color, snow, dry]); const wet = useMemo(() => waterMaterial(sky), [sky]);
+  const ground = useMemo(() => terrainMaterial(color, snow, dry), [color, snow, dry]); const mirror = useMemo(newMirror, []); const wet = useMemo(() => waterMaterial(sky, mirror), [sky, mirror]); const face = useRef<THREE.Mesh>(null); useMirror(mirror, WATER_Y, face, water);
   useFrame((_, dt) => { if (water) lookTime.value += Math.min(dt, 0.1); });
   return (
     <>
       <mesh geometry={geo} material={ground} receiveShadow />
-      {water && <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, WATER_Y, 0]} material={wet} receiveShadow><planeGeometry args={[size, size]} /></mesh>}
+      {water && <mesh ref={face} rotation={[-Math.PI / 2, 0, 0]} position={[0, WATER_Y, 0]} material={wet} receiveShadow><planeGeometry args={[size, size]} /></mesh>}
     </>
   );
 }

@@ -2,6 +2,7 @@ import { useStore } from '../store';
 import { BUILD, EARNED } from './earned';
 import { createContext, useContext, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { Gloss } from './Mirror';
 import { CaveArt, CaveRock } from './CaveRock';
 import * as THREE from 'three';
 import type { FocusKind } from '../game/types';
@@ -32,8 +33,14 @@ export function Set3({ of }: { of: Item[] }) {
 }
 const L = Math.PI / 2;
 
-function Floor({ map, rep, c = '#ffffff' }: { map: string; rep: [number, number]; c?: string }) {
-  return <mesh position={[0.1, 0.02, 0.1]} receiveShadow material={mat(c, { map, rep })}><boxGeometry args={[10.2, 0.08, 10.2]} /></mesh>;
+function Floor({ map, rep, c = '#ffffff', gloss = 0 }: { map: string; rep: [number, number]; c?: string; /** how clearly the room stands in the polish */ gloss?: number }) {
+  const ref = useRef<THREE.Mesh>(null);
+  return (
+    <>
+      <mesh ref={ref} position={[0.1, 0.02, 0.1]} receiveShadow material={mat(c, { map, rep })}><boxGeometry args={[10.2, 0.08, 10.2]} /></mesh>
+      {gloss > 0 && <Gloss y={0.06} size={10.1} k={gloss} floor={ref} />}
+    </>
+  );
 }
 function Walls({ h = 4, m, trim, top }: { h?: number; m: THREE.Material; trim?: THREE.Material; top?: THREE.Material }) {
   return (
@@ -112,7 +119,7 @@ function Village({ pr }: { pr: Progress }) {
 function Ancient({ pr }: { pr: Progress }) {
   return (
     <group>
-      <Floor map="mosaic" rep={[2, 2]} />
+      <Floor map="mosaic" rep={[2, 2]} gloss={0.3} />
       <Walls h={4} m={mat('#ffffff', { map: 'plaster', rep: [3, 1] })} top={mat('#e9e1d0')} />
       <B p={[0, 0.7, -4.98]} s={[10.2, 1.3, 0.05]} c="#9b3a22" />
       <B p={[-4.98, 0.7, 0.15]} s={[0.05, 1.3, 10.1]} c="#9b3a22" />
@@ -180,7 +187,7 @@ function Medieval({ pr }: { pr: Progress }) {
 function Industrial({ pr }: { pr: Progress }) {
   return (
     <group>
-      <Floor map="parquet" rep={[2, 2]} />
+      <Floor map="parquet" rep={[2, 2]} gloss={0.2} />
       <Walls h={4.3} m={mat('#ffffff', { map: 'wallpaper', rep: [4, 1.5] })} top={mat('#3e2416')} />
       <B p={[0, 0.65, -4.97]} s={[10.2, 1.2, 0.06]} m={mat('#6a4128', { map: 'planks', rep: [3, 0.4] })} />
       <B p={[-4.97, 0.65, 0.15]} s={[0.06, 1.2, 10.1]} m={mat('#6a4128', { map: 'planks', rep: [3, 0.4] })} />
@@ -204,7 +211,7 @@ function Industrial({ pr }: { pr: Progress }) {
 function Modern({ pr }: { pr: Progress }) {
   return (
     <group>
-      <Floor map="lightwood" rep={[2, 2]} />
+      <Floor map="lightwood" rep={[2, 2]} gloss={0.16} />
       <Walls h={4} m={mat('#ffffff', { map: 'painted', rep: [2, 1] })} trim={mat('#f6f2ea')} />
       <mesh position={[-0.7, 2.45, -4.98]} material={mat('#ffffff', { map: 'city' })}><planeGeometry args={[2.4, 1.9]} /></mesh>
       {[3.42, 1.48].map((y) => <B key={y} p={[-0.7, y, -4.95]} s={[2.6, 0.1, 0.12]} c="#f6f2ea" />)}{[-1.95, -0.7, 0.55].map((x) => <B key={x} p={[x, 2.45, -4.95]} s={[0.08, 2.0, 0.1]} c="#f6f2ea" />)}
@@ -226,7 +233,7 @@ function Future({ pr }: { pr: Progress }) {
   const glow = mat('#4fd6e8', { basic: true });
   return (
     <group>
-      <Floor map="floorfuture" rep={[2.5, 2.5]} />
+      <Floor map="floorfuture" rep={[2.5, 2.5]} gloss={0.42} />
       <Walls h={4.4} m={mat('#ffffff', { map: 'panel', rep: [3, 1] })} />
       {[0.15, 3.6].map((y) => <B key={y} p={[0, y, -4.97]} s={[10.2, 0.05, 0.03]} m={glow} cast={false} />)}
       {[0.15, 3.6].map((y) => <B key={'l' + y} p={[-4.97, y, 0.15]} s={[0.03, 0.05, 10.1]} m={glow} cast={false} />)}
