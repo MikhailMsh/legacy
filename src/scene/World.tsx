@@ -1,4 +1,5 @@
 import { passingNow } from '../ui/Passing';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { mirrorsAllowed } from './Mirror';
 import { QUALITY, sharpness, type Level } from './quality';
 import { DeedScene } from './DeedScene';
@@ -21,14 +22,14 @@ import { relics } from '../game/engine';
 import { mat } from './textures';
 import { Release } from './release';
 
-export const ERA_LIGHT = [
-  { sky: '#cfd8f2', ground: '#6a5a48', hemi: 1.15, sun: '#ffe9cc', sunI: 1.5, amb: 0.35, bg: ['#8fb0c4', '#5d7050'] },
-  { sky: '#ffe8c8', ground: '#7a6040', hemi: 1.15, sun: '#ffe6c4', sunI: 1.35, amb: 0.35, bg: ['#c9d6b0', '#86964c'] },
-  { sky: '#e4f0ff', ground: '#8a7a54', hemi: 1.15, sun: '#fff0d8', sunI: 2.0, amb: 0.35, bg: ['#d8e6ee', '#b8a25e'] },
-  { sky: '#e6e6fa', ground: '#6a6040', hemi: 1.1, sun: '#ffeccb', sunI: 1.8, amb: 0.35, bg: ['#b8d2dc', '#6f9046'] },
-  { sky: '#f0e8dc', ground: '#6a6458', hemi: 1.1, sun: '#ffecd2', sunI: 1.7, amb: 0.36, bg: ['#c8c6c0', '#8a8474'] },
-  { sky: '#fff0e0', ground: '#6e7458', hemi: 1.15, sun: '#fff0d6', sunI: 1.9, amb: 0.36, bg: ['#bcd8e8', '#7d9e58'] },
-  { sky: '#e0f4ff', ground: '#8aa0ac', hemi: 1.15, sun: '#f0faff', sunI: 1.6, amb: 0.36, bg: ['#cfe6f2', '#a4bccb'] },
+export const ERA_LIGHT = [ // a low warm sun against a cool sky, and little even light, so every form has a lit side and a shaded one; h — how high the sun stands
+  { sky: '#a9b8f0', ground: '#5e4634', hemi: 0.68, sun: '#ffd09a', sunI: 2.6, amb: 0.12, h: 9.5, bg: ['#8fb0c4', '#5d7050'] },
+  { sky: '#b4bcf0', ground: '#7a5636', hemi: 0.65, sun: '#ffd39a', sunI: 2.7, amb: 0.1, h: 10, bg: ['#c9d6b0', '#86964c'] },
+  { sky: '#b0ccff', ground: '#8a6e48', hemi: 0.68, sun: '#ffe2b4', sunI: 3.1, amb: 0.1, h: 12, bg: ['#d8e6ee', '#b8a25e'] },
+  { sky: '#a4b8ff', ground: '#6a4630', hemi: 0.68, sun: '#ffd2a0', sunI: 3.1, amb: 0.1, h: 10, bg: ['#b8d2dc', '#6f9046'] },
+  { sky: '#b4b8dc', ground: '#6a4e3c', hemi: 0.68, sun: '#ffca92', sunI: 3.0, amb: 0.12, h: 9, bg: ['#c8c6c0', '#8a8474'] },
+  { sky: '#b4ccff', ground: '#7a6650', hemi: 0.72, sun: '#ffdcae', sunI: 3.0, amb: 0.12, h: 11, bg: ['#bcd8e8', '#7d9e58'] },
+  { sky: '#a8d0ff', ground: '#6e7c98', hemi: 0.72, sun: '#ffe6d0', sunI: 2.6, amb: 0.12, h: 10.5, bg: ['#cfe6f2', '#a4bccb'] },
 ];
 
 const AZ0 = Math.PI / 4;
@@ -139,17 +140,20 @@ function Lights({ era, level, dark }: { era: number; level: Level; dark: boolean
   // while the years go by the sun walks once round the house, slowly and without a single flash
   useFrame(() => {
     const l = sun.current; if (!l) return; const x = passingNow.x; const a = Math.sin(x * Math.PI * 2) * 0.95; const c = Math.cos(a), s = Math.sin(a);
-    l.position.set(-6 * c + 9 * s, 14 - 4 * Math.sin(x * Math.PI) ** 2, 6 * s + 9 * c);
+    l.position.set(-6 * c + 9 * s, L0.h - 2.5 * Math.sin(x * Math.PI) ** 2, 6 * s + 9 * c);
   });
   // mist stands in a ring at the edges of the land, so the world has no visible end
   const scene = useThree((s) => s.scene);
   useEffect(() => { const c = new THREE.Color(MIST[era]); if (dark) c.multiplyScalar(0.55); const f = new THREE.Fog(c, -14, 25); scene.fog = f; return () => { if (scene.fog === f) scene.fog = null; }; }, [scene, era, dark]);
-  const L = level.shadows ? L1 : { ...L1, hemi: L1.hemi * 1.2, amb: L1.amb + (dark ? 0.06 : 0.16) };
+  const L = level.shadows ? L1 : { ...L1, hemi: L1.hemi * 1.25, amb: L1.amb + (dark ? 0.06 : 0.3), sunI: L1.sunI * 0.85 };
+  // a soft studio stands round the world unseen: metal, glass and polish have something to reflect
+  const gl = useThree((s) => s.gl), shine = level.shadows;
+  useEffect(() => { if (!shine) return; const gen = new THREE.PMREMGenerator(gl), room = new RoomEnvironment(), rt = gen.fromScene(room, 0.04); scene.environment = rt.texture; scene.environmentIntensity = dark ? 0.08 : 0.22; gen.dispose(); room.dispose(); return () => { scene.environment = null; rt.dispose(); }; }, [gl, scene, shine, dark]);
   return (
     <>
       <hemisphereLight args={[L.sky, L.ground, L.hemi]} />
       <ambientLight intensity={L.amb} />
-      <directionalLight key={level.shadowSize} ref={sun} position={[-6, 14, 9]} intensity={L.sunI} color={L.sun} castShadow={level.shadows}
+      <directionalLight key={level.shadowSize} ref={sun} position={[-6, L0.h, 9]} intensity={L.sunI} color={L.sun} castShadow={level.shadows}
         shadow-mapSize-width={level.shadowSize} shadow-mapSize-height={level.shadowSize} shadow-bias={-0.0005} shadow-normalBias={0.03}
         shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10} shadow-camera-near={1} shadow-camera-far={40} />
       <directionalLight position={[10, 6, 12]} intensity={0.35} color={era === 6 ? '#7fdfff' : '#ffd8b0'} />

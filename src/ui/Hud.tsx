@@ -94,7 +94,7 @@ export function Hud() {
   const gen = Math.max(...Object.values(g.characters).filter((c) => c.blood).map((c) => c.generation)) + 1;
 
   const help = useStore((s) => s.help);
-  const [plates, setPlates] = useFold('plates'), [more, setMore] = useFold('more'); // only phones fold them
+  const [plates, setPlates] = useFold('plates'), [more, setMore] = useFold('more'); // the panel folds only on phones
   const shelfN = E.relics(g).length;
   const lawTip = [`Глава: ${E.known(h)}. Поколений: ${gen}.`, g.home && g.era > 0 ? `Живём ${HOMES[g.home].at}: ${modText(HOMES[g.home].mod)}.` : '', `${E.ERA_MECHANIC[g.era].name}: ${E.mechanicText(g.era, g)}`, ...E.lawList(g).map((l) => `«${l.name}»: ${l.text}.`), g.traditions.length ? `Традиции: ${g.traditions.map((x) => TRADITIONS[x].name).join(', ')}.` : ''].filter(Boolean).join(' ');
   return (
@@ -110,7 +110,7 @@ export function Hud() {
           </div>
           <div className={'goal' + (plates || help ? '' : ' folded')}>
             <div className="era-progress" data-tour="goal" data-tip={`${prog.label}${g.era < 6 ? ` Дальше: «${ERAS[g.era + 1].name}».` : ''}`}><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? <>{es.keyBy === 'family' ? '✓ ' : ''}{es.keyName}<em>{es.turns < es.minTurns ? `ещё ${E.yearsText((es.minTurns - es.turns) * E.stepOf(g))}` : es.keyBy === 'family' ? 'готово' : 'изобретите'}</em></> : g.flags.noAI ? 'Технология будущего' : 'Искусственный разум'}</span></div>
-            <Fate g={g} />
+            <Fate g={g} folded={!plates && !help} />
             <button className="fold fold-plates" aria-expanded={plates} aria-label={plates ? 'Свернуть' : 'Развернуть'} onClick={() => setPlates(!plates)}><i /></button>
             {g.eraReady && <button data-tour="era" className="btn primary era-go" disabled={blocked} onClick={() => act(E.proposeEra, 'click')}>В новую эпоху</button>}
           </div>
@@ -180,7 +180,8 @@ export function Hud() {
   );
 }
 /** What is coming, what is special about this turn, and what was promised. Every plate says in words what to do; a click explains it in full. */
-function Fate({ g }: { g: GameState }) {
+function Fate({ g, folded }: { g: GameState; folded: boolean }) {
+  const tip = (s: string) => (folded ? s : undefined); // a folded plate says its name under the pointer
   const s = E.signView(g), v = E.vowView(g), o = g.omen, oath = E.oathView(g);
   const wish = g.queue.length ? undefined : E.wishView(g), apply = useStore((st) => st.apply), setOverlay = useStore((st) => st.setOverlay);
   const gifts = E.ancestors(g).length >= 2, gift = E.giftView(g), giftNew = gifts && E.giftOpen(g);
@@ -190,18 +191,18 @@ function Fate({ g }: { g: GameState }) {
     <>
       {o && (() => {
         const need = E.omenNeed(g), have = Math.round(g.stats[o.stat]), ok = have >= need, left = Math.max(1, o.at - g.turn), name = OMEN_NAME(o.stat, g.era), stat = STAT_NAMES[o.stat]; const by = g.era >= 0 ? ERAS[g.era].focusNames[({ wealth: 'craft', honor: 'community', unity: 'hearth' } as const)[o.stat]] : '';
-        return <button data-tour="omen" className={'fate-chip woe' + (ok ? ' ok' : '')} onClick={() => tell(`Идёт беда: ${name}`, `Она придёт через ${turns(left)}.\n\nЧто делать: к этому сроку нужно ${need} (${stat.toLowerCase()}), сейчас ${have}. Быстрее всего помогает занятие «${by}».\n\nХватит — откупитесь почти без потерь. Не хватит — придётся рискнуть жизнью родича или многое потерять.`, [{ text: `${stat}: ${have} из ${need}`, good: ok }])}>
+        return <button data-tour="omen" data-tip={tip(`Беда через ${turns(left)}: ${name}. Нужно: ${stat} ${need}, есть ${have}.`)} className={'fate-chip woe' + (ok ? ' ok' : '')} onClick={() => tell(`Идёт беда: ${name}`, `Она придёт через ${turns(left)}.\n\nЧто делать: к этому сроку нужно ${need} (${stat.toLowerCase()}), сейчас ${have}. Быстрее всего помогает занятие «${by}».\n\nХватит — откупитесь почти без потерь. Не хватит — придётся рискнуть жизнью родича или многое потерять.`, [{ text: `${stat}: ${have} из ${need}`, good: ok }])}>
           <StatIcon k={o.stat} size={18} /><small>Беда через {turns(left)}</small><b>{name}</b><span>{ok ? `Готовы: ${stat} ${have} из ${need}` : `Накопите: ${stat} ${have} из ${need}`}</span><i style={{ width: `${Math.min(100, (have / need) * 100)}%` }} /></button>;
       })()}
-      {s && <button data-tour="sign" className={'fate-chip sign' + (s.good ? '' : ' odd')} onClick={() => tell(`Знамение: ${s.name}`, `${s.say}\n\nЭто продлится ${E.yearsText(E.stepOf(g))}. Числа под занятиями уже это учитывают.`, s.hints)}>
+      {s && <button data-tour="sign" data-tip={tip(`Знамение: ${s.name}. ${s.hints.map((h) => h.text).join(', ')}.`)} className={'fate-chip sign' + (s.good ? '' : ' odd')} onClick={() => tell(`Знамение: ${s.name}`, `${s.say}\n\nЭто продлится ${E.yearsText(E.stepOf(g))}. Числа под занятиями уже это учитывают.`, s.hints)}>
         <Icon name="dice" size={18} /><small>Знамение на {E.yearsText(E.stepOf(g))}</small><b>{s.name}</b><span>{s.hints.map((h) => <em key={h.text} className={h.good ? 'up' : 'down'}>{h.text}</em>)}</span></button>}
-      {v && <button data-tour="vow" className={'fate-chip vow' + (v.done ? ' ok' : '')} onClick={() => tell('Клятва предку', `${v.from} на смертном ложе просил${Object.values(g.characters).find((c) => E.known(c) === v.from || c.name === v.from)?.sex === 'f' ? 'а' : ''}: ${v.goal}. Вы поклялись.\n\nСколько осталось: ${turns(Math.max(1, v.left))}. Сделано: ${v.have} из ${v.need}.`, [{ text: 'Сдержать: Единство +12, Слава +12', good: true }, { text: 'Нарушить: Единство −10, Слава −8', good: false }])}>
+      {v && <button data-tour="vow" data-tip={tip(`Клятва: ${v.goal}. Осталось: ${turns(Math.max(1, v.left))}.`)} className={'fate-chip vow' + (v.done ? ' ok' : '')} onClick={() => tell('Клятва предку', `${v.from} на смертном ложе просил${Object.values(g.characters).find((c) => E.known(c) === v.from || c.name === v.from)?.sex === 'f' ? 'а' : ''}: ${v.goal}. Вы поклялись.\n\nСколько осталось: ${turns(Math.max(1, v.left))}. Сделано: ${v.have} из ${v.need}.`, [{ text: 'Сдержать: Единство +12, Слава +12', good: true }, { text: 'Нарушить: Единство −10, Слава −8', good: false }])}>
         <Icon name="scroll" size={18} /><small>{v.done ? 'Клятва исполнена' : `Клятва, осталось: ${turns(Math.max(1, v.left))}`}</small><b>{v.goal[0].toUpperCase() + v.goal.slice(1)}</b><span>{v.done ? 'Награда придёт, когда пройдут эти годы' : `Сделано: ${v.have} из ${v.need}`}</span><i style={{ width: `${Math.min(100, (v.have / v.need) * 100)}%` }} /></button>}
-      {wish && <button className="fate-chip wish" onClick={() => apply(E.openWish, 'click')}>
+      {wish && <button data-tip={tip(`Затея: ${wish.title}. ${wish.who.name} ждёт ответа.`)} className="fate-chip wish" onClick={() => apply(E.openWish, 'click')}>
         <Icon name="bulb" size={18} /><small>Затея</small><b>{wish.title}</b><span>{wish.who.name}</span></button>}
-      {gifts && <button className="fate-chip gifts" onClick={() => setOverlay('gifts')}>
+      {gifts && <button data-tip={tip(gift ? `Дары предков: ${gift.name}. ${gift.text}.` : 'Дары предков: выберите двоих, они встанут за родом.')} className="fate-chip gifts" onClick={() => setOverlay('gifts')}>
         <Icon name="relic" size={18} /><small>Дары предков</small><b>{gift ? gift.name : 'Выберите двоих'}</b><span>{gift ? gift.text : 'Они встанут за родом'}</span>{giftNew && <u aria-label="Можно выбрать заново" />}</button>}
-      {oath && <button className="fate-chip oath" onClick={() => tell('Испытание эпохи', `«${oath.name}». Вы взяли его сами и несёте до следующей эпохи.`, [{ text: oath.text, good: false }, { text: `В конце эпохи: реликвия и Слава +${E.OATH_HONOR}`, good: true }])}><Icon name="crown" size={18} /><small>Испытание эпохи</small><b>{oath.name}</b><span>{oath.text}</span></button>}
+      {oath && <button data-tip={tip(`Испытание эпохи: ${oath.name}. ${oath.text}.`)} className="fate-chip oath" onClick={() => tell('Испытание эпохи', `«${oath.name}». Вы взяли его сами и несёте до следующей эпохи.`, [{ text: oath.text, good: false }, { text: `В конце эпохи: реликвия и Слава +${E.OATH_HONOR}`, good: true }])}><Icon name="crown" size={18} /><small>Испытание эпохи</small><b>{oath.name}</b><span>{oath.text}</span></button>}
     </>
   );
 }

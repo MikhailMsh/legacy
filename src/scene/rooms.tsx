@@ -1,4 +1,5 @@
 import { useStore } from '../store';
+import { WEAR_OF, Wear, wornBox, wornMat } from './worn';
 import { BUILD, EARNED } from './earned';
 import { createContext, Fragment, useContext, useRef, type ReactNode } from 'react';
 import { useFrame } from '@react-three/fiber';
@@ -40,19 +41,20 @@ export function Set3({ of }: { of: Item[] }) {
 const L = Math.PI / 2;
 
 function Floor({ map, rep, c = '#ffffff', gloss = 0 }: { map: string; rep: [number, number]; c?: string; /** how clearly the room stands in the polish */ gloss?: number }) {
-  const ref = useRef<THREE.Mesh>(null);
+  const ref = useRef<THREE.Mesh>(null), wear = useContext(Wear);
   return (
     <>
-      <mesh ref={ref} position={[0.1, 0.02, 0.1]} receiveShadow material={mat(c, { map, rep })}><boxGeometry args={[10.2, 0.08, 10.2]} /></mesh>
+      <mesh ref={ref} position={[0.1, 0.02, 0.1]} receiveShadow material={wornMat(mat(c, { map, rep }))} geometry={wornBox([10.2, 0.08, 10.2], 'floor', wear)} />
       {gloss > 0 && <Gloss y={0.06} size={10.1} k={gloss} floor={ref} />}
     </>
   );
 }
 function Walls({ h = 4, m, trim, top }: { h?: number; m: THREE.Material; trim?: THREE.Material; top?: THREE.Material }) {
+  const wear = useContext(Wear);
   return (
     <group>
-      <mesh position={[0, h / 2, -5.15]} castShadow receiveShadow material={m}><boxGeometry args={[10.6, h, 0.3]} /></mesh>
-      <mesh position={[-5.15, h / 2, 0.15]} castShadow receiveShadow material={m}><boxGeometry args={[0.3, h, 10.3]} /></mesh>
+      <mesh position={[0, h / 2, -5.15]} castShadow receiveShadow material={wornMat(m)} geometry={wornBox([10.6, h, 0.3], 'wallX', wear)} />
+      <mesh position={[-5.15, h / 2, 0.15]} castShadow receiveShadow material={wornMat(m)} geometry={wornBox([0.3, h, 10.3], 'wallZ', wear)} />
       {trim && <>
         <B p={[0, 0.16, -4.98]} s={[10.2, 0.24, 0.06]} m={trim} />
         <B p={[-4.98, 0.16, 0.15]} s={[0.06, 0.24, 10.1]} m={trim} />
@@ -138,7 +140,7 @@ function Village({ pr }: { pr: Progress }) {
 function Ancient({ pr }: { pr: Progress }) {
   return (
     <group>
-      <Floor map="mosaic" rep={[2, 2]} gloss={0.3} />
+      <Floor map="mosaic" rep={[2, 2]} gloss={0.42} />
       <Walls h={4} m={mat('#ffffff', { map: 'plaster', rep: [3, 1] })} top={mat('#e9e1d0')} />
       <B p={[0, 0.7, -4.98]} s={[10.2, 1.3, 0.05]} c="#9b3a22" />
       <B p={[-4.98, 0.7, 0.15]} s={[0.05, 1.3, 10.1]} c="#9b3a22" />
@@ -164,12 +166,12 @@ function Medieval({ pr }: { pr: Progress }) {
   const beam = mat('#4a2c18', { map: 'planks', rep: [0.3, 1] });
   return (
     <group>
-      <Floor map="planks" rep={[1.8, 1.8]} c="#fff2dc" />
+      <Floor map="planks" rep={[1.8, 1.8]} c="#fff2dc" gloss={0.14} />
       <Walls h={4.2} m={mat('#ffffff', { map: 'plaster', rep: [3, 1] })} />
       {[-4.8, -2.4, 2.4, 4.9].map((x) => <B key={'v' + x} p={[x, 2.1, -4.96]} s={[0.22, 4.2, 0.12]} m={beam} />)}
       {[-2.4, 4.9].map((z) => <B key={'vl' + z} p={[-4.96, 2.1, z]} s={[0.12, 4.2, 0.22]} m={beam} />)}
       <B p={[0, 4.1, -4.94]} s={[10.2, 0.2, 0.12]} m={beam} /><B p={[-4.94, 4.1, 0.15]} s={[0.12, 0.2, 10.1]} m={beam} />
-      <Rug p={[0.4, 0.075, 0.9]} w={4.6} d={3.2} />
+      <Rug p={[0.4, 0.09, 0.9]} w={4.6} d={3.2} />
       <St k="hearth">
         <group position={[0, 0.06, -4.55]}>
           <B p={[-0.85, 1.1, 0]} s={[0.55, 2.2, 0.9]} m={mat('#ffffff', { map: 'flagstone', rep: [0.4, 1] })} />
@@ -207,11 +209,11 @@ function Medieval({ pr }: { pr: Progress }) {
 function Industrial({ pr }: { pr: Progress }) {
   return (
     <group>
-      <Floor map="parquet" rep={[2, 2]} gloss={0.2} />
+      <Floor map="parquet" rep={[2, 2]} gloss={0.34} />
       <Walls h={4.3} m={mat('#ffffff', { map: 'wallpaper', rep: [4, 1.5] })} top={mat('#3e2416')} />
       <B p={[0, 0.65, -4.97]} s={[10.2, 1.2, 0.06]} m={mat('#6a4128', { map: 'planks', rep: [3, 0.4] })} />
       <B p={[-4.97, 0.65, 0.15]} s={[0.06, 1.2, 10.1]} m={mat('#6a4128', { map: 'planks', rep: [3, 0.4] })} />
-      <Rug p={[0.4, 0.075, 0.2]} w={4.0} d={3.2} />
+      <Rug p={[0.4, 0.09, 0.2]} w={4.0} d={3.2} />
       <St k="hearth">
         <Set3 of={[['v_stove', 1.25, 0.4, -4.45], ['v_kettle', 0.34, 0.6, -4.45, 0.5, 1.25], ['cabinet_medium', 1.0, -1.0, -4.5], ['armchair_pillows', 1.0, -1.0, -1.1, 2.5]]} />
         <pointLight position={[0.2, 0.9, -3.6]} color="#ff9a4a" intensity={3.4} distance={7} decay={1.7} />
@@ -232,7 +234,7 @@ function Industrial({ pr }: { pr: Progress }) {
 function Modern({ pr }: { pr: Progress }) {
   return (
     <group>
-      <Floor map="lightwood" rep={[2, 2]} gloss={0.16} />
+      <Floor map="lightwood" rep={[2, 2]} gloss={0.3} />
       <Walls h={4} m={mat('#ffffff', { map: 'painted', rep: [2, 1] })} trim={mat('#f6f2ea')} />
       <mesh position={[-0.7, 2.45, -4.98]} material={mat('#ffffff', { map: 'city' })}><planeGeometry args={[2.4, 1.9]} /></mesh>
       {[3.42, 1.48].map((y) => <B key={y} p={[-0.7, y, -4.95]} s={[2.6, 0.1, 0.12]} c="#f6f2ea" />)}{[-1.95, -0.7, 0.55].map((x) => <B key={x} p={[x, 2.45, -4.95]} s={[0.08, 2.0, 0.1]} c="#f6f2ea" />)}
@@ -302,7 +304,7 @@ export function EraRoom({ era, pr }: { era: number; pr: Progress }) {
   const R = ROOMS[era] ?? Cave; const home = useStore((s) => s.homePreview ?? s.game?.home);
   return (
     <group>
-      {era === 0 ? <Cave pr={pr} /> : <R pr={pr} />}
+      {era === 0 ? <Cave pr={pr} /> : <Wear.Provider value={WEAR_OF[era] ?? 1}><R pr={pr} /></Wear.Provider>}
       <Forest era={era} home={era === 0 ? undefined : home} />
       <EarnedDecor era={era} />
     </group>

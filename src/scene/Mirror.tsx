@@ -37,7 +37,7 @@ export function useMirror(mirror: Mirror, y: number, hide: React.RefObject<THREE
 export function Gloss({ y, size, k, floor }: { y: number; size: number; k: number; floor: React.RefObject<THREE.Object3D> }) {
   const mirror = useMemo(newMirror, []); useMirror(mirror, y, floor, true, 560);
   const m = useMemo(() => new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1, uniforms: { uMir: mirror.tex, uMx: mirror.mx, uOn: mirror.on, uK: { value: k } },
+    transparent: true, depthWrite: false, uniforms: { uMir: mirror.tex, uMx: mirror.mx, uOn: mirror.on, uK: { value: k } },
     vertexShader: 'uniform mat4 uMx; varying vec4 vM; varying vec2 vP; void main() { vec4 w = modelMatrix * vec4(position, 1.0); vP = w.xz; vM = uMx * w; gl_Position = projectionMatrix * viewMatrix * w; }',
     fragmentShader: `uniform sampler2D uMir; uniform float uOn, uK; varying vec4 vM; varying vec2 vP;
       float h(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float n(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
@@ -47,5 +47,5 @@ export function Gloss({ y, size, k, floor }: { y: number; size: number; k: numbe
         #include <colorspace_fragment>
       }`.replace('; #include', ';\n#include'),
   }), [mirror, k]);
-  return <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, y + 0.004, 0]} material={m} renderOrder={1}><planeGeometry args={[size, size]} /></mesh>;
+  return <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, y + 0.008, 0]} material={m} renderOrder={1}><planeGeometry args={[size, size]} /></mesh>;
 }

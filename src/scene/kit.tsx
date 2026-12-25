@@ -1,16 +1,19 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useContext, useEffect, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { type Home, Land, RIVER, ROAD_AT, houseLand, noise2 } from './Terrain';
 import { softRoad } from './look';
 import { Smoke } from './Flame';
 import { mat } from './textures';
 import { loadProp } from './models';
+import { Wear, wornBox, wornMat } from './worn';
 import { Copies, mulberry, reach, SIZE, type Copy } from './instanced';
 
 export type V3 = [number, number, number];
 /** Plain slabs are only for walls, floors and masonry; everything that stands in a room is a real model. */
 export function B({ p, s, c, m, r, cast = true }: { p: V3; s: V3; c?: string; m?: THREE.Material; r?: V3; cast?: boolean }) {
-  return <mesh position={p} rotation={r} castShadow={cast} receiveShadow material={m ?? mat(c ?? '#888')}><boxGeometry args={s} /></mesh>;
+  const wear = useContext(Wear), k = m ?? mat(c ?? '#888'); // things that glow are new and stay straight
+  if (!cast) return <mesh position={p} rotation={r} receiveShadow material={k}><boxGeometry args={s} /></mesh>;
+  return <mesh position={p} rotation={r} castShadow receiveShadow material={wornMat(k)} geometry={wornBox(s, undefined, wear)} />;
 }
 
 export { Flame as Fire } from './Flame';
