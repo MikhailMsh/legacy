@@ -920,3 +920,5 @@ body:has(.gifts-screen) .hud { visibility: hidden; }
   .advance-wrap:has(.fold-more:hover) .forecast, .advance-wrap:has(.fold-more:focus-visible) .forecast { opacity: 0; }
 }
 .goal > .fate-chip { align-content: center; } @media (min-width: 641px) { .goal.folded > .fate-chip { width: 34px !important; } }
+
+.menu-version { margin-top: 8px; font-size: 12px; color: var(--ink-dim); opacity: .75; text-align: center; }

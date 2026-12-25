@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useSceneReady } from './scene/Ready';
 import { useStore } from './store';
 import { World } from './scene/World';
 import { TitleScene } from './scene/Title';
@@ -65,7 +66,20 @@ export default function App() {
   const passing = useStore((s) => !!s.passing);
   const era = game?.era ?? 0;
 
-  useEffect(() => { if (loading < 1) return; const b = document.getElementById('boot'); b?.classList.add('gone'); const id = setTimeout(() => b?.remove(), 900); return () => clearTimeout(id); }, [loading >= 1]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The loading picture is also the curtain between the menu and the game: it comes down softly, the scenes change behind it, and it rises when the new one is really there
+  const [shown, setShown] = useState(screen), group = (s: string) => (s === 'game' ? 'game' : 'menu'), seen = useSceneReady((s) => s.seen);
+  const wait = useRef(0), [shut, setShut] = useState(true);
+  useEffect(() => {
+    if (screen === shown) return; if (group(screen) === group(shown)) { setShown(screen); return; }
+    setShut(true); const b = document.getElementById('boot'), t0 = performance.now(); let id = 0;
+    // a busy machine may be late with the picture, so the scenes change only when it truly covers everything
+    const look = () => { if (b && +getComputedStyle(b).opacity < 0.99 && performance.now() - t0 < 4000) { id = requestAnimationFrame(look); return; } id = requestAnimationFrame(() => { id = requestAnimationFrame(() => { wait.current = useSceneReady.getState().seen; setShown(screen); }); }); };
+    id = requestAnimationFrame(look); return () => cancelAnimationFrame(id);
+  }, [screen, shown]);
+  useEffect(() => { if (loading >= 1 && screen === shown && seen > wait.current) setShut(false); }, [seen, loading >= 1, screen, shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!shut || loading < 1 || screen !== shown) return; const id = setTimeout(() => setShut(false), 6000); return () => clearTimeout(id); }, [shut, loading >= 1, screen, shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  const first = useRef(true);
+  useEffect(() => { const b = document.getElementById('boot'); if (!b) return; b.classList.toggle('gone', !shut); if (!shut && first.current) { first.current = false; setTimeout(() => b.classList.add('quiet'), 900); } }, [shut]);
   useEffect(() => { audio.setEra(era); }, [era]);
   useEffect(() => {
     const st = useStore.getState().settings; audio.setVolumes(st.music, st.sfx); audio.setMuted(st.muted);
@@ -99,13 +113,13 @@ export default function App() {
   }, []);
   const help = useStore((s) => s.help);
 
-  const inGame = screen === 'game' && !!game;
+  const inGame = shown === 'game' && !!game;
   const ended = inGame && game!.phase === 'ending';
   return (
     <div className={'app era-' + era + (passing ? ' is-passing' : '')}>
-      {screen === 'game' ? <World interactive={inGame && !ended && !overlay} /> : <TitleScene dim={screen === 'newgame' || !!overlay} />}
-      {screen === 'menu' && <MainMenu />}
-      {screen === 'newgame' && <NewGame />}
+      {shown === 'game' ? <World interactive={inGame && !ended && !overlay} /> : <TitleScene dim={shown === 'newgame' || !!overlay} />}
+      {shown === 'menu' && <MainMenu />}
+      {shown === 'newgame' && <NewGame />}
       {inGame && !ended && <Hud />}
       {inGame && !ended && !overlay && !useStore.getState().story && <QueueModal />}
       {inGame && !overlay && <StoryCard />}

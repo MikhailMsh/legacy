@@ -5,6 +5,7 @@ import { QUALITY, sharpness, type Level } from './quality';
 import { DeedScene } from './DeedScene';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Html, OrbitControls, PerformanceMonitor } from '@react-three/drei';
+import { Ready } from './Ready';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitImpl } from 'three-stdlib';
@@ -301,6 +302,7 @@ export function World({ interactive }: { interactive: boolean }) {
           <CameraRig interactive={interactive} place={!!visit} />
           {visit ? <PlaceLights era={visit.era} land={visit.land} weather={visit.weather} level={level} /> : <Lights era={bgEra} level={level} dark={!!game && game.phase === 'play' && !hasFire(game)} />}
           <Diorama interactive={interactive} />
+          <Ready />
         </Suspense>
       </Canvas>
       <div className="weather" />

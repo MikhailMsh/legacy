@@ -10,6 +10,7 @@ import { CharacterInfo } from './Hud';
 import { ageWord } from '../scene/Character';
 import { audio } from '../audio/audio';
 
+declare const __BUILT__: string; // the time of the build, set by vite
 // ───────── Main menu ─────────
 export function MainMenu() {
   const s = useStore();
@@ -30,6 +31,7 @@ export function MainMenu() {
           <button onClick={() => { audio.init(); s.setOverlay('about'); }}>Об игре</button>
           <button onClick={() => { audio.init(); s.setOverlay('credits'); }}>Авторы</button>
         </nav>
+        <div className="menu-version">версия от {__BUILT__}</div>
       </div>
     </div>
   );

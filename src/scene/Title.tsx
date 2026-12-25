@@ -1,5 +1,6 @@
 // The cover of the game: seven generations of one family at one fire, and behind them the ages they walked through.
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
+import { Ready } from './Ready';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { dress } from './gear';
@@ -119,6 +120,7 @@ export function TitleScene({ dim }: { dim: boolean }) {
           <Land />
           {PEOPLE.map((q, i) => <Generation key={i} q={q} i={i} />)}
           <Flame p={[0, 0.16, 0.9]} s={1.55} light={false} sparks={60} rise={5.2} />
+          {ready && <Ready />}
         </Suspense>
       </Canvas>
     </div>
