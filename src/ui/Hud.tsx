@@ -316,7 +316,7 @@ function Contribution({ id }: { id: string }) {
   const tr = c.traits.map((t) => TRAITS[t]).filter((t) => t.focus);
   return (
     <div className="contrib">
-      <div><span>Расход</span><b>−1,2 достатка</b></div>
+      <div><span>Расход</span><b>{E.mouthOf(g) < 1 ? '−1 достаток на двоих' : '−1 достаток'} за {E.yearsText(E.stepOf(g))}</b></div>
       <div><span>Вклад</span><b>{worker ? '+1 достатка к «' + ERAS[g.era].focusNames.craft + '»' : 'пока ребёнок'}</b></div>
       {tr.length > 0 && <div><span>Черты</span><b>{tr.map((t) => `${t.name}: +2 к «${ERAS[g.era].focusNames[t.focus!]}»`).join(', ')}</b></div>}
     </div>

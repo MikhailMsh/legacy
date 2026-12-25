@@ -74,3 +74,18 @@ describe('испытания эпохи', () => {
     const rich = { ...s, stats: { wealth: 999, knowledge: 99, honor: 999, unity: 60 } }, it0 = E.SHOP.find((i) => !E.canBuy(rich, i))!; expect(E.canBuy({ ...rich, oath: { id: 'purse', era: 3 } }, it0)).toBeTruthy();
   });
 });
+describe('затеи и дары предков', () => {
+  const home = () => { let s: GameState = { ...begin(), era: 3, stats: { wealth: 60, knowledge: 30, honor: 30, unity: 60 } }; s = structuredClone(s); const h = s.characters[s.headId];
+    const add = (id: string, trait: string, dead: boolean) => { s.characters[id] = { ...structuredClone(h), id, name: id, traits: [trait as never], wasHead: dead, status: dead ? 'dead' : 'alive', deathYear: dead ? s.year : undefined, birthYear: s.year - 30, nick: undefined, notes: [{ year: 1, text: 'А.' }, { year: 2, text: 'Б.' }, { year: 3, text: 'В.' }] }; };
+    add('d1', 'brave', true); add('d2', 'strong', true); add('d3', 'frail', true); add('a1', 'curious', false); return s; };
+  it('двое предков дают общий дар, новый глава выбирает заново', () => {
+    const s = home(); expect(E.ancestors(s).map((a) => a.c.id)).toEqual(['d1', 'd2']); expect(E.ancestors(s)[0].more).toBe(1); expect(E.chooseGifts(s, ['d1', 'd1'])).toBe(s);
+    const a = E.chooseGifts(s, ['d1', 'd2']); expect(E.giftView(a)!.name).toBe('Щит рода'); expect(E.modOf(a, 'crisis')).toBeCloseTo(E.modOf(s, 'crisis') * 0.8); expect(E.giftOpen(a)).toBe(false); expect(E.giftOpen({ ...a, headId: 'a1' })).toBe(true);
+    expect(E.advanceTurn({ ...a, queue: [] }).giftYears!.d1).toBe(E.stepOf(a));
+  });
+  it('затею можно решить, а забытая обижает', () => {
+    const s = { ...home(), wish: { who: 'a1', id: 'tame' } }; const o = E.openWish(s); expect(o.wish).toBeUndefined(); expect(o.queue[0]).toMatchObject({ eventId: 'wish_tame_1', actorId: 'a1' }); expect(E.resolveEvent(o, 2).characters.a1.loyalty).toBeLessThan(s.characters.a1.loyalty);
+    expect(E.advanceTurn(s).lastSummary!.lines.join()).toContain('в обиде');
+  });
+  it('каждый рот стоит одну единицу', () => { const s = { ...home(), era: 0, step: 5 as const }; const t = structuredClone(s); t.characters.x = { ...structuredClone(t.characters.a1), id: 'x' }; expect(E.upkeep(t) - E.upkeep(s)).toBe(1); });
+});

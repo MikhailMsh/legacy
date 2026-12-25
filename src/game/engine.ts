@@ -37,7 +37,7 @@ export type Step = 1 | 5 | 10;
 export const stepOf = (s: GameState): Step => s.step ?? 10;
 /** Short turns: more of them in every age, dearer discoveries, rarer troubles, so a year is lived closely and an age still feels like an age. */
 export const PACE: Record<Step, { name: string; desc: string; turns: string; min: number; slow: number; ev: number; crisis: number; deadly: number; flow: number }> = {
-  1: { name: 'Год за годом', desc: 'Близко к героям: видно, как растут дети. Развитие медленное.', turns: 'длинная игра', min: 13, slow: 1.9, ev: 0.6, crisis: 0.85, deadly: 0.8, flow: 0.45 },
+  1: { name: 'Год за годом', desc: 'Близко к героям: видно, как растут дети. Развитие медленное.', turns: 'длинная игра', min: 13, slow: 1.9, ev: 0.7, crisis: 1.05, deadly: 0.95, flow: 0.45 },
   5: { name: 'Поколение за поколением', desc: 'Золотая середина между людьми и историей.', turns: 'средняя игра', min: 9, slow: 1.4, ev: 0.85, crisis: 1.05, deadly: 1, flow: 0.7 },
   10: { name: 'Век за веком', desc: 'Поколения сменяются быстро, открытия идут одно за другим.', turns: 'быстрая игра', min: MIN_TURNS_IN_ERA, slow: 1, ev: 1, crisis: 1, deadly: 1, flow: 1 },
 };
@@ -320,9 +320,9 @@ export function focusGain(s: GameState, focus: FocusKind): { stat: StatKey; amou
     const n = c.traits.filter((t) => TRAITS[t].focus === focus).length;
     if (n) { bonus += 2 * n; helpers.push(c.name); }
   }
-  const base = stat === 'knowledge' ? 5 : stat === 'honor' ? 5 : stat === 'unity' ? 6 : 7;
+  const base = stat === 'knowledge' ? 5 : stat === 'honor' ? 5 : stat === 'unity' ? 6 : 6;
   const workers = Math.min(adults.length, 10);
-  const amount = Math.round((base + Math.min(bonus * 0.75, 8) + (stat === 'wealth' ? Math.round(workers) : 0) + invGain(s, focus)) * diff(s).gain * flowOf(s) * (stepOf(s) === 1 ? 1.12 : 1) * modOf(s, focus) * (1 - tired(s, focus)));
+  const amount = Math.round((base + Math.min(bonus * 0.75, 8) + (stat === 'wealth' ? Math.round(workers) : 0) + invGain(s, focus)) * diff(s).gain * flowOf(s) * modOf(s, focus) * (1 - tired(s, focus)));
   return { stat, amount, helpers };
 }
 
@@ -576,12 +576,13 @@ export function advanceTurn(prev: GameState, focus?: FocusKind): GameState {
   // 4. Births
   const crowd = living(s).filter((c) => ageOf(s, c) < 60).length; // grandparents never stop children from being born
   for (const m of fertileCouples(s)) {
-    let p = 0.55 * (0.7 + s.stats.unity / 200) * diff(s).birth * invMult(s, 'birth') * modOf(s, 'birth');
-    if (livingBlood(s).length <= 5) p *= 2;
+    let p = 0.45 * (0.7 + s.stats.unity / 200) * diff(s).birth * invMult(s, 'birth') * modOf(s, 'birth');
+    if (stepOf(s) === 10) p *= 1.5; // two rolls in ten years cannot catch every spring
+    if (livingBlood(s).length <= 4) p *= 2;
     if (livingBlood(s).length <= 1) p = Math.max(p, 0.85); // the founder's line must get its chance
-    if (crowd >= 7) p *= 0.6;
-    if (crowd >= 10) p *= 0.5;
-    if (crowd >= 13) p = 0;
+    if (crowd >= 6) p *= 0.6;
+    if (crowd >= 8) p *= 0.5;
+    if (crowd >= 11) p = 0;
     // one roll per five years, so families grow as fast as before
     if (stepOf(s) === 1) p = 1 - (1 - Math.min(p, 0.95)) ** 0.2;
     for (let k = 0; k < stepOf(s) / 5; k++) if (rand(s) < p * (k ? 0.8 : 1)) bornChild(s, m, s.characters[m.spouseId!], lines);
