@@ -6,7 +6,7 @@ import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.j
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Character } from '../game/types';
 import { isLive, loadAnyLive } from './live';
-import { isPacked, propBytes } from './prop-packs';
+import { isPacked, playing, propBytes } from './prop-packs';
 import { DYES, dress, gearFor, gearKey, type Gear } from './gear';
 
 export type ModelName = 'barbarian' | 'rogue' | 'rogue_hooded' | 'mage' | 'knight' | 'barbarian2' | 'rogue2' | 'rogue_hooded2' | 'mage2' | 'knight2' | 'ranger';
@@ -189,6 +189,10 @@ export function instantiate(gltf: GLTF, name: ModelName, look: Look3D, era: numb
   return root;
 }
 
+// ── one heavy job per frame, so that a window full of faces does not freeze the picture ──
+let line = Promise.resolve();
+const myFrame = () => (line = line.then(() => new Promise<void>((ok) => { requestAnimationFrame(() => ok()); })));
+
 // ── portraits rendered from the same 3D model, so the UI face is the face you see in the world ──
 let pr: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.PerspectiveCamera } | null = null;
 const portraitCache = new Map<string, string>();
@@ -204,6 +208,7 @@ export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'> & Parti
   if (pending.has(key)) return pending.get(key)!;
   const look = lookFor(c, age, era);
   const job = Promise.all([loadModel(look.model), loadModel(look.head), clipsFor(look.model)]).then(async ([gltf, headGltf, clips]) => {
+    await myFrame();
     if (!pr) {
       const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
       renderer.setSize(160, 160); renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -242,6 +247,10 @@ export function renderPortrait(c: Pick<Character, 'sex' | 'look' | 'id'> & Parti
     pr.renderer.render(pr.scene, pr.cam);
     const url = pr.renderer.domElement.toDataURL('image/png');
     pr.scene.remove(inst);
+    // the copy is thrown away: free its bone textures and the hair tucked under its hat (gear.ts)
+    const shared = new Set<THREE.BufferGeometry>();
+    for (const g of [gltf, headGltf]) g.scene.traverse((o) => { if ((o as THREE.SkinnedMesh).isSkinnedMesh) shared.add((o as THREE.Mesh).geometry); });
+    inst.traverse((o) => { const s = o as THREE.SkinnedMesh; if (!s.isSkinnedMesh) return; s.skeleton.dispose(); if (!shared.has(s.geometry)) s.geometry.dispose(); });
     portraitCache.set(key, url);
     pending.delete(key);
     return url;
@@ -260,15 +269,17 @@ const atlasMats = new Map<string, Promise<THREE.MeshStandardMaterial>>();
 function atlasMaterial(id: string): Promise<THREE.MeshStandardMaterial> {
   if (!atlasMats.has(id)) atlasMats.set(id, texLoader.loadAsync(Object.entries(ATLAS_URLS).find(([k]) => k.endsWith(`/${id}.webp`))![1]).then((t) => {
     t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0, name: id });
+    return new THREE.MeshStandardMaterial({ map: t, roughness: 0.85, metalness: 0, name: id, userData: { atlas: true } });
   }));
   return atlasMats.get(id)!;
 }
 const SOFT = /^(tree|bush|cloud|hill|mountain|rock_[123]|rocks?_|v_log|v_stump|trunk|resource_lumber)/, ROCKY = /^(tree_bare|tree_dead|rock|mountain|hill|trunk|v_|resource)/;
 const propCache = new Map<string, Promise<GLTF>>();
+const propDone = new Map<string, GLTF>(), propAge = new Map<string, number>(); // what has arrived, and the age that last asked
 export const hasProp = (name: string) => PROP_BY_NAME.has(name); // a packed model has a name here, with an empty address
 export const PROP_NAMES = [...PROP_BY_NAME.keys()];
 export function loadProp(name: string): Promise<GLTF> {
+  propAge.set(name, playing);
   if (!propCache.has(name)) {
     const url = PROP_BY_NAME.get(name);
     const file = isPacked(name) ? propBytes(name).then((b) => loader.parseAsync(b, '')) : url ? loader.loadAsync(url) : Promise.reject(new Error('no prop ' + name));
@@ -281,6 +292,7 @@ export function loadProp(name: string): Promise<GLTF> {
         if (src.name.startsWith('atlas:')) jobs.push(atlasMaterial(src.name.slice(6)).then((mm) => { m.material = mm; }));
       });
       await Promise.all(jobs);
+      propDone.set(name, g);
       return g;
     }));
     propCache.get(name)!.catch(() => { if (import.meta.env.DEV) console.warn('prop', name); if (isPacked(name)) propCache.delete(name); });
@@ -288,6 +300,25 @@ export function loadProp(name: string): Promise<GLTF> {
   }
   return propCache.get(name)!;
 }
+/** Forget what only past ages used. `live` is everything the mounted scene still draws. */
+export async function releaseModels(era: number, live: Set<unknown>) {
+  for (const [k, t] of texCache) if (+k.split('|')[1] !== era && !live.has(t)) { t.dispose(); texCache.delete(k); }
+  const kept = new Set<THREE.Material>();
+  for (const name of propCache.keys()) {
+    const g = propDone.get(name); if (!g) continue; // still on its way
+    const geo: THREE.BufferGeometry[] = [], mats: THREE.Material[] = [];
+    g.scene.traverse((o) => { const m = o as THREE.Mesh; if (m.isMesh) { geo.push(m.geometry); mats.push(m.material as THREE.Material); } });
+    if (propAge.get(name) === era || geo.some((x) => live.has(x))) { mats.forEach((x) => kept.add(x)); continue; }
+    propCache.delete(name); propDone.delete(name);
+    geo.forEach((x) => x.dispose());
+    for (const x of mats) if (!x.userData.atlas && !live.has(x)) { (x as THREE.MeshStandardMaterial).map?.dispose(); x.dispose(); }
+  }
+  for (const [id, p] of atlasMats) {
+    const m = await p.catch(() => null);
+    if (m && !live.has(m) && !kept.has(m) && [...propCache.keys()].every((n) => propDone.has(n))) { m.map?.dispose(); m.dispose(); atlasMats.delete(id); }
+  }
+}
+
 /** Load a set of props ahead of time, so a place or an era never appears half-built. */
 export function preloadProps(names: Iterable<string>, ms = 6000): Promise<void> {
   const all = Promise.all([...new Set(names)].map((n) => loadProp(n).catch(() => null))).then(() => {});
@@ -298,7 +329,8 @@ export function preloadProps(names: Iterable<string>, ms = 6000): Promise<void> 
 let ic: { renderer: THREE.WebGLRenderer; scene: THREE.Scene; cam: THREE.OrthographicCamera } | null = null;
 const iconCache = new Map<string, Promise<string>>();
 export function propIcon(name: string): Promise<string> {
-  if (!iconCache.has(name)) iconCache.set(name, (isLive(name) ? loadAnyLive(name) : loadProp(name)).then((g) => {
+  if (!iconCache.has(name)) iconCache.set(name, (isLive(name) ? loadAnyLive(name) : loadProp(name)).then(async (g) => {
+    await myFrame();
     if (!ic) {
       const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, preserveDrawingBuffer: true });
       renderer.setSize(112, 112); renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -315,6 +347,7 @@ export function propIcon(name: string): Promise<string> {
     ic.renderer.render(ic.scene, ic.cam);
     const url = ic.renderer.domElement.toDataURL('image/png');
     ic.scene.remove(o);
+    o.traverse((q) => { (q as THREE.SkinnedMesh).skeleton?.dispose(); });
     return url;
   }));
   return iconCache.get(name)!;

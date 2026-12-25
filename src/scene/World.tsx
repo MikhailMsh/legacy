@@ -19,6 +19,7 @@ import { CharacterModel, releaseSpots } from './Character';
 import { FamilyShelf } from './Heirlooms';
 import { relics } from '../game/engine';
 import { mat } from './textures';
+import { Release } from './release';
 
 export const ERA_LIGHT = [
   { sky: '#cfd8f2', ground: '#6a5a48', hemi: 1.15, sun: '#ffe9cc', sunI: 1.5, amb: 0.35, bg: ['#8fb0c4', '#5d7050'] },
@@ -291,6 +292,7 @@ export function World({ interactive }: { interactive: boolean }) {
         <PerformanceMonitor onDecline={() => setLost((l) => { if (native - l <= floor) mirrorsAllowed.yes = false; return Math.min(native - floor, l + 0.25); })} onIncline={() => setLost((l) => Math.max(0, l - 0.25))}
           flipflops={3} onFallback={() => setLost(Math.max(0, native - 1.5))} />
         <CalmShadows />
+        <Release />
         <Suspense fallback={null}>
           <CameraRig interactive={interactive} place={!!visit} />
           {visit ? <PlaceLights era={visit.era} land={visit.land} weather={visit.weather} level={level} /> : <Lights era={bgEra} level={level} dark={!!game && game.phase === 'play' && !hasFire(game)} />}

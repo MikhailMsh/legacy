@@ -36,6 +36,11 @@ function windMaterial(base: THREE.Material, mesh: THREE.Mesh, name: string, powe
   return m;
 }
 
+/** Drop the tinted and swaying copies that nothing draws any more; they are cheap to make again. */
+export function releaseCopies(live: Set<unknown>) {
+  for (const c of [tintCache, windCache]) for (const [k, m] of c) if (!live.has(m)) { m.dispose(); c.delete(k); }
+}
+
 export function Copies({ name, at, tint, shadow = false, receive = false, skin }: { skin?: THREE.Material; name: string; at: Copy[]; tint?: string; shadow?: boolean; receive?: boolean }) {
   const ref = useRef<THREE.Group>(null);
   const windy = useStore((s) => QUALITY[s.settings.quality].wind);

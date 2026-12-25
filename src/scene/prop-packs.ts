@@ -6,7 +6,7 @@ const MAP = ERA_PROPS as Record<string, number[]>;
 type Pack = Record<string, string>;
 const packs = new Map<number, Promise<Pack>>(), here = new Map<number, Pack>();
 export const isPacked = (name: string) => name in MAP;
-let playing = 0; // the age on the stage: a model shared by several ages is taken from its file
+export let playing = 0; // the age on the stage: a model shared by several ages is taken from its file
 export const playEra = (era: number) => { playing = era; };
 
 export function loadPropPack(era: number): Promise<void> {
@@ -23,6 +23,10 @@ export function loadPropPack(era: number): Promise<void> {
     p.catch(() => packs.delete(era)); // the next time it is needed, it is asked for again
   }
   return p.then(() => {});
+}
+/** Drop the text of past ages' files; loadPropPack reads them again when asked. The next age stays. */
+export function releasePropPacks(era: number) {
+  for (const e of here.keys()) if (e !== era && e !== era + 1) { here.delete(e); packs.delete(e); }
 }
 /** The bytes of a model from a file already read, or from the first of its ages. */
 export async function propBytes(name: string): Promise<ArrayBuffer> {

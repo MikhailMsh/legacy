@@ -32,6 +32,16 @@ export function loadLive(name: string, era: number): Promise<GLTF> {
   }));
   return ready.get(k)!;
 }
+/** Forget the moving models of past ages and the text of their files; both load again when asked. */
+export function releaseLive(era: number, live: Set<unknown>) {
+  for (const [k, p] of ready) if (+k.split(':')[0] !== era) void p.then((g) => {
+    let used = false; g.scene.traverse((o) => { used ||= live.has((o as THREE.Mesh).geometry); });
+    if (used || ready.get(k) !== p) return;
+    ready.delete(k);
+    g.scene.traverse((o) => { const m = o as THREE.SkinnedMesh; if (!m.isMesh) return; const mm = m.material as THREE.MeshStandardMaterial; m.geometry.dispose(); mm.map?.dispose(); mm.dispose(); m.skeleton?.dispose(); });
+  }, () => ready.delete(k));
+  for (const e of got) if (e !== era && e !== era + 1) { got.delete(e); packs.delete(e); }
+}
 /** For the little pictures in the cards: from whichever era's set is already here. */
 export const loadAnyLive = (name: string) => loadLive(name, LIVE_SIZE[name].eras.find((e) => got.has(e)) ?? LIVE_SIZE[name].eras[0]);
 /** The height at which a model still fits its place on the stage. */
