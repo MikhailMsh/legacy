@@ -59,6 +59,11 @@ function usePrev<T>(v: T) {
 }
 
 const worn = (c: Character, age: number, era: number) => wearing(c, age, era, lookFor(c, age, era).gear);
+/** What the player folded on a phone stays folded next time. */
+function useFold(key: string) {
+  const [on, set] = useState(() => { try { return localStorage.getItem('legacy-fold-' + key) === '1'; } catch { return false; } });
+  return [on, (v: boolean) => { set(v); audio.sfx('click'); try { localStorage.setItem('legacy-fold-' + key, v ? '1' : '0'); } catch { /* private window */ } }] as const;
+}
 export function Hud() {
   const shopOpen = useStore((st) => st.shop);
   const setShop = useStore((st) => st.setShop);
@@ -89,6 +94,7 @@ export function Hud() {
   const gen = Math.max(...Object.values(g.characters).filter((c) => c.blood).map((c) => c.generation)) + 1;
 
   const help = useStore((s) => s.help);
+  const [plates, setPlates] = useFold('plates'), [more, setMore] = useFold('more'); // only phones fold them
   const shelfN = E.relics(g).length;
   const lawTip = [`Глава: ${E.known(h)}. Поколений: ${gen}.`, g.home && g.era > 0 ? `Живём ${HOMES[g.home].at}: ${modText(HOMES[g.home].mod)}.` : '', `${E.ERA_MECHANIC[g.era].name}: ${E.mechanicText(g.era, g)}`, ...E.lawList(g).map((l) => `«${l.name}»: ${l.text}.`), g.traditions.length ? `Традиции: ${g.traditions.map((x) => TRADITIONS[x].name).join(', ')}.` : ''].filter(Boolean).join(' ');
   return (
@@ -102,9 +108,10 @@ export function Hud() {
               <div className="crest-sub"><span>{era.name}</span><span>год {g.year}</span>{g.flags.plague && g.era === 3 ? <span>идёт мор</span> : null}{g.era === 5 && g.market !== undefined ? <span>рынок: {['обвал', 'спад', 'ровно', 'рост', 'бум'][g.market + 2]}</span> : null}</div>
             </div>
           </div>
-          <div className="goal">
+          <div className={'goal' + (plates || help ? '' : ' folded')}>
             <div className="era-progress" data-tour="goal" data-tip={`${prog.label}${g.era < 6 ? ` Дальше: «${ERAS[g.era + 1].name}».` : ''}`}><i style={{ width: `${prog.value * 100}%` }} /><span>{g.era < 6 ? <>{es.keyBy === 'family' ? '✓ ' : ''}{es.keyName}<em>{es.turns < es.minTurns ? `ещё ${E.yearsText((es.minTurns - es.turns) * E.stepOf(g))}` : es.keyBy === 'family' ? 'готово' : 'изобретите'}</em></> : g.flags.noAI ? 'Технология будущего' : 'Искусственный разум'}</span></div>
             <Fate g={g} />
+            <button className="fold fold-plates" aria-expanded={plates} aria-label={plates ? 'Свернуть' : 'Развернуть'} onClick={() => setPlates(!plates)}><i /></button>
             {g.eraReady && <button data-tour="era" className="btn primary era-go" disabled={blocked} onClick={() => act(E.proposeEra, 'click')}>В новую эпоху</button>}
           </div>
           <div className="party" data-tour="family">
@@ -140,7 +147,7 @@ export function Hud() {
 
       <div className="hud-bottom">
         {!adv.quiet && <div className="advice">{adv.text}</div>}
-        <div className="panel hotbar">
+        <div className={'panel hotbar' + (more || help ? '' : ' folded')}>
           <div className="slot-group"><small>Занятие на {E.yearsText(E.stepOf(g))}</small>
           <div className="slots" data-tour="focus">
             {FOCUS_ORDER.map((k, i) => {
@@ -163,6 +170,7 @@ export function Hud() {
             <button className={'slot' + (shopOpen ? ' on' : '') + (!g.flags.shopOpened && ust.wealth && E.SHOP.some((it) => !E.canBuy(g, it)) ? ' ping' : '')} onClick={() => { if (!g.flags.shopOpened) act((s) => ({ ...s, flags: { ...s.flags, shopOpened: true } }), 'click'); setShop(!shopOpen); }} data-tour="shop" data-tip="Влияние: потратить достаток и славу"><Icon name="coin" size={26} /><b>Влияние</b><span>{' '}</span></button>
           </div></div>
           <div className="advance-wrap">
+            <button className="fold fold-more" aria-expanded={more} onClick={() => setMore(!more)}><i /><span>{more ? 'Скрыть' : 'Дела'}</span>{!more && canInvent && <u aria-label="Можно изобрести" />}</button>
             <button className="btn primary advance" data-tour="advance" disabled={blocked} onClick={() => advance()} aria-label={`Прожить ${E.yearsText(E.stepOf(g))}`}><span>Прожить</span><strong>{E.yearsText(E.stepOf(g))}</strong></button>
             <Forecast g={g} />
           </div>

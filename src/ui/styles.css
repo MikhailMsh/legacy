@@ -900,3 +900,18 @@ body:has(.gifts-screen) .hud { visibility: hidden; }
 }
 @media (max-width: 640px) { .hotbar { column-gap: 6px; } .slot-group:not(:first-child) .slot { width: 67px; padding: 7px 0 6px; } .slot-group:not(:first-child) .slot b { font-size: 10.4px; letter-spacing: -.02em; } .slot-group:not(:first-child) .slot span { font-size: 11px; } .hotbar .advance { width: 100%; max-width: none; flex: 1 1 100%; } }
 @media (max-width: 640px) { .left-col > *, .hud-top > .stats, .top-buttons { position: relative; left: 0; right: 0; top: 0; z-index: 2; } }
+
+/* phones: plates fold into a row of signs, the panel into the work and the years, so the family is in sight */
+.fold { display: none; }
+@media (max-width: 640px) {
+  .fold { display: grid; place-items: center; position: relative; border: 1px solid var(--line); border-radius: 10px; background: rgba(30, 20, 12, .9); color: var(--ink); font: 600 13px var(--sans); cursor: pointer; }
+  .fold > i { width: 9px; height: 9px; border: solid var(--gold-2); border-width: 0 2px 2px 0; transform: translateY(-2px) rotate(45deg); } .fold[aria-expanded="true"] > i { transform: translateY(2px) rotate(-135deg); }
+  .fold > u { position: absolute; right: 7px; top: 7px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold-2); }
+  .goal:not(:has(> .fate-chip)) > .fold-plates { display: none; } .goal > .fold-plates { height: 26px; }
+  .goal.folded:has(> .fate-chip) { display: flex; flex-flow: row wrap; gap: 5px; } .goal.folded > :not(.fate-chip, .fold) { flex: 1 0 100%; box-sizing: border-box; }
+  .goal.folded > .fate-chip { display: grid; place-items: center; grid-template: none; width: 44px; height: 40px; min-height: 0; padding: 0; margin: 0; box-sizing: border-box; flex: none; overflow: hidden; } .goal.folded > .fate-chip > :is(small, b, span) { display: none; } .goal.folded > .fate-chip > svg { margin: 0; grid-area: 1 / 1; position: static; } .goal.folded > .fate-chip > u { right: 5px; top: 5px; }
+  .goal.folded > .fold-plates { width: 44px; height: 40px; margin-left: auto; }
+  .hotbar.folded > .slot-group:not(:first-child) { display: none; } .hotbar.folded .slot-group:first-child .slot { min-height: 72px; }
+  .advance-wrap { width: 100%; display: flex; gap: 6px; } .hotbar .advance { flex: 1 1 0; width: auto; } .fold-more { flex: none; width: 88px; display: flex; align-items: center; justify-content: center; gap: 8px; } .fold-more > i { transform: translateY(2px) rotate(-135deg); } .fold-more[aria-expanded="true"] > i { transform: translateY(-2px) rotate(45deg); }
+}
+@media (max-width: 640px) { .goal.folded > .fate-chip { width: 44px !important; } .advance-wrap:has(.fold-more:hover) .forecast, .advance-wrap:has(.fold-more:focus-visible) .forecast { opacity: 0; } }
