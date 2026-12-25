@@ -69,7 +69,9 @@ export function NewGame() {
             <button className="icon-btn" onClick={() => setName(FAMILY_NAMES[Math.floor(Math.random() * FAMILY_NAMES.length)])} data-tip="Случайное имя"><Icon name="dice" /></button>
           </div>
         </label>
-        <h3>Кто начнёт историю?</h3>
+        <div className="founders-head"><h3>Кто начнёт историю?</h3>
+          <button className="btn ghost small" onClick={() => { audio.sfx('click'); reroll(clean); }}><Icon name="dice" size={16} /> Другие герои</button>
+        </div>
         <div className="founders">
           {founders.map((c) => (
             <button key={c.id} className={'founder' + (pick === c.id ? ' on' : '')} onClick={() => { audio.sfx('click'); setPick(c.id); }}>
@@ -83,9 +85,6 @@ export function NewGame() {
         <h3>Сколько лет проживать за раз?</h3>
         <div className="paces" role="radiogroup" aria-label="Темп игры">
           {([1, 5, 10] as const).map((n) => <button key={n} role="radio" aria-checked={step === n} className={'pace' + (step === n ? ' on' : '')} onClick={() => { audio.sfx('click'); useStore.getState().updateSettings({ step: n }); }}><strong>{E.yearsText(n)}</strong><b>{E.PACE[n].name}</b><span>{E.PACE[n].desc}</span><em>{E.PACE[n].turns}</em></button>)}
-        </div>
-        <div className="family-line">
-          <button className="btn ghost small" onClick={() => { audio.sfx('click'); reroll(clean); }}><Icon name="dice" size={16} /> Другие герои</button>
         </div>
         <div className="row-end">
           <button className="btn ghost" onClick={() => setScreen('menu')}>Назад</button>

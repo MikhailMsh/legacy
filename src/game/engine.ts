@@ -40,7 +40,7 @@ export const stepOf = (s: GameState): Step => s.step ?? 10;
  * easy, hard: share of the difference from normal that applies; price: what an invention costs; mar: chance of a matchmaker per five years lived; fun: turns between comic events; wish: chance a relative has an idea; extra: chance of a second story in one turn.
  */
 export const PACE: Record<Step, { name: string; desc: string; turns: string; min: number; slow: number; ev: number; crisis: number; deadly: number; flow: number; price: number; mar: number; fun: number; wish: number; extra: number; easy: number; hard: number }> = {
-  1: { name: 'Год за годом', desc: 'Жизнь вблизи: больше событий и два дела в год.', turns: 'долгая игра, 4–5 часов', min: 13, slow: 1.9, ev: 1.1, crisis: 1.27, deadly: 0.95, flow: 0.45, price: 1.45, mar: 0.6, fun: 3, wish: 1, extra: 0.65, easy: 0.32, hard: 0.85 },
+  1: { name: 'Год за годом', desc: 'Жизнь вблизи: больше событий и два дела в год.', turns: 'долгая игра, около 4 часов', min: 13, slow: 1.9, ev: 1.1, crisis: 1.27, deadly: 0.95, flow: 0.45, price: 1.45, mar: 0.6, fun: 3, wish: 1, extra: 0.65, easy: 0.32, hard: 0.85 },
   5: { name: 'Поколение за поколением', desc: 'Золотая середина между людьми и историей.', turns: 'обычная игра, 2–2,5 часа', min: 9, slow: 1.4, ev: 0.9, crisis: 1.05, deadly: 1, flow: 0.7, price: 0.9, mar: 1, fun: 5, wish: 0.6, extra: 0, easy: 0.6, hard: 0.95 },
   10: { name: 'Век за веком', desc: 'Быстрый пробег по эпохам и поколениям.', turns: 'быстрая игра, 1–1,5 часа', min: MIN_TURNS_IN_ERA, slow: 1, ev: 0.85, crisis: 1.1, deadly: 1, flow: 1, price: 0.4, mar: 0.8, fun: 4, wish: 0.6, extra: 0, easy: 1, hard: 0.72 },
 };
@@ -755,8 +755,8 @@ function signTick(s: GameState) {
   const u = unlockedFocus(s); const pool = SIGNS.filter((x) => x.id !== s.signLast && (Object.keys(x.mod) as ModKey[]).every((k) => !(k in u) || u[k as FocusKind])); if (pool.length) s.sign = pick(s, pool).id;
 }
 function pickFun(s: GameState): Pending | null {
-  const pool = EVENTS.filter((e) => e.id.startsWith('fun_') && eventEligible(s, e)); if (!pool.length) return null;
-  const e = pick(s, pool); s.lastFun = s.turn; s.seenEvents.push(e.id); return { kind: 'event', eventId: e.id, actorId: e.actor ? pick(s, actorsFor(s, e.actor)).id : undefined };
+  const pool = EVENTS.filter((e) => e.id.startsWith('fun_') && eventEligible(s, e) && rested(s, e.id)); if (!pool.length) return null;
+  const e = pick(s, pool); s.lastFun = s.turn; noteEvent(s, e.id); return { kind: 'event', eventId: e.id, actorId: e.actor ? pick(s, actorsFor(s, e.actor)).id : undefined };
 }
 /** An absurd end, each told only once in a story. */
 function absurdEnd(s: GameState, id: string): string | null {
@@ -769,8 +769,7 @@ function pickCrisis(s: GameState): Pending | null {
   const p = (0.26 + weak * 0.14 + Math.min(s.era, 4) * 0.03) * diff(s).crisis * pace(s).crisis * invMult(s, 'crisis') * modOf(s, 'crisis');
   if (rand(s) > p) return null;
   if (s.boons?.patron) { s.boons.patron = false; log(s, 'Беда прошла стороной: покровитель рода заступился за семью.', 'event'); return null; }
-  const recent = s.seenEvents.slice(-6);
-  const pool = EVENTS.filter((e) => e.crisis && eventEligible(s, e) && !recent.includes(e.id));
+  const pool = EVENTS.filter((e) => e.crisis && eventEligible(s, e) && rested(s, e.id));
   if (!pool.length) return null;
   const weights = pool.map((e) => (e.weight ?? 1) * fresh(s, e));
   let r = rand(s) * weights.reduce((a, b) => a + b, 0);
@@ -782,9 +781,11 @@ function pickCrisis(s: GameState): Pending | null {
   return { kind: 'event', eventId: chosen.id, actorId: actor?.id, heirloom };
 }
 
+/** A story just told stays silent for a while, and every time it returns it waits longer. */
+const REST: Record<Step, number> = { 1: 12, 5: 5, 10: 2 };
+const rested = (s: GameState, id: string) => s.turn - (s.eventLast?.[id] ?? -999) >= REST[stepOf(s)] * (1 + (s.timesSeen?.[id] ?? 0));
 function pickEvent(s: GameState): Pending | null {
-  const recent = s.seenEvents.slice(-4);
-  const pool = EVENTS.filter((e) => !e.crisis && !e.id.startsWith('fun_') && eventEligible(s, e) && !recent.includes(e.id));
+  const pool = EVENTS.filter((e) => !e.crisis && !e.id.startsWith('fun_') && eventEligible(s, e) && rested(s, e.id));
   if (!pool.length) return null;
   // era-specific events are favoured
   const weights = pool.map((e) => (e.weight ?? 1) * (e.eras ? 3 : 1) * fresh(s, e));
