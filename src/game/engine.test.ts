@@ -64,8 +64,9 @@ function resolveTop(s: GameState, policy: 'random' | 'reckless' | 'smart' = 'ran
   }
 }
 
-function playToEnd(seed: number, policy: 'random' | 'reckless' | 'smart' = 'random', difficulty?: 'easy' | 'normal' | 'hard') {
+function playToEnd(seed: number, policy: 'random' | 'reckless' | 'smart' = 'random', difficulty?: 'easy' | 'normal' | 'hard', step?: E.Step) {
   let s = start(seed);
+  if (step) s = { ...s, step };
   if (difficulty) s = { ...s, difficulty };
   let steps = 0;
   while (s.phase === 'play' && steps++ < 2000) {
@@ -181,6 +182,25 @@ describe('рождение, смерть, наследование', () => {
     expect(births).toBeGreaterThan(20);
     expect(marriages).toBeGreaterThan(20);
   });
+});
+
+describe('темп', () => {
+  it('по году игра длиннее и насыщеннее, по десять лет — короче', () => {
+    const [one, five, ten] = ([1, 5, 10] as const).map((step) => {
+      let turns = 0, events = 0, won = 0;
+      for (let seed = 1; seed <= 12; seed++) {
+        const s = playToEnd(seed, 'smart', 'normal', step);
+        if (s.ending?.kind !== 'complete') continue;
+        won++; turns += s.turn; events += s.seenEvents.length;
+      }
+      expect(won).toBeGreaterThan(0);
+      return { turns: turns / won, events: events / won };
+    });
+    expect(one.turns).toBeGreaterThan(five.turns * 1.6);
+    expect(five.turns).toBeGreaterThan(ten.turns * 1.6);
+    expect(one.events).toBeGreaterThan(five.events * 1.6);
+    expect(five.events).toBeGreaterThan(ten.events * 1.3);
+  }, 30000);
 });
 
 describe('полное прохождение', () => {

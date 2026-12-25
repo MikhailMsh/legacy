@@ -163,7 +163,7 @@ export function Hud() {
             })}
           </div></div>
           {deedsOpen(g) && <i className="bar-line" />}
-          {deedsOpen(g) && <div className="slot-group"><small>Дело, по желанию</small><DeedBar /></div>}
+          {deedsOpen(g) && <div className="slot-group"><small>{E.deedRoom(g) > 1 ? 'Дела, можно два' : 'Дело, по желанию'}</small><DeedBar /></div>}
           <i className="bar-line" />
           <div className="slot-group"><small>Траты</small><div className="slots">
             <button className={'slot' + (invOpen ? ' on' : '') + (canInvent ? ' ping' : '')} onClick={() => setInv(!invOpen)} data-tour="inv" data-tip="Изобретения: на что род тратит Знания"><Icon name="bulb" size={26} /><b>Изобретения</b><span>{canInvent ? 'можно!' : ' '}</span></button>
@@ -573,7 +573,7 @@ function DeedBar() {
     <div className="slots" data-tour="deeds">
       {kinds.map((k) => {
         const st = E.deedStatus(g, k);
-        const on = g.deed === k;
+        const on = g.deed === k || g.deed2 === k;
         const click = () => {
           if (!st.ok && !on) { showToast(st.why ?? 'Сейчас нельзя'); return; }
           if (k === 'explore') { if (!on) apply((s) => E.chooseDeed(s, k), 'click'); setOverlay('outfit'); } else apply((s) => E.chooseDeed(s, k), 'click');

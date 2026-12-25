@@ -457,13 +457,13 @@ describe('походы', () => {
 
 describe('знания и цены', () => {
   it('знания можно откладывать на изобретение по частям, цена не меняется', () => {
-    let s = clear(begin(301)); s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 5 } };
+    let s = clear(begin(301)); s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 2 } };
     const d = INVENTIONS.find((x) => x.id === 'knife')!;
     const full = E.inventionStatus(s, d).full;
     s = E.putKnowledge(s, 'knife');
     expect(s.stats.knowledge).toBe(0);
-    expect(E.inventionStatus(s, d).cost).toBe(full - 5);
-    s = inv({ ...s, stats: { ...s.stats, knowledge: full - 5 } }, 'knife');
+    expect(E.inventionStatus(s, d).cost).toBe(full - 2);
+    s = inv({ ...s, stats: { ...s.stats, knowledge: full - 2 } }, 'knife');
     expect(E.hasInv(s, 'knife')).toBe(true); expect(s.stats.knowledge).toBe(0);
   });
   it('чем позже эпоха, тем дороже изобретения и покупки', () => {
@@ -477,6 +477,19 @@ describe('знания и цены', () => {
     expect(E.deedStatus(s, 'teach').ok).toBe(true);
     s = E.advanceTurn(E.chooseDeed(s, 'teach'));
     expect(s.lastDeed?.kind).toBe('teach');
+  });
+  it('по году можно взять два разных дела, по десять лет — одно', () => {
+    let s = clear(begin(61));
+    s = { ...s, turn: 2, flags: { ...s.flags, lore: true }, stats: { ...s.stats, wealth: 400, knowledge: 40 } };
+    const ten = E.chooseDeed(E.chooseDeed(s, 'build'), 'teach');
+    expect([ten.deed, ten.deed2]).toEqual(['teach', undefined]);
+    const two = E.chooseDeed(E.chooseDeed({ ...s, step: 1 }, 'build'), 'teach');
+    expect([two.deed, two.deed2]).toEqual(['build', 'teach']);
+    expect(E.chooseDeed(two, 'build').deed).toBe('teach');
+    const after = E.advanceTurn(two);
+    expect(after.house?.[after.era]).toBe(1);
+    expect(after.lastDeed?.kind).toBe('build');
+    expect([after.deed, after.deed2]).toEqual([undefined, undefined]);
   });
 });
 

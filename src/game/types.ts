@@ -122,6 +122,8 @@ export interface GameState {
   memo?: Record<string, { year: number; who: string; label: string; title: string }>; // decisions remembered by their consequences
   lowUnityTurns?: number;
   deed?: 'explore' | 'build' | 'teach';
+  /** The second deed of a year lived one at a time; a journey is always kept in `deed`. */
+  deed2?: 'explore' | 'build' | 'teach';
   lastDeed?: { kind: 'explore' | 'build' | 'teach'; name: string; text: string; ok: boolean; ids: string[]; year: number };
   house?: Record<number, number>;
   deedPlan?: { party: string[]; food: boolean; arms: boolean; gifts: boolean };
