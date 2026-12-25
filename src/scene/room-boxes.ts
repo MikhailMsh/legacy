@@ -2,7 +2,7 @@
 // people walk round it, and a test checks that nothing sinks into anything else.
 import { Children, createElement, isValidElement, type ReactNode } from 'react';
 import SIZES from '../assets/prop-sizes.json';
-import { Later, ROOMS, Set3, type Item, type Progress } from './rooms';
+import { Later, ROOMS, Set3, Totem, TOTEM_AT, type Item, type Progress } from './rooms';
 import { B, Window } from './kit';
 
 export interface Box { n: string; x: number; z: number; w: number; d: number; r: number; y0: number; y1: number; solid?: boolean }
@@ -11,6 +11,8 @@ export const propBox = (n: string, h: number, x: number, z: number, r: number, y
 function walk(node: ReactNode, at: [number, number, number], out: Box[]) {
   Children.forEach(node, (e) => {
     if (!isValidElement(e)) return; const p = e.props as Record<string, any>;
+    // the pole and the stones at its foot are one thing to walk round
+    if (e.type === Totem) { out.push({ n: 'тотем', x: TOTEM_AT[0], z: TOTEM_AT[1], w: 1.1, d: 1.1, r: 0, y0: 0.06, y1: 2.9 }); return; }
     if (e.type === Set3) { for (const [n, h, x, z, r, y] of p.of as Item[]) out.push(propBox(n, h, at[0] + x, at[2] + z, r ?? 0, at[1] + (y ?? 0))); return; }
     if (e.type === B)  { const [w, h, d] = p.s; if (Math.min(w, d) > 0.09 && Math.max(w, h, d) < 6 && !p.r) out.push({ n: 'кладка', x: at[0] + p.p[0], z: at[2] + p.p[2], w, d, r: 0, y0: at[1] + p.p[1] - h / 2 - 0.06, y1: at[1] + p.p[1] + h / 2 - 0.06, solid: true }); return; }
     if (e.type === Later) { for (const g of (p.of as Item[][]).slice(0, p.pr.grown)) walk(createElement(Set3, { of: g }), at, out); return; }

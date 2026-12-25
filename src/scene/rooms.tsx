@@ -70,6 +70,19 @@ export interface Progress { fire: boolean; turn: number; married: boolean; kids:
 /** Things that come with time: one group for every invention, building stage and few decades lived in the age. */
 export function Later({ pr, of }: { pr: Progress; of: Item[][] }) { return <>{of.slice(0, pr.grown).map((g, i) => <Set3 key={i} of={g} />)}</>; }
 
+/** The carved pole of the tribe: a skull on top, three stones at the foot. */
+export const TOTEM_AT: [number, number] = [4.0, 2.9];
+export function Totem() {
+  const [x, z] = TOTEM_AT;
+  return (
+    <group>
+      {/* the big face of the picture sits half way round the cylinder: turned to look at the camera */}
+      <mesh position={[x, 1.26, z]} rotation={[0, -Math.PI * 0.75, 0]} castShadow receiveShadow material={mat('#ffffff', { map: 'totem', rep: [1, 1.4] })}><cylinderGeometry args={[0.26, 0.32, 2.4, 12]} /></mesh>
+      <Set3 of={[['skull', 0.42, x, z, Math.PI / 4, 2.4], ['rock_3_a', 0.34, x - 0.42, z + 0.12, 0.7], ['rock_1_a', 0.26, x + 0.1, z + 0.46, 2.1], ['rock_1_a', 0.2, x + 0.4, z - 0.18, 4]]} />
+    </group>
+  );
+}
+
 // ───────── 0: Cave ─────────
 function Cave({ pr }: { pr: Progress }) {
   return (
@@ -87,7 +100,7 @@ function Cave({ pr }: { pr: Progress }) {
         <CaveArt shown={pr.did.lore} />
       </St>
       <St k="community">
-        {pr.did.community ? <Set3 of={[['post_skull', 2.5, 4.0, 2.9, -0.6]]} /> : <Set3 of={[['v_stump', 0.6, 3.9, 2.9]]} />}
+        {pr.did.community ? <Totem /> : <Set3 of={[['v_stump', 0.6, 3.9, 2.9]]} />}
       </St>
       {pr.married && <Set3 of={[['bed_floor', 0.36, 0.9, -3.9, L]]} />}
       {pr.kids && <Set3 of={[['v_nest', 0.24, -3.7, 0.5]]} />}

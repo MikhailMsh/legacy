@@ -34,7 +34,7 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
   return (
     <div className={'modal event-modal' + (def.crisis ? ' crisis' : '')} role="dialog" aria-label={def.title}>
       <YearsLine g={g} />
-      <div className="modal-kicker">{def.id === 'settle' || def.id.startsWith('law_') ? <span className="fun-tag">Навсегда</span> : def.id.startsWith('will_') ? <span className="fun-tag">Клятва</span> : def.id.startsWith('omen_') ? <span className="crisis-tag">Беда пришла</span> : def.crisis ? <span className="crisis-tag">Кризис</span> : def.id.startsWith('fun_') ? <span className="fun-tag">Казус</span> : null}{ERAS[g.era].name} · год рода {g.year}</div>
+      <div className="modal-kicker">{def.id === 'settle' || def.id.startsWith('law_') ? <span className="fun-tag">Навсегда</span> : def.id.startsWith('will_') ? <span className="fun-tag">Клятва</span> : def.id.startsWith('wish_') ? <span className="fun-tag">Затея</span> : def.id.startsWith('omen_') ? <span className="crisis-tag">Беда пришла</span> : def.crisis ? <span className="crisis-tag">Кризис</span> : def.id.startsWith('fun_') ? <span className="fun-tag">Казус</span> : null}{ERAS[g.era].name} · год рода {g.year}</div>
       <h2>{def.title}</h2>
       {actor && (
         <div className="actor-line">

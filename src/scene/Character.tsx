@@ -11,7 +11,8 @@ import { pushOut, solids } from './room-boxes';
 import { LAYOUTS, type XZ } from './layout';
 import { deedNow } from './DeedScene';
 import { clipsFor, instantiate, loadModel, lookFor } from './models';
-import { known } from '../game/engine';
+import { known, openWish, wishView } from '../game/engine';
+import { Icon } from '../ui/icons';
 import { dress, gearKey, holdFor } from './gear';
 
 // ── spot reservation shared by all walkers ──
@@ -86,6 +87,8 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
   const holder = useRef<THREE.Group>(null);
   const crown = useRef<THREE.Group>(null);
   const [hover, setHover] = useState(false);
+  // an idea of their own: a bulb above the head, while nothing else asks for attention
+  const wish = useStore((s) => { const g = s.game; return s.screen === 'game' && g && g.phase === 'play' && !g.queue.length && g.wish?.who === c.id && !s.overlay && !s.story && !s.losses.length && !s.trip && !s.passing ? wishView(g)?.title : undefined; });
   const elder = age >= 58;
   const child = age < 14;
   const look = useMemo(() => lookFor(c, age, era), [c, age, era]);
@@ -248,7 +251,14 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
       {isHead && <group ref={crown} position={[0, height + (look.gear.hat ? 0.5 : 0.12), 0]}><GltfProp name="v_crown" p={[0, 0, 0]} h={0.17} /></group>}
       {(hover || selected) && (
         <Html position={[0, height + 0.55, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
-          <div className="world-label">{known(c)}<span>{age} {ageWord(age)}</span></div>
+          <div className={'world-label' + (wish ? ' raised' : '')}>{known(c)}<span>{age} {ageWord(age)}</span></div>
+        </Html>
+      )}
+      {wish && (
+        <Html position={[0, height + 0.55, 0]} center zIndexRange={[1, 0]} style={{ pointerEvents: 'none' }}>
+          <button className="wish-bubble" aria-label={`Затея: ${wish}`} title={`Затея: ${wish}`}
+            onPointerDown={(e) => e.stopPropagation()} onPointerUp={(e) => e.stopPropagation()}
+            onClick={(e) => { e.stopPropagation(); useStore.getState().apply(openWish, 'click'); }}><Icon name="bulb" size={22} /></button>
         </Html>
       )}
     </group>

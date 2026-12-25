@@ -47,7 +47,7 @@ function statStory(keys: StatKey[]) {
 }
 
 export type Screen = 'menu' | 'newgame' | 'game';
-export type Overlay = null | 'tree' | 'chronicle' | 'pause' | 'settings' | 'howto' | 'about' | 'runs' | 'credits' | 'outfit';
+export type Overlay = null | 'tree' | 'chronicle' | 'pause' | 'settings' | 'howto' | 'about' | 'runs' | 'credits' | 'outfit' | 'gifts';
 
 interface Store {
   screen: Screen;

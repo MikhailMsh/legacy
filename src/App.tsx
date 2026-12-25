@@ -6,6 +6,7 @@ import { Hud, MuteButton } from './ui/Hud';
 import { LossCard, QueueModal, StoryCard, TimeWarp, TipCard, TravelCard, PlaceHud, Veil, Outfit, NameCard } from './ui/Modals';
 import { About, Chronicle, Ending, FamilyTree, MainMenu, NewGame, Pause, Settings, Runs, Credits } from './ui/Screens';
 import { Passing } from './ui/Passing';
+import { Gifts } from './ui/Gifts';
 import { FOCUS_ORDER } from './game/data/core';
 import { audio } from './audio/audio';
 
@@ -113,6 +114,7 @@ export default function App() {
       {inGame && !overlay && <TipCard />}
       {ended && !overlay && <Ending />}
       {overlay === 'tree' && inGame && <FamilyTree />}
+      {overlay === 'gifts' && inGame && <Gifts />}
       {overlay === 'chronicle' && inGame && <Chronicle />}
       {overlay === 'pause' && <Pause />}
       {overlay === 'settings' && <Settings />}

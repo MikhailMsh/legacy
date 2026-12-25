@@ -811,3 +811,73 @@ body:has(.help) .advice, body:has(.help) .tour { visibility: hidden; }
 @media (max-width: 640px) { .oaths > div { grid-template-columns: 1fr; } .oath { min-height: 0; } }
 .era-card .modal-kicker { display: block; text-align: center; justify-content: center; align-self: center; width: 100%; margin-left: 0; margin-right: 0; } .era-card .oath-done, .era-card .oaths p { font-size: 13px; line-height: 1.4; } .era-card .oath-done { font-size: 14.5px; }
 @media (max-width: 640px) { .era-overlay { padding: 16px; box-sizing: border-box; } .era-card { width: 100%; max-width: 100%; min-width: 0; box-sizing: border-box; } .era-card h1 { font-size: clamp(24px, 7.4vw, 36px) !important; white-space: normal; } .era-card .row-center { flex-wrap: wrap; } }
+
+/* ── Gifts of the ancestors ── */
+.gifts-screen { position: absolute; inset: 0; z-index: 9; overflow: auto; animation: fade .25s; background: radial-gradient(ellipse 80% 55% at 50% 108%, rgba(150, 74, 26, .42), rgba(150, 74, 26, 0) 70%), radial-gradient(ellipse at 50% 30%, rgba(46, 30, 18, .93), rgba(12, 8, 5, .97) 75%); }
+body:has(.gifts-screen) .hud { visibility: hidden; }
+.gifts-x { position: fixed; top: 14px; right: 16px; z-index: 2; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--gold-dim); background: rgba(30, 20, 12, .95); color: var(--gold-2); cursor: pointer; display: grid; place-items: center; }
+.gifts-x:hover, .gifts-x:focus-visible { border-color: var(--gold-2); }
+.gifts-in { box-sizing: border-box; min-height: 100%; max-width: 1180px; margin: 0 auto; padding: 22px 32px 20px; display: grid; grid-template-columns: minmax(0, 1fr) 300px; grid-template-areas: 'head head' 'stage story' 'power story' 'list story' 'foot story'; grid-template-rows: auto auto auto auto auto; align-content: center; column-gap: 36px; row-gap: 14px; }
+.gifts-screen header { grid-area: head; text-align: center; } .gifts-screen header h2 { font-size: 34px; margin: 0; letter-spacing: .06em; } .gifts-screen header p { margin: 4px 0 6px; font-size: 14px; color: var(--ink-dim); }
+.gift-stage { grid-area: stage; display: grid; grid-template-columns: 184px minmax(60px, 230px) 184px; justify-content: center; align-items: start; }
+.gift-slot { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.gift-medal { box-sizing: border-box; width: 148px; height: 148px; padding: 7px; margin: 0; border-radius: 50%; border: 1px solid var(--gold); background: rgba(20, 13, 8, .9); box-shadow: 0 0 0 4px rgba(20, 13, 8, .9), 0 0 0 5px rgba(224, 180, 90, .45), 0 14px 34px rgba(0, 0, 0, .55), 0 0 44px rgba(214, 140, 50, .16); display: grid; place-items: center; cursor: pointer; font: inherit; color: inherit; }
+.gift-medal:disabled { cursor: default; } .gift-medal:not(:disabled):hover, .gift-medal:focus-visible { border-color: var(--gold-2); }
+.gift-medal svg { width: 132px; height: 132px; display: block; } .gift-medal svg circle:last-of-type { stroke-width: .7; }
+.gift-medal.empty { border: 1.5px dashed var(--gold-dim); box-shadow: none; cursor: default; font-size: 14px; line-height: 1.35; color: var(--ink-dim); } .gift-medal.empty span { max-width: 90px; text-align: center; }
+.gift-slot b { margin-top: 12px; font: 700 20px/1.15 var(--serif); color: var(--ink); } .gift-slot small { font-size: 13px; color: var(--gold); letter-spacing: .1em; text-transform: uppercase; }
+.gift-thread { position: relative; height: 148px; margin: 0 -10px; }
+.gift-thread svg { position: absolute; left: 0; right: 0; top: calc(74px - 7cqw); width: 100%; height: auto; overflow: visible; }
+.gift-thread path { fill: none; stroke-linecap: round; } .gift-thread .faint { stroke: var(--gold-dim); stroke-width: 1.2; stroke-dasharray: 3 6; }
+.gift-thread .gold { stroke: var(--gold-2); stroke-width: 2; stroke-dasharray: 1; stroke-dashoffset: 0; animation: gift-draw .7s ease-out backwards; }
+@keyframes gift-draw { from { stroke-dashoffset: 1; } }
+/* the ends of the curve sit on the middle of the medallions, the diamond on its lowest point (y 14 and 36 of 200 units of width) */
+.gift-thread { container-type: inline-size; }
+.gift-thread i { position: absolute; left: 50%; top: calc(74px + 11cqw); width: 12px; height: 12px; margin: -6px 0 0 -6px; transform: rotate(45deg); background: #241810; border: 1.5px solid var(--gold-dim); }
+.gift-thread.tied i { background: var(--gold); border-color: var(--gold-2); box-shadow: 0 0 12px rgba(243, 213, 142, .5); }
+.gift-power { grid-area: power; min-height: 92px; text-align: center; display: grid; place-content: center; justify-items: center; }
+.gift-name { animation: gift-in .6s ease-out .25s backwards; } @keyframes gift-in { from { opacity: 0; transform: translateY(6px); } }
+.gift-name h3 { margin: 0 0 10px; color: var(--gold-2); font-size: calc(40px * var(--era-size, 1) + 6px); line-height: 1.1; text-shadow: 0 2px 14px rgba(0, 0, 0, .7); }
+.gift-name .hints { justify-content: center; } .gift-name .hint { font-size: 14px; padding: 4px 12px; border-radius: 14px; }
+.gift-wait { margin: 0; font: italic 19px var(--serif); color: var(--ink-dim); }
+.gift-list { grid-area: list; display: flex; flex-wrap: wrap; justify-content: center; align-content: flex-start; gap: 8px; max-height: max(128px, calc(100vh - 560px)); overflow: auto; padding: 12px 6px 6px; border-top: 1px solid var(--line); }
+.gift-anc { box-sizing: border-box; width: 108px; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border-radius: 10px; border: 1px solid transparent; background: rgba(0, 0, 0, .26); color: inherit; font: inherit; cursor: pointer; text-align: center; }
+.gift-anc svg { border-radius: 50%; flex: none; } .gift-anc b { font: 600 14px/1.2 var(--sans); color: var(--ink); } .gift-anc small { font-size: 13px; color: var(--ink-dim); }
+.gift-anc:hover, .gift-anc.seen { border-color: var(--line); background: rgba(224, 180, 90, .08); } .gift-anc:focus-visible { outline: 2px solid var(--gold-2); outline-offset: 1px; }
+.gift-anc.on { border-color: var(--gold-dim); background: rgba(224, 180, 90, .17); } .gift-anc.on svg { box-shadow: 0 0 0 2px #241810, 0 0 0 4px var(--gold-2); } .gift-anc.on small { color: var(--gold-2); }
+.gift-story { grid-area: story; align-self: stretch; border-left: 1px solid var(--line); padding: 8px 0 8px 26px; display: flex; flex-direction: column; justify-content: center; min-width: 0; }
+.gift-story h4 { margin: 0; font-size: 26px; line-height: 1.15; } .gift-story .years { margin: 4px 0 12px; font-size: 13px; color: var(--gold); }
+.gift-story ul { list-style: none; margin: 0; padding: 0; max-height: 48vh; overflow: auto; } .gift-story li { font-size: 14px; line-height: 1.5; padding: 7px 0; border-top: 1px solid rgba(224, 180, 90, .14); }
+.gift-story .more, .gift-story .none { font-size: 13px; color: var(--muted, var(--ink-dim)); margin: 10px 0 0; line-height: 1.5; }
+.gifts-screen footer { grid-area: foot; display: flex; flex-direction: column; align-items: center; gap: 6px; } .gifts-screen footer .btn { min-width: 240px; } .gifts-screen footer small { font-size: 13px; color: var(--ink-dim); }
+.gift-locked { margin: 0; padding: 12px 20px; border-radius: 10px; border: 1px solid var(--line); font-size: 15px; color: var(--ink); text-align: center; }
+@media (max-width: 860px) {
+  .gifts-in { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'head' 'stage' 'power' 'list' 'story' 'foot'; grid-template-rows: none; align-content: start; padding: 18px 14px 0; row-gap: 10px; }
+  .gifts-screen header { padding: 0 44px; } .gifts-screen header h2 { font-size: 27px; } .gifts-screen header p { font-size: 13px; }
+  .gifts-x { top: 10px; right: 10px; width: 40px; height: 40px; }
+  .gift-stage { grid-template-columns: 132px minmax(40px, 1fr) 132px; }
+  .gift-medal { width: 112px; height: 112px; padding: 5px; } .gift-medal svg { width: 100px; height: 100px; } .gift-thread { height: 112px; margin: 0 -8px; } .gift-thread svg { top: calc(56px - 7cqw); } .gift-thread i { top: calc(56px + 11cqw); }
+  .gift-slot b { font-size: 17px; }
+  .gift-list { max-height: 334px; gap: 6px; } .gift-anc { width: 104px; }
+  .gift-story { border-left: 0; border-top: 1px solid var(--line); padding: 10px 4px 0; justify-content: flex-start; } .gift-story ul { max-height: none; } .gift-story h4 { font-size: 22px; }
+  .gifts-screen footer { position: sticky; bottom: 0; padding: 10px 0 14px; margin: 0 -14px; background: rgba(16, 10, 6, .97); border-top: 1px solid var(--line); }
+}
+
+/* ── Ideas of the family: a bulb above the head, plates on the left ── */
+.wish-bubble { pointer-events: auto; width: 40px; height: 40px; padding: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer; color: #ffe7a8; background: rgba(40, 26, 12, .94); border: 1.5px solid var(--gold); box-shadow: 0 0 14px 3px rgba(240, 190, 90, .42); position: relative; top: -10px; animation: wish-float 3s ease-in-out infinite; }
+.world-label.raised { position: relative; top: -36px; } /* the bulb stays put by the head, the name goes above it */
+.hud-top > .left-col { position: relative; z-index: 2; } .hud-bottom { z-index: 2; } /* the plates stay over the bulb */
+.wish-bubble:hover, .wish-bubble:focus-visible { border-color: #fff0c4; background: rgba(74, 50, 20, .97); }
+@keyframes wish-float { 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .wish-bubble, .gift-thread .gold, .gift-name { animation: none; } }
+.fate-chip.wish { background: rgba(98, 72, 14, .95); border-color: #e6c15c; }
+.fate-chip.gifts { background: rgba(16, 70, 64, .95); border-color: #62b6a4; }
+.fate-chip > u { position: absolute; right: 9px; top: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--gold-2); box-shadow: 0 0 0 2px rgba(0, 0, 0, .35); }
+/* many plates at once: the faces take what is left of the column, and on a low screen the plates fold to two lines */
+@media (min-width: 861px) { .hud-top > .left-col { height: calc(100vh - 182px); } .left-col .party { flex: 1 1 0; min-height: 90px; } }
+@media (max-height: 880px) {
+  .goal:has(> .fate-chip:nth-of-type(4)) { gap: 4px; }
+  .goal:has(> .fate-chip:nth-of-type(4)) > .fate-chip { margin-top: 0; padding-top: 4px; padding-bottom: 6px; row-gap: 0; }
+  .goal:has(> .fate-chip:nth-of-type(4)) > :is(.wish, .gifts, .oath) > span { display: none; }
+}
+@media (max-width: 640px) { .goal:has(> .fate-chip:nth-of-type(4)) > .fate-chip > span { display: none; } }
