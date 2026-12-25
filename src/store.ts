@@ -35,16 +35,8 @@ import { preloadProps } from './scene/models';
 import { loadPropPack, playEra } from './scene/prop-packs';
 import { hasPack, isLive, loadLive, loadPack } from './scene/live';
 import { LIVE_TWIN } from './game/data/places-live';
-import { STAT_DESC, STAT_NAMES } from './game/data/core';
+import { STAT_NAMES } from './game/data/core';
 import type { StatKey } from './game/types';
-
-function newStats(a: GameState, b: GameState): StatKey[] {
-  const x = E.unlockedStats(a), y = E.unlockedStats(b);
-  return (Object.keys(y) as StatKey[]).filter((k) => y[k] && !x[k]);
-}
-function statStory(keys: StatKey[]) {
-  return keys.map((k) => `Новый показатель — «${STAT_NAMES[k]}». ${STAT_DESC[k]}`).join(' ');
-}
 
 export type Screen = 'menu' | 'newgame' | 'game';
 export type Overlay = null | 'tree' | 'chronicle' | 'pause' | 'settings' | 'howto' | 'about' | 'runs' | 'credits' | 'outfit' | 'gifts';
@@ -263,9 +255,8 @@ export const useStore = create<Store>((set, get) => ({
       if (top && 'actorId' in top && top.actorId) ids.push(top.actorId);
       if (top?.kind === 'marriage') { const sp = next.characters[top.actorId]?.spouseId; if (sp) ids.push(sp); }
       if (top?.kind === 'succession') ids.push(next.headId);
-      const ns = newStats(g, next);
       if (top?.kind === 'event') { const sum = E.diffChips(g, next).reduce((a, c) => a + (c.good ? 1 : -1), 0); const fell = E.living(next).length < E.living(g).length; const lost = /погиб|не вернул|утонул|пал/.test(next.lastResult.text); setTimeout(() => audio.sfx(fell || lost ? 'hurt' : sum >= 0 ? 'good' : 'bad'), 160); }
-      set({ story: { ...next.lastResult, text: next.lastResult.text + (ns.length ? ' ' + statStory(ns) : ''), ids, chips: E.diffChips(g, next) } });
+      set({ story: { ...next.lastResult, ids, chips: E.diffChips(g, next) } });
     }
     const shown = get().story?.ids ?? [];
     addLosses(g, next, shown);
@@ -333,10 +324,8 @@ export const useStore = create<Store>((set, get) => ({
     const born = Object.keys(next.characters).length > Object.keys(g.characters).length;
     if (died || born) audio.sfx(died ? 'death' : 'birth');
     saveGame(next);
-    const ns = newStats(g, next);
-    // new stats are explained by the one-time tip cards
-    if (false as boolean) void ns;
-    else if (!g.eraReady && next.eraReady && next.era < ERAS.length - 1) set({ story: { title: 'Новая эпоха открыта', text: `«${ERAS[next.era + 1].name}». ${E.eraStatus(next).keyBy === 'world' ? 'Мир уже шагнул вперёд.' : `Род сам открыл «${E.eraStatus(next).keyName}».`} Переходите, когда готовы.`, ids: [], chips: [] } });
+    // new stats are explained by the one-time tip cards, never in the story itself
+    if (!g.eraReady && next.eraReady && next.era < ERAS.length - 1) set({ story: { title: 'Новая эпоха открыта', text: `«${ERAS[next.era + 1].name}». ${E.eraStatus(next).keyBy === 'world' ? 'Мир уже шагнул вперёд.' : `Род сам открыл «${E.eraStatus(next).keyName}».`} Переходите, когда готовы.`, ids: [], chips: [] } });
     if (next.lastEcho && next.lastEcho.turn === next.turn && next.lastEcho !== g.lastEcho && !get().story) {
       const e = next.lastEcho;
       set({ story: { title: 'Помнишь?', text: `Год ${e.year}, «${e.title}». ${e.who}: «${e.label}». Прошло ${next.year - e.year} лет. ${e.text}`, ids: [], chips: (Object.entries(e.eff) as [StatKey, number][]).map(([k, n]) => ({ text: `${n > 0 ? '+' : '−'}${Math.abs(n)} ${STAT_NAMES[k].toLowerCase()}`, good: n > 0 })) } });
