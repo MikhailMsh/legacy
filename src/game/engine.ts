@@ -320,7 +320,7 @@ export function focusGain(s: GameState, focus: FocusKind): { stat: StatKey; amou
     const n = c.traits.filter((t) => TRAITS[t].focus === focus).length;
     if (n) { bonus += 2 * n; helpers.push(c.name); }
   }
-  const base = stat === 'knowledge' ? 5 : stat === 'honor' ? 5 : stat === 'unity' ? 6 : 6;
+  const base = stat === 'knowledge' ? 5 : stat === 'honor' ? 5 : stat === 'unity' ? 7 : 6;
   const workers = Math.min(adults.length, 10);
   const amount = Math.round((base + Math.min(bonus * 0.75, 8) + (stat === 'wealth' ? Math.round(workers) : 0) + invGain(s, focus)) * diff(s).gain * flowOf(s) * modOf(s, focus) * (1 - tired(s, focus)));
   return { stat, amount, helpers };
@@ -338,7 +338,7 @@ export function gainWhy(s: GameState, f: FocusKind): string {
 }
 const DIFF = {
   easy: { death: 0.5, upkeep: 0.8, gain: 1.3, risk: 0.5, crisis: 0.5, birth: 1, spread: 0.4, mercy: true },
-  normal: { death: 1, upkeep: 1, gain: 1, risk: 1.12, crisis: 1.08, birth: 1, spread: 0.55, mercy: true },
+  normal: { death: 1, upkeep: 1, gain: 1, risk: 1.06, crisis: 1, birth: 1, spread: 0.55, mercy: true },
   hard: { death: 1.3, upkeep: 1.2, gain: 0.85, risk: 1.3, crisis: 1.5, birth: 0.9, spread: 0.2, mercy: false },
 } as const;
 export const diff = (s: GameState) => DIFF[s.difficulty ?? 'normal'];
