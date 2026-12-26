@@ -81,5 +81,5 @@ export function Portrait({ c, age, era, size = 44, dead = false }: { c: Characte
 export function PropIcon({ name, size = 48 }: { name: string; size?: number }) {
   const [src, setSrc] = useState('');
   useEffect(() => { let alive = true; propIcon(name).then((u) => alive && setSrc(u)).catch(() => {}); return () => { alive = false; }; }, [name]);
-  return <span className="prop-icon" style={{ width: size, height: size }}>{src && <img src={src} width={size} height={size} alt="" />}</span>;
+  return <span className={'prop-icon' + (src ? '' : ' waiting')} style={{ width: size, height: size }}>{src && <img src={src} width={size} height={size} alt="" />}</span>;
 }

@@ -86,6 +86,7 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
   const root = useRef<THREE.Group>(null);
   const holder = useRef<THREE.Group>(null);
   const crown = useRef<THREE.Group>(null);
+  const chat = useStore((s) => (s.chat?.id === c.id ? s.chat : null));
   const [hover, setHover] = useState(false);
   // an idea of their own: a bulb above the head, while nothing else asks for attention
   const wish = useStore((s) => { const g = s.game; return s.screen === 'game' && g && g.phase === 'play' && !g.queue.length && g.wish?.who === c.id && !s.overlay && !s.story && !s.losses.length && !s.trip && !s.passing ? wishView(g)?.title : undefined; });
@@ -216,7 +217,8 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
 
     // animation state machine
     const fx = useStore.getState().fx;
-    if (selected || (fx && fx.ids.includes(c.id) && performance.now() < fx.until && !moving)) play('Cheering');
+    const mood = useStore.getState().mood;
+    if (selected || (mood?.good && performance.now() < mood.until && !moving) || (fx && fx.ids.includes(c.id) && performance.now() < fx.until && !moving)) play('Cheering');
     else if (moving) play(elder ? 'Walking_C' : 'Walking_A', THREE.MathUtils.clamp(pace / (0.95 * look.scale), 0.55, 1.7)); // steps follow the real speed: feet do not slide
     else if (role) play(role.clip);
     else if (s.atStation) play((elder || child) && s.atStation === 'hearth' ? 'Sit_Floor_Idle' : WORK[s.atStation][era][s.pick % WORK[s.atStation][era].length]);
@@ -253,6 +255,9 @@ export function CharacterModel({ c, age, era, focus, isHead, selected, onPick }:
         <Html position={[0, height + 0.55, 0]} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
           <div className={'world-label' + (wish ? ' raised' : '')}>{known(c)}<span>{age} {ageWord(age)}</span></div>
         </Html>
+      )}
+      {chat && !hover && !selected && (
+        <Html key={chat.key} position={[0, height + (wish ? 1.15 : 0.5), 0]} center zIndexRange={[2, 0]} style={{ pointerEvents: 'none' }}><div className="say">{chat.text}</div></Html>
       )}
       {wish && (
         <Html position={[0, height + 0.55, 0]} center zIndexRange={[1, 0]} style={{ pointerEvents: 'none' }}>

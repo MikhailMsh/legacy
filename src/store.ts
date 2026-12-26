@@ -1,6 +1,7 @@
 import { ERAS } from './game/data/core';
 import { JACKPOT } from './game/data/heroes';
 import { newlyEarned } from './scene/earned';
+import { GLAD, SAD } from './game/data/chatter';
 import { DEED_SAY, deedProps } from './scene/DeedScene';
 import { create } from 'zustand';
 import type { FocusKind, GameState } from './game/types';
@@ -67,6 +68,12 @@ interface Store {
   relicAct: (id: string, act: 'sell' | 'gift' | 'honor') => void;
   focusPicker: FocusKind | null;
   toast: string | null;
+  /** What the choice under the pointer would do to the stores: shown on the stores themselves. */
+  statHint: Partial<Record<StatKey, 'up' | 'down'>> | null;
+  /** Somebody in the room says something. */
+  chat: { id: string; text: string; key: number } | null;
+  /** The family has just heard good or bad news. */
+  mood: { good: boolean; until: number } | null;
   story: { title: string; text: string; ids: string[]; chips: { text: string; good: boolean }[] } | null;
   warp: { from: number; to: number; key: number } | null;
   trip: { phase: 'out' | 'away' | 'place' | 'back'; ids: string[]; name: string; text?: string; ok?: boolean; era: number } | null;
@@ -164,6 +171,7 @@ export const useStore = create<Store>((set, get) => ({
   relicAct: (id, act) => { get().apply((g) => E.relicAction(g, id, act), act === 'honor' ? 'chime' : 'choice'); const r = get().game?.lastResult; if (r) get().showToast(r.text); if (act !== 'honor') set({ relic: null }); },
   focusPicker: null,
   toast: null,
+  statHint: null, chat: null, mood: null,
   story: null,
   warp: null,
   trip: null,
@@ -218,7 +226,14 @@ export const useStore = create<Store>((set, get) => ({
   },
   setSpot: (id) => set({ spot: id }),
   loading: 0,
-  closeStory: () => { audio.sfx('click'); set({ story: null }); },
+  closeStory: () => {
+    audio.sfx('click'); const st = get().story, g = get().game; set({ story: null }); if (!st || !g) return;
+    // the family takes the news in its own way
+    const sum = st.chips.reduce((a, c) => a + (c.good ? 1 : -1), 0); if (!sum || g.phase !== 'play') return; const good = sum > 0;
+    const who = E.living(g).filter((c) => E.ageOf(g, c) >= 4), voice = g.era <= 1 ? 0 : g.era <= 3 ? 1 : 2, key = Date.now(), pick = <T,>(a: T[]) => a[Math.floor(Math.random() * a.length)];
+    set({ mood: { good, until: performance.now() + (good ? 3200 : 0) }, chat: who.length ? { id: pick(who).id, text: pick((good ? GLAD : SAD)[voice]), key } : null });
+    setTimeout(() => { if (get().chat?.key === key) set({ chat: null }); }, 3600);
+  },
   hasSave: !!loadGame(),
 
   setScreen: (screen) => set({ screen }),

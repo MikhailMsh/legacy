@@ -959,7 +959,8 @@ export function resolveEvent(prev: GameState, choiceIndex: number): GameState {
   const lostStake = stakes && !!ch.risk && rand(s) < riskP(s, ch); // all in: either it grows or it burns
   if (!lostStake) applyEffects(s, twist ? twist.effects : ch.effects, top.actorId, top.heirloom, def.eras?.includes(-1));
   if (twist) resultText = `${resultText} ${twist.text}`;
-  if (ch.risk && s.phase === 'play' && (stakes ? lostStake : rand(s) < riskP(s, ch))) {
+  const failed = !!ch.risk && s.phase === 'play' && (stakes ? lostStake : rand(s) < riskP(s, ch));
+  if (ch.risk && failed) {
     s.lastVictim = undefined;
     const pre = fillText(s, ch.risk.result, top.actorId, top.heirloom);
     applyEffects(s, ch.risk.effects, top.actorId, top.heirloom, def.eras?.includes(-1));
@@ -977,7 +978,7 @@ export function resolveEvent(prev: GameState, choiceIndex: number): GameState {
   if (s.phase === 'play' && !def.eras?.includes(-1) && rand(s) < 0.3) eventEcho(s, def.title, fillText(s, ch.label, top.actorId, top.heirloom), d, actor?.name ?? head(s).name);
   log(s, `${def.title}. ${resultText}`, 'event');
   if (s.flags.fire && !hasInv(s, 'fire') && s.phase === 'play') addInvention(s, 'fire', head(s));
-  s.lastResult = { title: def.title, text: resultText };
+  s.lastResult = { title: def.title, text: resultText, luck: ch.risk ? !failed : undefined };
   return s;
 }
 

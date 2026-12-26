@@ -1,6 +1,7 @@
 import { Footsteps } from './Footsteps';
 import { DARE, farewell, HOME } from '../game/data/heroes';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { audio } from '../audio/audio';
 import { useStore } from '../store';
 import * as E from '../game/engine';
 import { INV, INVENTIONS } from '../game/data/inventions';
@@ -24,6 +25,15 @@ export function TraitList({ ids }: { ids: string[] }) {
   );
 }
 
+/** The line of luck: green is luck, red is trouble, each as long as its chance. */
+function Lot({ p, at, ok }: { p: number; at: number; ok: boolean }) {
+  const pin = useRef<HTMLElement>(null), [done, setDone] = useState(false);
+  useEffect(() => {
+    const x = (v: number) => `${v * 100}%`; pin.current?.animate([{ left: x(0.02), easing: 'ease-in-out' }, { left: x(0.98), offset: 0.3, easing: 'ease-in-out' }, { left: x(0.06), offset: 0.58, easing: 'ease-in-out' }, { left: x(at < 0.5 ? 0.9 : 0.96), offset: 0.78, easing: 'cubic-bezier(.3,0,.2,1)' }, { left: x(at) }], { duration: 1700, fill: 'forwards' });
+    const id = setTimeout(() => setDone(true), 1740); return () => clearTimeout(id);
+  }, [at]);
+  return <span className={'lot' + (done ? (ok ? ' won' : ' lost') : '')}><span className="lot-line"><i style={{ width: `${(1 - p) * 100}%` }} /><u ref={pin} /></span><b>{done ? (ok ? 'Повезло!' : 'Не повезло') : 'Жребий брошен…'}</b></span>;
+}
 function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event' }> }) {
   const apply = useStore((s) => s.apply);
   const def = eventDef(p.eventId, g.era);
@@ -31,14 +41,32 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
   const look = (ch: (typeof def.choices)[number]) => { const h = ch.effects.find((e) => e.t === 'home'); if (h && h.t === 'home') useStore.setState({ homePreview: h.id }); };
   useEffect(() => () => useStore.setState({ homePreview: null }), [p.eventId]);
   const actor = p.actorId ? g.characters[p.actorId] : undefined;
+  // the pointer on a choice shows on the stores themselves what it would change
+  const show = (ch: (typeof def.choices)[number] | null) => {
+    if (!ch) { useStore.setState({ statHint: null }); return; } look(ch); const h: Partial<Record<StatKey, 'up' | 'down'>> = {};
+    for (const e of ch.effects) { if (e.t === 'stat' && e.v) h[e.k] = e.v > 0 ? 'up' : 'down'; else if (e.t === 'stake') h.wealth = e.mult > 1 ? 'up' : 'down'; } useStore.setState({ statHint: h });
+  };
+  // a risk is drawn before the eyes: the lot runs along the line and stops where fate has put it
+  const [lot, setLot] = useState<{ i: number; p: number; ok: boolean; at: number } | null>(null); const timer = useRef(0), busy = useRef(false);
+  useEffect(() => () => { clearTimeout(timer.current); useStore.setState({ statHint: null }); }, [p.eventId]);
+  const settle = (i: number) => { clearTimeout(timer.current); useStore.setState({ homePreview: null, statHint: null }); apply((s) => E.resolveEvent(s, i)); };
+  const choose = (i: number) => {
+    if (busy.current) { if (lot) settle(lot.i); return; } const ch = def.choices[i]; if (!ch || !E.choiceAvailable(g, ch, E.relaxed(g, def)).ok) return; busy.current = true;
+    const luck = ch.risk ? E.resolveEvent(g, i).lastResult?.luck : undefined, q = ch.risk ? E.riskP(g, ch) : 0;
+    if (luck === undefined || q <= 0.01 || matchMedia('(prefers-reduced-motion: reduce)').matches) { audio.sfx('choice'); settle(i); return; }
+    // the left part of the line is luck, the right one is trouble; the lot never stops on the very border
+    const w = 1 - q, r = 0.18 + 0.64 * Math.random(); setLot({ i, p: q, ok: luck, at: luck ? w * r : w + q * r }); audio.sfx('dare');
+    timer.current = window.setTimeout(() => { audio.sfx(luck ? 'good' : 'bad'); timer.current = window.setTimeout(() => settle(i), 850); }, 1750);
+  };
+  useEffect(() => { const on = (e: KeyboardEvent) => { const n = +e.key; if (n >= 1 && n <= def.choices.length && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); choose(n - 1); } }; window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on); });
   return (
-    <div className={'modal event-modal' + (def.crisis ? ' crisis' : '')} role="dialog" aria-label={def.title}>
+    <div className={'modal event-modal' + (def.crisis ? ' crisis' : '') + (lot ? ' drawing' : '')} role="dialog" aria-label={def.title}>
       <YearsLine g={g} />
       <div className="modal-kicker">{def.id === 'settle' || def.id.startsWith('law_') ? <span className="fun-tag">Навсегда</span> : def.id.startsWith('will_') ? <span className="fun-tag">Клятва</span> : def.id.startsWith('wish_') ? <span className="fun-tag">Затея</span> : def.id.startsWith('omen_') ? <span className="crisis-tag">Беда пришла</span> : def.crisis ? <span className="crisis-tag">Кризис</span> : def.id.startsWith('fun_') ? <span className="fun-tag">Казус</span> : null}{ERAS[g.era].name} · год рода {g.year}</div>
       <h2>{def.title}</h2>
       {actor && (
         <div className="actor-line">
-          <Portrait c={actor} age={E.ageOf(g, actor)} era={g.era} size={40} />
+          <Portrait c={actor} age={E.ageOf(g, actor)} era={g.era} size={62} />
           <div><b>{E.known(actor)}</b><span>{E.relationToHead(g, actor)}, {E.ageOf(g, actor)} {ageWord(E.ageOf(g, actor))}</span></div>
         </div>
       )}
@@ -48,12 +76,14 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
         {def.choices.map((ch, i) => {
           const av = E.choiceAvailable(g, ch, E.relaxed(g, def));
           return (
-            <button key={i} className="choice" disabled={!av.ok} onPointerEnter={() => look(ch)} onFocus={() => look(ch)} onClick={() => { useStore.setState({ homePreview: null }); apply((s) => E.resolveEvent(s, i), 'choice'); }}>
+            <button key={i} className={'choice' + (lot ? (lot.i === i ? ' picked' : ' passed') : '')} disabled={!av.ok} style={{ animationDelay: `${0.12 + i * 0.06}s` }} onPointerEnter={() => show(ch)} onPointerLeave={() => show(null)} onFocus={() => show(ch)} onBlur={() => show(null)} onClick={() => choose(i)}>
+              <i className="choice-n">{i + 1}</i>
               <span className="choice-label">{E.fillText(g, ch.label, p.actorId, p.heirloom)}</span>
               <span className="hints">
                 {!av.ok && <em className="hint bad">{av.why}</em>}
                 {E.effectHints(ch, g).map((h, j) => <em key={j} className={'hint ' + (h.good ? 'good' : 'bad')}>{h.text}</em>)}
               </span>
+              {lot?.i === i && <Lot p={lot.p} at={lot.at} ok={lot.ok} />}
             </button>
           );
         })}
@@ -73,7 +103,7 @@ function MarriageCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'mar
       <p className="story">{who.id === g.headId && !Object.values(g.characters).some((c) => c.spouseId === who.id) && g.turn <= 2
         ? `Чужое племя у реки. С кем ${who.name} разделит огонь?`
         : `${E.ageOf(g, who)} ${ageWord(E.ageOf(g, who))}. Пора создавать семью.`}</p>
-      <p className="muted small lineage-odds" data-tip={`Супруг живёт в доме: пропитание +1,2. У знатной партии чаще забирают детей: ${Math.round(E.spouseLineChance(g, true) * 100)}%, зато +6 Славы. Пока молодых наследников меньше трёх, дети остаются у вас.`}>Дети останутся в вашем роду: {Math.round((1 - E.spouseLineChance(g)) * 100)}%</p>
+      <p className="muted small lineage-odds" data-tip={`Супруг живёт в доме: он ест 1 достаток. У знатной партии чаще забирают детей: ${Math.round(E.spouseLineChance(g, true) * 100)}%, зато +6 Славы. Пока молодых наследников меньше трёх, дети остаются у вас.`}>Дети останутся в вашем роду: {Math.round((1 - E.spouseLineChance(g)) * 100)}%</p>
       <div className="cands">
         {p.candidates.map((c, i) => (
           <button key={i} className="cand" onClick={() => apply((s) => E.resolveMarriage(s, i), 'chime')}>

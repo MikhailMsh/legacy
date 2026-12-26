@@ -166,8 +166,8 @@ export function FamilyTree() {
                 <g key={c.id} transform={`translate(${n.x},${n.y})`} className={'tn ' + c.status + (headSet.has(c.id) ? ' wasHead' : '') + (sel === c.id ? ' sel' : '')} onClick={() => { audio.sfx('click'); setSel(c.id); }}>
                   <rect x={-62} y={-34} width={124} height={68} rx={10} />
                   <foreignObject x={-58} y={-26} width={40} height={40}><Portrait c={c} age={a} era={Math.min(g.era, 6)} size={38} dead={c.status === 'dead'} /></foreignObject>
-                  <text x={-14} y={-8} className="tn-name">{E.known(c)}{c.status === 'dead' ? ' †' : ''}</text>
-                  <text x={-14} y={10} className="tn-sub">{c.status === 'left' ? 'ветвь' : c.status === 'dead' ? `${a} ${ageWord(a)}` : `${a} ${ageWord(a)}`}</text>
+                  <text x={-14} y={-8} className="tn-name">{c.name}{c.status === 'dead' ? ' †' : ''}</text>
+                  <text x={-14} y={10} className="tn-sub">{c.nick ? `${c.nick}, ${a}` : c.status === 'left' ? 'ветвь' : `${a} ${ageWord(a)}`}</text>
                   {headSet.has(c.id) && <text x={-14} y={26} className="tn-head">глава {g.heads.indexOf(c.id) + 1}</text>}
                 </g>
               );

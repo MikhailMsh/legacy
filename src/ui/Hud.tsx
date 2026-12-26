@@ -26,10 +26,11 @@ function StatChip({ k, v, prev }: { k: StatKey; v: number; prev?: number }) {
     const id = setTimeout(() => setFlash(null), 1800);
     return () => clearTimeout(id);
   }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
+  const hint = useStore((s) => s.statHint?.[k]);
   const low = (k === 'unity' && v <= 25) || (k === 'wealth' && v <= 10);
   const store = useStore((s) => (s.game ? E.storeOf(s.game) : 0));
   return (
-    <div className={'stat' + (low ? ' low' : '')} data-tour={'stat-' + k} data-tip={`${STAT_NAMES[k]}: ${(k === 'wealth' ? `${STAT_DESC[k]} Кладовая вмещает ${store}, лишнее портится.` : STAT_DESC[k])}`}>
+    <div className={'stat' + (low ? ' low' : '') + (hint ? ' hint-' + hint : '')} data-tour={'stat-' + k} data-tip={`${STAT_NAMES[k]}: ${(k === 'wealth' ? `${STAT_DESC[k]} Кладовая вмещает ${store}, лишнее портится.` : STAT_DESC[k])}`}>
       <StatIcon k={k} />
       <div className="stat-body">
         <span className="stat-name">{STAT_NAMES[k]}</span>

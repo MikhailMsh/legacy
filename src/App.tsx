@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import * as E from './game/engine';
+import { TALK } from './game/data/chatter';
 import { gameReady } from './load';
 import { useSceneReady } from './scene/Ready';
 import { useStore } from './store';
@@ -86,6 +88,18 @@ export default function App() {
   const first = useRef(true);
   useEffect(() => { const b = document.getElementById('boot'); if (!b) return; b.classList.toggle('gone', !shut); if (!shut && first.current) { first.current = false; setTimeout(() => b.classList.add('quiet'), 900); } }, [shut]);
   useEffect(() => { audio.setEra(era); }, [era]);
+  // the family talks among itself when nothing presses
+  useEffect(() => {
+    if (shown !== 'game') return; let id = 0, last = '';
+    const talk = () => {
+      const s = useStore.getState(), g = s.game; id = window.setTimeout(talk, 13000 + Math.random() * 11000);
+      if (!g || g.phase !== 'play' || g.queue.length || s.story || s.overlay || s.passing || s.trip || s.chat || s.help || g.visit || document.hidden) return;
+      const who = E.living(g).filter((c) => E.ageOf(g, c) >= 4); if (!who.length) return; const c = who[Math.floor(Math.random() * who.length)], other = who.filter((x) => x.id !== c.id);
+      const all = TALK[g.era].filter((x) => x !== last && (other.length || !x.includes('{x}'))); last = all[Math.floor(Math.random() * all.length)]; const key = Date.now();
+      useStore.setState({ chat: { id: c.id, text: last.replace('{x}', other[Math.floor(Math.random() * other.length)]?.name ?? ''), key } }); setTimeout(() => { if (useStore.getState().chat?.key === key) useStore.setState({ chat: null }); }, 4600);
+    };
+    id = window.setTimeout(talk, 9000); return () => clearTimeout(id);
+  }, [shown]);
   useEffect(() => {
     const st = useStore.getState().settings; audio.setVolumes(st.music, st.sfx); audio.setMuted(st.muted);
     const unlock = () => audio.init();

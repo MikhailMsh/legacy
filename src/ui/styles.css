@@ -926,3 +926,20 @@ body:has(.gifts-screen) .hud { visibility: hidden; }
 .founders-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .founders-head h3 { margin: 10px 0; }
 
 .title-cover { position: absolute; inset: 0; pointer-events: none; transition: opacity 1s ease; } .title-cover.gone { opacity: 0; }
+
+/* ── choices: a number, a soft entrance, the lot ── */
+@keyframes card-in { from { opacity: 0; transform: translateX(-18px) scale(.985); } } @keyframes choice-in { from { opacity: 0; transform: translateY(8px); } }
+.event-modal { animation: card-in .38s cubic-bezier(.2, .8, .25, 1); }
+.event-modal .actor-line { gap: 14px; margin: 8px 0 10px; } .event-modal .actor-line b { font-size: 17px; } .event-modal .story { font-size: 18px; line-height: 1.45; }
+.event-modal .choice { position: relative; padding: 12px 14px 12px 46px; animation: choice-in .34s cubic-bezier(.2, .8, .25, 1) backwards; transition: border-color .18s, background .18s, transform .18s, opacity .3s; background: linear-gradient(90deg, rgba(224, 180, 90, .08), rgba(0, 0, 0, .28) 60%); }
+.choice-n { position: absolute; left: 12px; top: 12px; width: 23px; height: 23px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--gold-dim); color: var(--gold-2); font: 700 13px/1 var(--sans); font-style: normal; } .choice:hover:not(:disabled) .choice-n { background: var(--gold-2); color: #2a1a0c; border-color: var(--gold-2); }
+.drawing .choice.passed { opacity: .28; pointer-events: none; } .drawing .choice.picked { border-color: var(--gold-2); transform: none; background: rgba(224, 180, 90, .14); }
+.lot { display: grid; gap: 7px; margin-top: 6px; } .lot > b { font-size: 14px; color: var(--ink-dim); } .lot.won > b { color: #b5e39a; } .lot.lost > b { color: #f2a08a; }
+.lot-line { position: relative; display: block; height: 14px; border-radius: 7px; background: linear-gradient(180deg, #a8442f, #7e2f20); box-shadow: inset 0 1px 3px rgba(0, 0, 0, .5); } .lot-line > i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 7px 0 0 7px; background: linear-gradient(180deg, #7fae58, #55803a); } .lot-line > u { position: absolute; left: 2%; top: -5px; width: 8px; height: 24px; margin-left: -4px; border-radius: 4px; background: linear-gradient(180deg, #fff3d2, #e8b657); box-shadow: 0 2px 6px rgba(0, 0, 0, .6); }
+.stat { transition: background .2s; } .stat.hint-up { background: rgba(120, 180, 90, .22); } .stat.hint-down { background: rgba(200, 90, 66, .24); } .stat.hint-up::after, .stat.hint-down::after { content: ''; position: absolute; right: 0; top: 9px; border: 5px solid transparent; } .stat.hint-up::after { border-bottom-color: #a5d886; top: 6px; } .stat.hint-down::after { border-top-color: #f09a84; top: 11px; }
+.stat.low { animation: none; }
+/* ── the family speaks ── */
+@keyframes say { from { opacity: 0; transform: translateY(6px) scale(.94); } }
+.say { position: relative; width: max-content; max-width: 210px; padding: 7px 12px; border-radius: 12px; background: #fbf0d6; color: #3a2616; font: 600 14px/1.25 var(--sans); box-shadow: 0 4px 14px rgba(0, 0, 0, .35); transform: translateY(-50%); animation: say .28s ease-out; } .say::after { content: ''; position: absolute; left: 50%; bottom: -6px; width: 12px; height: 12px; margin-left: -6px; background: inherit; transform: rotate(45deg); border-radius: 2px; }
+.prop-icon { border-radius: 10px; } .prop-icon.waiting { background: rgba(255, 238, 206, .06); } .prop-icon > img { animation: fade .3s; }
+.check input { appearance: none; width: 20px; height: 20px; margin: 0 8px 0 0; vertical-align: -4px; border: 1px solid var(--gold-dim); border-radius: 6px; background: rgba(0, 0, 0, .35); cursor: pointer; } .check input:checked { background: var(--gold-2) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10.5l3.4 3.4L15 6.8' fill='none' stroke='%232a1a0c' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 18px no-repeat; }

@@ -115,7 +115,7 @@ export interface GameState {
   chronicle: ChronicleEntry[];
   interactedThisTurn: boolean;
   lastSummary?: TurnSummary;
-  lastResult?: { title: string; text: string };
+  lastResult?: { title: string; text: string; /** a risk was taken: did it go well */ luck?: boolean };
   lastVictim?: string;
   phase: 'setup' | 'play' | 'ending';
   ending?: { kind: 'complete' | 'extinct' | 'scattered' | 'ashes' | 'rogue'; choice?: 'ai' | 'stars' | 'earth' | 'memory' | 'immortal' | 'upload' | 'refuse'; tone?: 'bright' | 'bitter' | 'hollow'; era: number; year: number };
