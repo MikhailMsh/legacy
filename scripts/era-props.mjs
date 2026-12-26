@@ -1,4 +1,4 @@
-// Which ages need each model. A model that neither the stone age nor the title, the interface or other common code needs
+// Which ages need each model. A model that neither the title, the interface or other common code needs
 // leaves the main build for public/pack/props<N>.js, one copy for each age that uses it.
 // usage: npx vite-node scripts/era-props.mjs     writes src/assets/era-props.json; run after adding models or moving them between ages
 import fs from 'fs';
@@ -49,8 +49,8 @@ for (const f of ['src/scene/relic-props.ts', 'src/scene/DeedScene.tsx']) for (co
 
 const out = {};
 // a model the game never mentions gets no age at all: it is neither built in nor packed
-for (const [n, s] of used) if (!s.has('shared') && !s.has(0)) out[n] = [...s].sort();
+for (const [n, s] of used) if (!s.has('shared')) out[n] = [...s].sort();
 fs.writeFileSync('src/assets/era-props.json', JSON.stringify(Object.fromEntries(Object.entries(out).sort())));
 const kb = (l) => Math.round(l.reduce((s, n) => s + fs.statSync(`src/assets/props/${n}.glb`).size / 1024, 0));
-for (let e = 1; e < 7; e++) { const l = Object.keys(out).filter((n) => out[n].includes(e)); console.log('эпоха', e, ':', l.length, 'моделей,', kb(l), 'КБ'); }
+for (let e = 0; e < 7; e++) { const l = Object.keys(out).filter((n) => out[n].includes(e)); console.log('эпоха', e, ':', l.length, 'моделей,', kb(l), 'КБ'); }
 console.log('в главном:', names.length - Object.keys(out).length, 'из', names.length, ',', kb(names.filter((n) => !(n in out))), 'КБ');

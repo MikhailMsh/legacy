@@ -28,8 +28,7 @@ function Generation({ q, i }: { q: Person; i: number }) {
   const holder = useRef<THREE.Group>(null); const mixer = useRef<THREE.AnimationMixer | null>(null);
   useEffect(() => {
     let alive = true;
-    const c = { id: 'title' + i, sex: q.sex, generation: i, look: { skin: q.look[0], hair: q.look[1], cloth: q.look[2], style: q.look[3], build: 1, face: 0 } } as unknown as Character;
-    const look = lookFor(c, q.age, q.era);
+    const look = lookOfPerson(q, i);
     Promise.all([loadModel(look.model), loadModel(look.head), clipsFor(look.model), ...[q.hold, q.left].map((n) => (n ? loadProp(n).catch(() => null) : null))]).then(([g, hg, clips, right, left]) => {
       if (!alive || !holder.current) return;
       const inst = instantiate(g, look.model, look, q.era, hg); void dress(inst, { ...look.gear, hand: undefined }, q.era).catch(() => {});
@@ -56,6 +55,10 @@ const AGES: [string, number, number, number, number][] = [
   ['v_rocket', 6.6, 9.7, -9.6, 0], ['landingpad_large', 0.5, 9.7, -9.6, 0], ['basemodule_E', 2.0, 12.6, -10.5, -0.6],
 ];
 const NEED = ['mountain_A', 'mountain_B', 'mountain_C', 'tree_4_a', 'tree_single_A', 'tree_4_b', 'grass_2_d', 'rock_1_a', 'rock_1_e', 'resource_lumber', 'v_log', ...AGES.map((a) => a[0]), ...PEOPLE.flatMap((q) => [q.hold, q.left]).filter((x): x is string => !!x)];
+
+const lookOfPerson = (q: Person, i: number) => lookFor({ id: 'title' + i, sex: q.sex, generation: i, look: { skin: q.look[0], hair: q.look[1], cloth: q.look[2], style: q.look[3], build: 1, face: 0 } } as unknown as Character, q.age, q.era);
+/** Only what the menu shows: seven people with their movements and the ages behind them. */
+export const preloadTitle = () => Promise.all([preloadProps(NEED, 12000), ...PEOPLE.map((q, i) => { const l = lookOfPerson(q, i); return Promise.all([loadModel(l.model), loadModel(l.head), clipsFor(l.model)]).catch(() => null); })]).then(() => {});
 
 /** Level where the family stands, uneven and rising towards the mountains. */
 const meadow = (x: number, z: number) => smooth(9, 16, Math.hypot(x, z - 1)) * (noise2(x * 0.2 + 5, z * 0.2) - 0.35) * 0.9 + smooth(-11, -22, z) * (0.6 + noise2(x * 0.15, 3) * 2.2);
@@ -104,7 +107,7 @@ const STARS = (() => { const r = mulberry(21); return Array.from({ length: 130 }
 export function TitleScene({ dim }: { dim: boolean }) {
   const [ready, setReady] = useState(false);
   const quality = useStore((s) => s.settings.quality);
-  useEffect(() => { let on = true; preloadProps(NEED, 12000).then(() => setTimeout(() => on && setReady(true), 350)); return () => { on = false; }; }, []);
+  useEffect(() => { let on = true; preloadTitle().then(() => { if (on) setReady(true); }); return () => { on = false; }; }, []);
   return (
     <div className={'title-scene' + (ready ? ' ready' : '') + (dim ? ' dim' : '')}>
       <div className="title-stars"><i style={{ boxShadow: STARS }} /></div>

@@ -16,19 +16,21 @@ const boot = () => ({
 const codeLast = () => ({ name: 'code-last', closeBundle() { const f = 'dist-single/index.html'; const t = fs.readFileSync(f, 'utf8'); const i = t.indexOf('<script type="module"'), j = t.indexOf('</script>', i) + 9; if (i < 0 || i > t.lastIndexOf('<div id="root">')) return; const code = t.slice(i, j).replace('<script type="module"', '<script id="gamecode" type="module"'); const rest = (t.slice(0, i) + t.slice(j)).replace('<div id="boot">', () => `<script>window.__size=${code.length}</script><div id="boot">`); const k = rest.lastIndexOf('</body>'); fs.writeFileSync(f, rest.slice(0, k) + code + rest.slice(k)); } });
 
 /** Models of the later ages (src/assets/era-props.json) stay out of the code: each age has its file in public/pack. */
+const MENU_TEX = /^(grass|dirt|flame)/; // pictures the menu itself needs
 const eraProps = () => {
   const map = JSON.parse(fs.readFileSync('src/assets/era-props.json', 'utf8')) as Record<string, number[]>;
   return {
     name: 'era-props', enforce: 'pre' as const,
     buildStart() {
       fs.mkdirSync('public/pack', { recursive: true });
-      for (let e = 1; e < 7; e++) {
+      for (let e = 0; e < 7; e++) {
         const o = Object.fromEntries(Object.entries(map).filter(([, l]) => l.includes(e)).map(([n]) => [n, fs.readFileSync(`src/assets/props/${n}.glb`).toString('base64')]));
+        if (e === 0) for (const f of fs.readdirSync('src/assets/tex')) if (!MENU_TEX.test(f)) o['tex:' + f.replace(/\.\w+$/, '')] = `data:image/${f.endsWith('jpg') ? 'jpeg' : f.split('.').pop()};base64,${fs.readFileSync('src/assets/tex/' + f).toString('base64')}`;
         const file = `public/pack/props${e}.js`, text = `(window.__legacyProps||(window.__legacyProps={}))[${e}]=${JSON.stringify(o)};`;
         if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text);
       }
     },
-    load(id: string) { const n = /\/assets\/props\/([^/]+)\.glb\?/.exec(id)?.[1]; return n && n in map ? 'export default ""' : null; },
+    load(id: string) { const x = /\/assets\/tex\/([^/?]+)\?/.exec(id)?.[1]; if (x && !MENU_TEX.test(x)) return 'export default ""'; const n = /\/assets\/props\/([^/]+)\.glb\?/.exec(id)?.[1]; return n && n in map ? 'export default ""' : null; },
   };
 };
 

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { texUrl } from './prop-packs';
 
 // Hand-painted textures generated in Figma AI (see README). Fallback: procedural canvas painters below.
 const files = import.meta.glob('../assets/tex/*.{jpg,png,webp}', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
@@ -229,7 +230,7 @@ const images = new Map<string, Promise<HTMLImageElement>>();
 const ready = new Map<string, HTMLImageElement>();
 const imgLoader = new THREE.ImageLoader();
 export function loadImage(name: string): Promise<HTMLImageElement> {
-  if (!images.has(name)) images.set(name, imgLoader.loadAsync(PAINTED[name]).then((i) => { ready.set(name, i); return i; }));
+  if (!images.has(name)) images.set(name, (PAINTED[name] ? Promise.resolve(PAINTED[name]) : texUrl(name)).then((u) => imgLoader.loadAsync(u)).then((i) => { ready.set(name, i); return i; }));
   return images.get(name)!;
 }
 /** Every wall, floor and ground picture, loaded before the menu opens. */
@@ -244,7 +245,7 @@ function texNow(name: string, repeat: [number, number]): THREE.Texture | null {
   const hit = cache.get(key); if (hit) return hit;
   let base = sources.get(name);
   if (!base) {
-    if (PAINTED[name]) {
+    if (name in PAINTED) {
       const img = ready.get(name); if (!img) return null;
       base = new THREE.Texture(img);
     } else {
@@ -278,7 +279,7 @@ export function mat(color: string, o: MatOpts = {}): THREE.Material {
   if (hit) return hit;
   let m: THREE.Material;
   // painted textures already carry their colour: soften tints so they don't turn muddy
-  if (o.map && PAINTED[o.map] && o.map !== 'fabric' && o.map !== 'tunic') color = '#' + new THREE.Color(color).lerp(new THREE.Color('#ffffff'), o.map === 'fur' || o.map === 'leather' ? 0.45 : o.map.startsWith('face') ? 0.55 : 0.62).getHexString();
+  if (o.map && o.map in PAINTED && o.map !== 'fabric' && o.map !== 'tunic') color = '#' + new THREE.Color(color).lerp(new THREE.Color('#ffffff'), o.map === 'fur' || o.map === 'leather' ? 0.45 : o.map.startsWith('face') ? 0.55 : 0.62).getHexString();
   if (o.basic) {
     m = new THREE.MeshBasicMaterial({ color, transparent: o.opacity !== undefined, opacity: o.opacity ?? 1, toneMapped: false, depthWrite: o.opacity === undefined, side: o.side ?? THREE.FrontSide });
   } else {

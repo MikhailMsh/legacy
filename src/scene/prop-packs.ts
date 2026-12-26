@@ -10,7 +10,7 @@ export let playing = 0; // the age on the stage: a model shared by several ages 
 export const playEra = (era: number) => { playing = era; };
 
 export function loadPropPack(era: number): Promise<void> {
-  if (era < 1 || era > 6) return Promise.resolve();
+  if (era < 0 || era > 6) return Promise.resolve();
   let p = packs.get(era);
   if (!p) {
     p = new Promise<Pack>((ok, no) => {
@@ -27,6 +27,11 @@ export function loadPropPack(era: number): Promise<void> {
 /** Drop the text of past ages' files; loadPropPack reads them again when asked. The next age stays. */
 export function releasePropPacks(era: number) {
   for (const e of here.keys()) if (e !== era && e !== era + 1) { here.delete(e); packs.delete(e); }
+}
+/** A painted picture of walls, floors and ground: all of them travel with the first file. */
+export const TEX = 'tex:';
+export async function texUrl(name: string): Promise<string> {
+  await loadPropPack(0); const d = here.get(0)?.[TEX + name]; if (!d) throw new Error('no picture ' + name); return d;
 }
 /** The bytes of a model from a file already read, or from the first of its ages. */
 export async function propBytes(name: string): Promise<ArrayBuffer> {

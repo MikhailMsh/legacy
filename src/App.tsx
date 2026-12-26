@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { gameReady } from './load';
 import { useSceneReady } from './scene/Ready';
 import { useStore } from './store';
 import { World } from './scene/World';
@@ -71,11 +72,15 @@ export default function App() {
   const wait = useRef(0), [shut, setShut] = useState(true);
   useEffect(() => {
     if (screen === shown) return; if (group(screen) === group(shown)) { setShown(screen); return; }
-    setShut(true); const b = document.getElementById('boot'), t0 = performance.now(); let id = 0;
+    setShut(true); const b = document.getElementById('boot'), t0 = performance.now(); let id = 0, off = false;
     // a busy machine may be late with the picture, so the scenes change only when it truly covers everything
-    const look = () => { if (b && +getComputedStyle(b).opacity < 0.99 && performance.now() - t0 < 4000) { id = requestAnimationFrame(look); return; } id = requestAnimationFrame(() => { id = requestAnimationFrame(() => { wait.current = useSceneReady.getState().seen; setShown(screen); }); }); };
-    id = requestAnimationFrame(look); return () => cancelAnimationFrame(id);
+    const look = () => { if (b && +getComputedStyle(b).opacity < 0.99 && performance.now() - t0 < 4000) { id = requestAnimationFrame(look); return; } id = requestAnimationFrame(() => { void (group(screen) === 'game' ? gameReady() : Promise.resolve()).then(() => { if (off) return; wait.current = useSceneReady.getState().seen; setShown(screen); }); }); };
+    id = requestAnimationFrame(look); return () => { off = true; cancelAnimationFrame(id); };
   }, [screen, shown]);
+  // The first menu does not wait for its scene: the loading picture is the same view, so the buttons come over it and the living scene grows through
+  const [cover, setCover] = useState(''), [early, setEarly] = useState(false);
+  useEffect(() => { if (loading < 1 || early) return; const b = document.getElementById('boot'); if (b) { const c = getComputedStyle(b); setCover(`${c.backgroundImage} ${c.backgroundPosition} / ${c.backgroundSize} no-repeat ${c.backgroundColor}`); } setEarly(true); requestAnimationFrame(() => setShut(false)); }, [loading >= 1]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!cover || seen < 1) return; const id = setTimeout(() => setCover(''), 1100); return () => clearTimeout(id); }, [cover, seen]);
   useEffect(() => { if (loading >= 1 && screen === shown && seen > wait.current) setShut(false); }, [seen, loading >= 1, screen, shown]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (!shut || loading < 1 || screen !== shown) return; const id = setTimeout(() => setShut(false), 6000); return () => clearTimeout(id); }, [shut, loading >= 1, screen, shown]); // eslint-disable-line react-hooks/exhaustive-deps
   const first = useRef(true);
@@ -118,6 +123,7 @@ export default function App() {
   return (
     <div className={'app era-' + era + (passing ? ' is-passing' : '')}>
       {shown === 'game' ? <World interactive={inGame && !ended && !overlay} /> : <TitleScene dim={shown === 'newgame' || !!overlay} />}
+      {cover && shown !== 'game' && <div className={'title-cover' + (seen > 0 ? ' gone' : '')} style={{ background: cover }} />}
       {shown === 'menu' && <MainMenu />}
       {shown === 'newgame' && <NewGame />}
       {inGame && !ended && <Hud />}
