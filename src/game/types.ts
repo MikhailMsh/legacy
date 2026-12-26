@@ -198,7 +198,7 @@ export interface InventionOwned { id: string; year: number; era: number; by: str
 export interface LedgerItem { src: string; v: number }
 
 // ---- Event definitions ----
-export type ActorSpec = 'head' | 'child' | 'youth' | 'adult' | 'elder' | 'member' | 'single' | 'spouse';
+export type ActorSpec = 'head' | 'child' | 'youth' | 'adult' | 'elder' | 'member' | 'single' | 'suitor' | 'spouse';
 
 export type Effect =
   | { t: 'stat'; k: StatKey; v: number }

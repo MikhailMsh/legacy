@@ -634,7 +634,8 @@ describe('герои и азарт', () => {
   it('античность и средневековье говорят своим высоким слогом во всех событиях', () => {
     const bad: string[] = [];
     for (const [era, set] of [[2, ANCIENT], [3, MEDIEVAL]] as const) {
-      for (const e of EVENTS) if (e.eras === undefined || e.eras.includes(era)) if (!set[e.id] && !HOME_VOICE[e.id]?.['23'] && !e.id.startsWith('fun_')) bad.push(`${era}: нет ${e.id}`);
+      // day_ stories belong to one age and are already written in its voice
+      for (const e of EVENTS) if (e.eras === undefined || e.eras.includes(era)) if (!set[e.id] && !HOME_VOICE[e.id]?.['23'] && !e.id.startsWith('fun_') && !e.id.startsWith('day_')) bad.push(`${era}: нет ${e.id}`);
       for (const [id, v] of Object.entries(set)) { const d = EVENTS.find((e) => e.id === id); if (!d) { bad.push(`нет события ${id}`); continue; } if (v.c.length !== d.choices.length) bad.push(`${era} ${id}: выборов ${v.c.length}, нужно ${d.choices.length}`); v.c.forEach((c, i) => { if (!!c[2] !== !!d.choices[i]?.risk) bad.push(`${era} ${id}: риск у «${c[0]}»`); if (c[0].length > 40) bad.push(`${era} ${id}: длинно «${c[0]}»`); }); if (v.x.length > 150) bad.push(`${era} ${id}: текст ${v.x.length}`); }
     }
     for (const f of E.FINDS[3]) { const v = MEDIEVAL_FINDS[f.id]; if (!v) { bad.push(`нет находки ${f.id}`); continue; } if (v.c.length !== 3) bad.push(`${f.id}: ${v.c.length}`); f.choices.forEach((c, i) => { if (!!c.risk !== !!v.c[i][2]) bad.push(`${f.id}: риск у «${v.c[i][0]}»`); }); }

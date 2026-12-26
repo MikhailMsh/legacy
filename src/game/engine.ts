@@ -673,6 +673,7 @@ function actorsFor(s: GameState, spec: GameEventDef['actor']): Character[] {
     case 'elder': return living(s).filter((c) => ageOf(s, c) >= 55);
     case 'member': return notHead.filter((c) => ageOf(s, c) >= 8);
     case 'single': return singles(s);
+    case 'suitor': return singles(s).filter((c) => ageOf(s, c) >= 18); // love stories are for grown people only
     case 'spouse': return notHead.filter((c) => !c.blood);
     default: return [];
   }

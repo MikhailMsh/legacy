@@ -1,5 +1,6 @@
 import { WISH_EVENTS } from './wishes';
 import { CASUS } from './casus';
+import { DAILY } from './daily';
 import { OMENS } from './omens';
 import type { Effect, GameEventDef, StatKey, TraitId, HeirloomId, TraditionId } from '../types';
 
@@ -1070,6 +1071,7 @@ export const EVENTS: GameEventDef[] = [
   },
   // ───────────── Казусы всех эпох ─────────────
   ...CASUS,
+  ...DAILY,
   ...HOME_EVENTS,
 ];
 
