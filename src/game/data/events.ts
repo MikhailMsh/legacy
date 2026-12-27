@@ -1124,12 +1124,21 @@ function withText(e: GameEventDef, v: VText): GameEventDef {
     }),
   };
 }
+/** The first settlers speak like the tribe, but they live in a house, not in a cave any more. */
+const HOUSE: [RegExp, string][] = [[/пещере/g, 'доме'], [/из пещеры/g, 'из дома'], [/пещеру/g, 'дом'], [/пещеры/g, 'дома'], [/пещера/g, 'дом']];
+const indoors = (t: string) => HOUSE.reduce((x, [a, b]) => x.replace(a, b), t.replace(/к пещере/g, 'к дому'));
+const homely = new Map<GameEventDef, GameEventDef>();
+function settled(d: GameEventDef): GameEventDef {
+  if (!/пещер/.test(JSON.stringify(d))) return d; const id = EVENT_MAP[d.id] ?? d; const old = homely.get(id); if (old) return old;
+  const r: GameEventDef = { ...d, text: indoors(d.text), choices: d.choices.map((c) => ({ ...c, label: indoors(c.label), result: indoors(c.result), risk: c.risk ? { ...c.risk, result: indoors(c.risk.result) } : c.risk })) }; homely.set(id, r); return r;
+}
 /** The event as told in a given era: an era variant if there is one, else the base text. */
 export function eventDef(id: string, era: number): GameEventDef {
   const e = EVENT_MAP[id];
   const vs = ALL_VOICE[id];
   if (!e || !vs) return e;
   const key = Object.keys(vs).find((k) => k.includes(String(era)));
-  return key ? withText(e, vs[key]) : e;
+  const d = key ? withText(e, vs[key]) : e;
+  return era === 1 ? settled(d) : d;
 }
 export const VOICE_DATA = { voice: ALL_VOICE };

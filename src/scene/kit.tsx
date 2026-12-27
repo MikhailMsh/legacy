@@ -110,6 +110,7 @@ export function Forest({ era, home }: { era: number; home: Home }) {
     const wheat: Copy[] = [];
     // every home has a face of its own: open fields, or a wall of trees
     if (home === 'plain') {
+      taken.push(...[-4.5, -1.5, 1.5, 4.5].map((x) => ({ x, z: 7, r: 1.5 }))); // the place before the door, where the family stands
       for (let i = 0; i < 9; i++) { const x = -14 + rnd() * 19, z = 7.6 + rnd() * 8; if (taken.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + 0.9)) continue; taken.push({ x, z, r: 0.8 }); put(wild, 'v_bale', { x, z, h: 0.8, y: ground(x, z) - 0.05, rot: rnd() * 6 }); }
       for (let z = 7.1; z < 17; z += 0.5) for (let x = -19; x < 5.6; x += 0.42) { const px = x + (rnd() - 0.5) * 0.22, pz = z + (rnd() - 0.5) * 0.12; if (Math.sin(px * 0.21 + 2) + Math.sin(pz * 0.5) * 0.5 < -0.35 || taken.some((q) => Math.hypot(q.x - px, q.z - pz) < q.r + 0.15)) continue; wheat.push({ x: px, z: pz, y: ground(px, pz) - 0.03, h: 0.5 + rnd() * 0.18, rot: rnd() * 6.28 }); }
     }

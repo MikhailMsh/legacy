@@ -33,6 +33,7 @@ import * as E from './game/engine';
 import { clearSave, loadGame, loadSettings, saveGame, saveSettings, type Settings } from './game/save';
 import { audio } from './audio/audio';
 import { preloadProps } from './scene/models';
+import { preloadPainted } from './scene/textures';
 import { loadPropPack, playEra } from './scene/prop-packs';
 import { hasPack, isLive, loadLive, loadPack } from './scene/live';
 import { LIVE_TWIN } from './game/data/places-live';
@@ -359,7 +360,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ passing: { key, from: g.year, years: E.stepOf(g), ms: PASS_MS[E.stepOf(g)] + (deed ? 1700 : 0), ready: false, deed, say: deed ? DEED_SAY[deed.kind][g.era] : undefined, marks: marksOf(g, next), next } });
     // while the years run: what the house will gain, the moving models of the age, and the save
     const need = [...newlyEarned(g, next).map((d) => d.n), ...(deed ? deedProps(g.era, deed.kind, deed.level) : [])];
-    void Promise.race([Promise.all([preloadProps(need), loadPack(next.era).catch(() => null), loadPropPack(next.era).catch(() => null)]), wait(45000)]).then(() => { const p = get().passing; if (p?.key === key) set({ passing: { ...p, ready: true } }); });
+    void Promise.race([Promise.all([preloadProps(need), loadPropPack(next.era).catch(() => null), ...(next.era ? [preloadPainted()] : [])]), wait(45000)]).then(() => { const p = get().passing; if (p?.key === key) set({ passing: { ...p, ready: true } }); });
   },
   advanceNow: (focus) => {
     const g = get().game; if (!g || !E.canAdvance(g)) return;
@@ -431,5 +432,5 @@ useStore.subscribe((st, was) => {
   const g = st.game; if (!g || (g.era === was.game?.era && g.turnsInEra === was.game?.turnsInEra && g.visit?.era === was.game?.visit?.era)) return;
   playEra(g.visit?.era ?? g.era);
   void loadPropPack(g.era).catch(() => {});
-  if (g.turnsInEra >= 1) void loadPropPack(g.era + 1).catch(() => {});
+  if (g.turnsInEra >= 1) { void loadPropPack(g.era + 1).catch(() => {}); void preloadPainted(); }
 });

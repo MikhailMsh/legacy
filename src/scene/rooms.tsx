@@ -309,7 +309,7 @@ export function EraRoom({ era, pr, out = false }: { era: number; pr: Progress; /
   const R = ROOMS[era] ?? Cave; const home = useStore((s) => s.homePreview ?? s.game?.home);
   return (
     <group>
-      {out ? <Outside era={era} /> : era === 0 ? <Cave pr={pr} /> : <Wear.Provider value={WEAR_OF[era] ?? 1}><R pr={pr} /></Wear.Provider>}
+      {out ? <>{era === 0 && <CaveShell />}<Outside era={era} /></> : era === 0 ? <Cave pr={pr} /> : <Wear.Provider value={WEAR_OF[era] ?? 1}><R pr={pr} /></Wear.Provider>}
       <Forest era={era} home={era === 0 ? undefined : home} />
       {!out && <EarnedDecor era={era} />}
     </group>

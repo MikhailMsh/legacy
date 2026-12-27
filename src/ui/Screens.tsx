@@ -269,6 +269,7 @@ export function Settings() {
         </div>
         <p className="muted small">{{ easy: 'Беды реже, люди живут дольше, ошибки прощаются.', normal: 'Баланс: решения важны, но удача тоже вмешивается.', hard: 'Почти всё решают ваши выборы: удача почти не сглаживает их, жизнь дороже, беды чаще. Дойти до конца можно, но не гарантировано.' }[st.difficulty ?? 'normal']}</p>
         <p className="muted small">«Быстрая» графика отключает тени, отражения и ветер. Подходит для слабых компьютеров.</p>
+        <label className="check"><input type="checkbox" checked={!st.noLot} onChange={(e) => s.updateSettings({ noLot: !e.target.checked })} /> Показывать жребий</label>
         <label className="check"><input type="checkbox" checked={!st.autoNames} onChange={(e) => s.updateSettings({ autoNames: !e.target.checked })} /> Спрашивать имена новорождённых</label>
         <div className="row-end"><button className="btn primary" onClick={back}>Готово</button></div>
       </div>

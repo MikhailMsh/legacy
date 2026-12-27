@@ -108,3 +108,33 @@ export function CaveArt({ shown }: { shown: boolean }) {
   const [x0, x1, y0, y1] = ART;
   return <mesh position={[(x0 + x1) / 2, (y0 + y1) / 2, FACE + 0.015]} material={artMaterial()} visible={shown} receiveShadow><planeGeometry args={[x1 - x0, y1 - y0]} /></mesh>;
 }
+
+/** [model, height, x, bottom, z, turn, stretch x, stretch z]: the boulders that close the cave on the player's side, with a mouth left at the near corner. */
+const LID: [string, number, number, number, number, number, number, number][] = [
+  ['rock_3_q', 5.6, -4.3, -1.2, 4.6, 0.7, 1.15, 0.95], ['rock_3_m', 5.0, -1.5, -1.1, 5.3, 2.4, 1.05, 0.9], ['rock_3_k', 3.4, 0.3, -0.9, 6.0, 4.1, 1.0, 0.9],
+  ['rock_3_r', 5.4, 4.9, -1.2, -4.4, 1.9, 0.9, 1.1], ['rock_3_p', 5.0, 5.3, -1.1, -1.7, 0.4, 0.9, 1.05], ['rock_3_k', 3.5, 6.0, -0.9, 0.2, 5.2, 0.9, 1.0],
+  ['rock_3_r', 5.0, -0.2, 3.0, 1.0, 0.9, 1.75, 1.45], ['rock_3_q', 5.4, -2.6, 3.4, -2.4, 3.6, 1.7, 1.7], ['rock_3_m', 3.9, 2.6, 2.75, 2.7, 0.78, 1.7, 1.5], ['rock_3_p', 4.2, 3.0, 3.0, -1.6, 2.2, 1.5, 1.6], ['rock_3_p', 4.2, -1.8, 3.1, 3.2, 5.0, 1.6, 1.5],
+];
+async function buildLid(): Promise<THREE.BufferGeometry> {
+  const pos: number[] = [], uv: number[] = [], v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], n = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3();
+  for (const [name, h, x, y, z, turn, sx, sz] of LID) {
+    const g = await loadProp(name), s = SIZE[name], k = h / s[1], spin = new THREE.Matrix4().makeRotationY(turn); g.scene.updateMatrixWorld(true);
+    g.scene.traverse((o) => {
+      const m = o as THREE.Mesh; if (!m.isMesh) return; const p = m.geometry.getAttribute('position'), ix = m.geometry.getIndex(), count = ix ? ix.count : p.count;
+      for (let i = 0; i < count; i += 3) {
+        for (let j = 0; j < 3; j++) { const q = v[j].fromBufferAttribute(p, ix ? ix.getX(i + j) : i + j).applyMatrix4(m.matrixWorld); q.set(q.x - s[3] - s[0] / 2, q.y - s[4], q.z - s[5] - s[2] / 2).multiplyScalar(k).applyMatrix4(spin); q.set(q.x * sx + x, q.y + y, q.z * sz + z); }
+        n.crossVectors(a.subVectors(v[1], v[0]), b.subVectors(v[2], v[0])); if (n.lengthSq() < 1e-9) continue;
+        const ax = Math.abs(n.x), ay = Math.abs(n.y), az = Math.abs(n.z);
+        for (const q of v) { pos.push(q.x, q.y, q.z); if (ay > ax && ay > az) uv.push(q.x / TILE, q.z / TILE); else if (ax > az) uv.push(q.z / TILE, q.y / TILE); else uv.push(q.x / TILE, q.y / TILE); }
+      }
+    });
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); return g;
+}
+let lid: Promise<THREE.BufferGeometry> | null = null, lidDone: THREE.BufferGeometry | null = null;
+/** The same cave with its near side closed. */
+export function CaveLid() {
+  const [geo, setGeo] = useState(lidDone); const m = useMemo(stoneMaterial, []);
+  useEffect(() => { let on = true; if (!geo) (lid ??= buildLid().then((g) => (lidDone = g))).then((g) => { if (on) setGeo(g); }).catch(() => { lid = null; }); return () => { on = false; }; }, [geo]);
+  return geo ? <mesh geometry={geo} material={m} castShadow receiveShadow /> : null;
+}

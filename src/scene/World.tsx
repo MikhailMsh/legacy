@@ -40,7 +40,7 @@ const DIST = 30;
 
 function CameraRig({ interactive, place }: { interactive: boolean; place: boolean }) {
   const POLAR_NOW = place ? PLACE_POLAR : POLAR;
-  const out = useStore((s) => s.outside); const zk = place ? 0.92 : out ? 0.76 : 1;
+  const out = useStore((s) => s.outside); const zk = place ? 0.92 : out ? 0.69 : 1;
   const { camera, size } = useThree();
   const controls = useRef<OrbitImpl>(null);
   const base = useRef(0);
@@ -54,7 +54,7 @@ function CameraRig({ interactive, place }: { interactive: boolean; place: boolea
     if (controls.current) { controls.current.minZoom = z * 0.75; controls.current.maxZoom = z * 3; }
   }, [size, camera, zk]);
   useEffect(() => {
-    const y = place ? 2.1 : out ? 1.1 : 1;
+    const y = place ? 2.1 : out ? 1.5 : 1;
     camera.position.set(Math.sin(POLAR_NOW) * Math.sin(AZ0) * DIST, Math.cos(POLAR_NOW) * DIST + y, Math.sin(POLAR_NOW) * Math.cos(AZ0) * DIST);
     controls.current?.target.set(0, y, 0);
     camera.lookAt(0, y, 0);

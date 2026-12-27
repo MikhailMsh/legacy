@@ -76,7 +76,11 @@ class AudioEngine {
     if (cur) { if (m) cur.pause(); else { cur.volume = this.musicVol; void cur.play().catch(() => {}); } }
   }
 
+  /** Music is two megabytes: it waits until the house has arrived, or it would take the road from it. */
+  private open = false;
+  letMusic() { if (this.open) return; this.open = true; if (this.ctx) this.playMusic(this.era); }
   playMusic(era: number) {
+    if (!this.open) return;
     if (era === this.current && this.tracks[era] && !this.tracks[era]!.paused) return;
     const prev = this.tracks[this.current];
     let next = this.tracks[era];

@@ -79,7 +79,7 @@ export default function App() {
     { const e = useStore.getState().game?.era ?? 0; (window as unknown as { __say?: (l: string[]) => void }).__say?.(group(screen) === 'game' ? HOUSE_SAY[e <= 1 ? 0 : e <= 3 ? 1 : 2] : BOOT_SAY); }
     setShut(true); const b = document.getElementById('boot'), t0 = performance.now(); let id = 0, off = false;
     // a busy machine may be late with the picture, so the scenes change only when it truly covers everything
-    const look = () => { if (b && +getComputedStyle(b).opacity < 0.99 && performance.now() - t0 < 4000) { id = requestAnimationFrame(look); return; } id = requestAnimationFrame(() => { void (group(screen) === 'game' ? gameReady() : Promise.resolve()).then(() => { if (off) return; wait.current = useSceneReady.getState().seen; setShown(screen); }); }); };
+    const look = () => { if (b && +getComputedStyle(b).opacity < 0.99 && performance.now() - t0 < 4000) { id = requestAnimationFrame(look); return; } id = requestAnimationFrame(() => { void (group(screen) === 'game' ? gameReady(useStore.getState().game?.era ?? 0) : Promise.resolve()).then(() => { if (off) return; wait.current = useSceneReady.getState().seen; setShown(screen); }); }); };
     // the line under the footsteps: the share of the files, and the last hundredths for the scene itself
     const share = (window as unknown as { __share?: (v: number) => void }).__share, toGame = group(screen) === 'game'; let top = 0; const t1 = performance.now();
     const draw = () => { const k = toGame ? loadShare() * 0.96 : 0.96, soft = Math.min(k, (performance.now() - t1) / 700); top = Math.max(top, soft); share?.(top); }; draw(); const bar = setInterval(draw, 80);

@@ -44,6 +44,7 @@ for (const f of fs.readdirSync('src', { recursive: true })) {
   }
   if (file === 'scene/Outside.tsx') {
     const a = src.indexOf('export const YARDS'), b = src.indexOf('\n];', a); src.slice(a, b).split('\n').slice(1).forEach(mark); src = src.slice(0, a) + src.slice(b + 3);
+    ['Village', 'Ancient', 'Medieval', 'Industrial', 'Modern', 'Future'].forEach((n, e) => { src = cut(src, `function ${n}(`, '\n}\n', e + 1); });
   }
   rest.push(src);
 }

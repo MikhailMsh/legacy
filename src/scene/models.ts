@@ -6,25 +6,22 @@ import { toCreasedNormals } from 'three/examples/jsm/utils/BufferGeometryUtils.j
 import { clone as skeletonClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { Character } from '../game/types';
 import { isLive, loadAnyLive } from './live';
-import { isPacked, playing, propBytes } from './prop-packs';
+import { personBytes, playing, propBytes } from './prop-packs';
 import { DYES, dress, gearFor, gearKey, type Gear } from './gear';
 
 export type ModelName = 'barbarian' | 'rogue' | 'rogue_hooded' | 'mage' | 'knight' | 'barbarian2' | 'rogue2' | 'rogue_hooded2' | 'mage2' | 'knight2' | 'ranger';
 /** Adventurers 2.0 (light rig, no clips of its own) — animated with the 1.0 clips, which drive the same bone names. */
 export const V2: ModelName[] = ['barbarian2', 'rogue2', 'rogue_hooded2', 'mage2', 'knight2', 'ranger'];
 export const ALL_MODELS: ModelName[] = ['barbarian', 'rogue', 'rogue_hooded', 'mage', 'knight', ...V2];
-const MODEL_URLS = import.meta.glob('../assets/models/*.glb', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const urlFor = (n: ModelName) => Object.entries(MODEL_URLS).find(([k]) => k.endsWith(`/${n}.glb`))?.[1] ?? `${import.meta.env.BASE_URL}models/${n}.glb`;
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const cache = new Map<ModelName, Promise<GLTF>>();
 export function loadModel(name: ModelName): Promise<GLTF> {
-  if (!cache.has(name)) cache.set(name, loader.loadAsync(urlFor(name)));
+  if (!cache.has(name)) { const p = personBytes(name).then((b) => loader.parseAsync(b, '')); cache.set(name, p); p.catch(() => cache.delete(name)); }
   return cache.get(name)!;
 }
 /** KayKit Character Animations 1.1 (CC0): one file of clips for every hero, matched by bone name. */
-const ANIM_URL = Object.entries(MODEL_URLS).find(([k]) => k.endsWith('/anims.glb'))![1];
 let animFile: Promise<GLTF> | null = null;
-const loadAnims = () => (animFile ??= loader.loadAsync(ANIM_URL));
+const loadAnims = () => (animFile ??= personBytes('anims').then((b) => loader.parseAsync(b, '')));
 const clipCache = new Map<ModelName, Promise<THREE.AnimationClip[]>>();
 export function clipsFor(name: ModelName): Promise<THREE.AnimationClip[]> {
   if (!clipCache.has(name)) clipCache.set(name, Promise.all([loadModel(name), loadAnims()]).then(([g, anims]) => {
@@ -282,7 +279,7 @@ export function loadProp(name: string): Promise<GLTF> {
   propAge.set(name, playing);
   if (!propCache.has(name)) {
     const url = PROP_BY_NAME.get(name);
-    const file = isPacked(name) ? propBytes(name).then((b) => loader.parseAsync(b, '')) : url ? loader.loadAsync(url) : Promise.reject(new Error('no prop ' + name));
+    const file = url === undefined ? Promise.reject(new Error('no prop ' + name)) : propBytes(name).then((b) => loader.parseAsync(b, ''));
     propCache.set(name, file.then(async (g) => {
       const jobs: Promise<void>[] = [];
       g.scene.traverse((o) => {
@@ -295,7 +292,7 @@ export function loadProp(name: string): Promise<GLTF> {
       propDone.set(name, g);
       return g;
     }));
-    propCache.get(name)!.catch(() => { if (import.meta.env.DEV) console.warn('prop', name); if (isPacked(name)) propCache.delete(name); });
+    propCache.get(name)!.catch(() => { if (import.meta.env.DEV) console.warn('prop', name); propCache.delete(name); });
     return propCache.get(name) ?? Promise.reject(new Error('no prop ' + name));
   }
   return propCache.get(name)!;

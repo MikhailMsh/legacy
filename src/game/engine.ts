@@ -683,7 +683,10 @@ const singles = (s: GameState) => living(s).filter((c) => c.blood && !(c.spouseI
 /** Told once, a story comes back much more rarely. */
 const fresh = (s: GameState, e: GameEventDef) => 1 / (1 + 3 * (s.timesSeen?.[e.id] ?? 0));
 function noteEvent(s: GameState, id: string) { s.seenEvents.push(id); (s.eventLast ??= {})[id] = s.turn; (s.timesSeen ??= {})[id] = (s.timesSeen[id] ?? 0) + 1; }
+/** Stories whose very matter does not exist yet in the first ages: nobody divides land in a cave. */
+const SINCE: Record<string, number> = { q_land: 1, oath_call: 2 };
 function eventEligible(s: GameState, e: GameEventDef): boolean {
+  if (s.era < (SINCE[e.id] ?? 0)) return false;
   if (e.eras && !e.eras.includes(s.era)) return false;
   if (e.once && s.seenEvents.includes(e.id)) return false;
   if (e.cond && !e.cond(s)) return false;
@@ -749,7 +752,7 @@ function pickWill(s: GameState, old: Character | undefined) {
 /** Out of the cave: the family picks the land it will live on for ever. */
 function askHome(s: GameState) { if (s.era > 0 && !s.home && !s.queue.some((q) => q.kind === 'event' && q.eventId === 'settle')) s.queue.push({ kind: 'event', eventId: 'settle' }); }
 /** Each age asks once for a law; which three are offered is a matter of chance. */
-function askLaw(s: GameState) { if ((s.laws ?? []).some((x) => x.startsWith(`${s.era}:`)) || s.queue.some((q) => q.kind === 'event' && q.eventId.startsWith('law_'))) return; s.queue.push({ kind: 'event', eventId: `law_${s.era}_${randInt(s, 0, LAW_TRIOS - 1)}` }); }
+function askLaw(s: GameState) { if (living(s).length < 3 || (s.laws ?? []).some((x) => x.startsWith(`${s.era}:`)) || s.queue.some((q) => q.kind === 'event' && q.eventId.startsWith('law_'))) return; s.queue.push({ kind: 'event', eventId: `law_${s.era}_${randInt(s, 0, LAW_TRIOS - 1)}` }); }
 /** Nearly every second decade has a character of its own; the player sees it before choosing what to do. */
 function signTick(s: GameState) {
   if (s.sign) s.signLast = s.sign; s.sign = undefined; if (s.turn < 4 || rand(s) > 0.48) return;

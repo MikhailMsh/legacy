@@ -33,14 +33,6 @@ const digits = (): Map<string, HTMLElement> => {
 export function Keys() {
   useEffect(() => {
     let walking = false, ate = false; // walking: the light stands on a button because of the arrows or Tab, not after a click
-    const app = document.querySelector('.app')!;
-    // small numbers on the buttons: only where there is a real keyboard
-    const label = () => {
-      const now = digits(); for (const b of document.querySelectorAll('[data-key]')) if (now.get(b.getAttribute('data-key')!) !== b) b.removeAttribute('data-key');
-      for (const [k, b] of now) if (b.getAttribute('data-key') !== k) b.setAttribute('data-key', k);
-    };
-    let due = 0; const watch = new MutationObserver(() => { if (!due) due = window.setTimeout(() => { due = 0; label(); }, 120); }); watch.observe(app, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] }); label();
-
     const press = (b: HTMLElement | null | undefined) => { if (!b) return false; b.click(); return true; };
     const go = (w: HTMLElement, by: number) => {
       const all = live(w.querySelectorAll('button, [role="button"], input[type="range"], input[type="checkbox"]')).filter((b) => !b.matches('.x, .gifts-x')); if (!all.length) return;
@@ -96,7 +88,7 @@ export function Keys() {
     const up = (e: KeyboardEvent) => { if (ate && (e.code === 'Space' || e.code === 'Enter')) { e.preventDefault(); ate = false; } };
     const click = () => { walking = false; };
     window.addEventListener('keydown', down); window.addEventListener('keyup', up, true); window.addEventListener('pointerdown', click);
-    return () => { watch.disconnect(); clearTimeout(due); window.removeEventListener('keydown', down); window.removeEventListener('keyup', up, true); window.removeEventListener('pointerdown', click); };
+    return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up, true); window.removeEventListener('pointerdown', click); };
   }, []);
   return null;
 }

@@ -18,20 +18,29 @@ const codeLast = () => ({ name: 'code-last', closeBundle() { const f = 'dist-sin
 
 /** Models of the later ages (src/assets/era-props.json) stay out of the code: each age has its file in public/pack. */
 const MENU_TEX = /^(grass|dirt|flame)/; // pictures the menu itself needs
+const CAVE_TEX = /^(rock|caveart|totem)\./; // pictures of the cave travel with the first age, all the others in a file of their own
 const eraProps = () => {
+  const pictures = (want: (f: string) => boolean) => Object.fromEntries(fs.readdirSync('src/assets/tex').filter((f) => !MENU_TEX.test(f) && want(f)).map((f) => ['tex:' + f.replace(/\.\w+$/, ''), `data:image/${f.endsWith('jpg') ? 'jpeg' : f.split('.').pop()};base64,${fs.readFileSync('src/assets/tex/' + f).toString('base64')}`]));
+  const write = (name: string, key: string, o: object) => { const file = `public/pack/${name}.js`, text = `(window.__legacyProps||(window.__legacyProps={}))[${key}]=${JSON.stringify(o)};`; if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text); };
   const map = JSON.parse(fs.readFileSync('src/assets/era-props.json', 'utf8')) as Record<string, number[]>;
   return {
     name: 'era-props', enforce: 'pre' as const,
+    // every browser that can run the game reads woff2: the second copy of each font only made the page heavier
+    transform: (code: string, id: string) => (/@fontsource.*\.css/.test(id) ? code.replace(/,\s*url\([^)]*\.woff\)\s*format\(['"]woff['"]\)/g, '') : null),
     buildStart() {
       fs.mkdirSync('public/pack', { recursive: true });
       for (let e = 0; e < 7; e++) {
         const o = Object.fromEntries(Object.entries(map).filter(([, l]) => l.includes(e)).map(([n]) => [n, fs.readFileSync(`src/assets/props/${n}.glb`).toString('base64')]));
-        if (e === 0) for (const f of fs.readdirSync('src/assets/tex')) if (!MENU_TEX.test(f)) o['tex:' + f.replace(/\.\w+$/, '')] = `data:image/${f.endsWith('jpg') ? 'jpeg' : f.split('.').pop()};base64,${fs.readFileSync('src/assets/tex/' + f).toString('base64')}`;
-        const file = `public/pack/props${e}.js`, text = `(window.__legacyProps||(window.__legacyProps={}))[${e}]=${JSON.stringify(o)};`;
-        if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== text) fs.writeFileSync(file, text);
+        if (e === 0) Object.assign(o, pictures((f) => CAVE_TEX.test(f)));
+        write(`props${e}`, String(e), o);
       }
+      // the people with their movements, and the things every age may ask for: the page itself carries only the code, so the menu is there first
+      const b64 = (f: string) => fs.readFileSync(f).toString('base64'), glbs = (d: string) => fs.readdirSync(d).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4));
+      write('people', '"people"', Object.fromEntries(glbs('src/assets/models').map((n) => [n, b64(`src/assets/models/${n}.glb`)])));
+      write('common', '"common"', Object.fromEntries(glbs('src/assets/props').filter((n) => !(n in map)).map((n) => [n, b64(`src/assets/props/${n}.glb`)])));
+      write('pictures', '"tex"', pictures((f) => !CAVE_TEX.test(f)));
     },
-    load(id: string) { const x = /\/assets\/tex\/([^/?]+)\?/.exec(id)?.[1]; if (x && !MENU_TEX.test(x)) return 'export default ""'; const n = /\/assets\/props\/([^/]+)\.glb\?/.exec(id)?.[1]; return n && n in map ? 'export default ""' : null; },
+    load(id: string) { const x = /\/assets\/tex\/([^/?]+)\?/.exec(id)?.[1]; if (x && !MENU_TEX.test(x)) return 'export default ""'; return /\/assets\/(props|models)\/[^/]+\.glb\?/.test(id) ? 'export default ""' : null; },
   };
 };
 

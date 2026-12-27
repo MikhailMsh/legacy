@@ -4,18 +4,23 @@ import ERA_PROPS from '../assets/era-props.json';
 
 const MAP = ERA_PROPS as Record<string, number[]>;
 type Pack = Record<string, string>;
-const packs = new Map<number, Promise<Pack>>(), here = new Map<number, Pack>();
-export const isPacked = (name: string) => name in MAP;
+type Key = number | 'tex' | 'people' | 'common';
+const FILE: Record<string, string> = { tex: 'pictures', people: 'people', common: 'common' };
+const packs = new Map<Key, Promise<Pack>>(), here = new Map<Key, Pack>();
 export let playing = 0; // the age on the stage: a model shared by several ages is taken from its file
 export const playEra = (era: number) => { playing = era; };
 
-export function loadPropPack(era: number): Promise<void> {
-  if (era < 0 || era > 6) return Promise.resolve();
+export const loadPropPack = (era: number): Promise<void> => (era < 0 || era > 6 ? Promise.resolve() : load(era));
+/** All painted pictures but those of the cave. */
+export const loadPictures = () => load('tex');
+/** What the menu shows, and every age after it. */
+export const loadPeople = () => load('people'), loadCommon = () => load('common');
+function load(era: Key): Promise<void> {
   let p = packs.get(era);
   if (!p) {
     p = new Promise<Pack>((ok, no) => {
-      const el = document.createElement('script'); el.src = `${import.meta.env.BASE_URL}pack/props${era}.js`; el.async = true;
-      el.onload = () => { const all = (window as unknown as { __legacyProps?: Record<number, Pack> }).__legacyProps; const got = all?.[era]; el.remove(); if (got) { delete all![era]; here.set(era, got); ok(got); } else no(new Error('empty pack')); };
+      const el = document.createElement('script'); el.src = `${import.meta.env.BASE_URL}pack/${FILE[era] ?? 'props' + era}.js`; el.async = true; if (typeof era === 'number' || era === 'tex') el.setAttribute('fetchpriority', 'low');
+      el.onload = () => { const all = (window as unknown as { __legacyProps?: Record<Key, Pack> }).__legacyProps; const got = all?.[era]; el.remove(); if (got) { delete all![era]; here.set(era, got); ok(got); } else no(new Error('empty pack')); };
       el.onerror = () => { el.remove(); no(new Error('no pack')); };
       document.head.appendChild(el);
     });
@@ -26,18 +31,23 @@ export function loadPropPack(era: number): Promise<void> {
 }
 /** Drop the text of past ages' files; loadPropPack reads them again when asked. The next age stays. */
 export function releasePropPacks(era: number) {
-  for (const e of here.keys()) if (e !== era && e !== era + 1) { here.delete(e); packs.delete(e); }
+  for (const e of here.keys()) if (typeof e === 'number' && e !== era && e !== era + 1) { here.delete(e); packs.delete(e); }
 }
-/** A painted picture of walls, floors and ground: all of them travel with the first file. */
+/** A painted picture of walls, floors and ground: those of the cave travel with the first age, the others apart. */
+const CAVE = ['rock', 'caveart', 'totem'];
 export const TEX = 'tex:';
 export async function texUrl(name: string): Promise<string> {
-  await loadPropPack(0); const d = here.get(0)?.[TEX + name]; if (!d) throw new Error('no picture ' + name); return d;
+  const k: Key = CAVE.includes(name) ? 0 : 'tex'; await load(k); const d = here.get(k)?.[TEX + name]; if (!d) throw new Error('no picture ' + name); return d;
 }
 /** The bytes of a model from a file already read, or from the first of its ages. */
 export async function propBytes(name: string): Promise<ArrayBuffer> {
-  const eras = MAP[name]; const era = eras.find((e) => here.has(e)) ?? (eras.includes(playing) ? playing : eras[0]);
+  const eras = MAP[name]; const era: Key | undefined = !eras ? 'common' : eras.find((e) => here.has(e)) ?? (eras.includes(playing) ? playing : eras[0]);
   if (era === undefined) throw new Error('unused prop ' + name);
-  await loadPropPack(era);
-  const b64 = here.get(era)?.[name]; if (!b64) throw new Error('no prop ' + name);
+  return bytes(era, name);
+}
+/** A person, or the file with all their movements. */
+export const personBytes = (name: string) => bytes('people', name);
+async function bytes(k: Key, name: string): Promise<ArrayBuffer> {
+  await load(k); const b64 = here.get(k)?.[name]; if (!b64) throw new Error('no model ' + name);
   return Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer;
 }

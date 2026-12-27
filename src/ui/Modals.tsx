@@ -27,12 +27,13 @@ export function TraitList({ ids }: { ids: string[] }) {
 }
 
 /** The line of luck: green is luck, red is trouble, each as long as its chance. */
-function Lot({ p, at, ok }: { p: number; at: number; ok: boolean }) {
+function Lot({ p, at, ok, quick }: { p: number; at: number; ok: boolean; quick: boolean }) {
   const pin = useRef<HTMLElement>(null), [done, setDone] = useState(false);
   useEffect(() => {
     const x = (v: number) => `${v * 100}%`; pin.current?.animate([{ left: x(0.02), easing: 'ease-in-out' }, { left: x(0.98), offset: 0.3, easing: 'ease-in-out' }, { left: x(0.06), offset: 0.58, easing: 'ease-in-out' }, { left: x(at < 0.5 ? 0.9 : 0.96), offset: 0.78, easing: 'cubic-bezier(.3,0,.2,1)' }, { left: x(at) }], { duration: 1700, fill: 'forwards' });
     const id = setTimeout(() => setDone(true), 1740); return () => clearTimeout(id);
   }, [at]);
+  useEffect(() => { const u = pin.current; if (!quick || !u) return; const from = getComputedStyle(u).left; u.getAnimations().forEach((a) => a.cancel()); u.animate([{ left: from, easing: 'ease-out' }, { left: `${at * 100}%` }], { duration: 160, fill: 'forwards' }); setDone(true); }, [quick, at]);
   return <span className={'lot' + (done ? (ok ? ' won' : ' lost') : '')}><span className="lot-line"><i style={{ width: `${(1 - p) * 100}%` }} /><u ref={pin} /></span><b>{done ? (ok ? 'Повезло!' : 'Не повезло') : 'Жребий брошен…'}</b></span>;
 }
 function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event' }> }) {
@@ -52,14 +53,21 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
   useEffect(() => () => { clearTimeout(timer.current); useStore.setState({ statHint: null }); }, [p.eventId]);
   const settle = (i: number) => { clearTimeout(timer.current); useStore.setState({ homePreview: null, statHint: null }); apply((s) => E.resolveEvent(s, i)); };
   const choose = (i: number) => {
-    if (busy.current) return; // a second press neither stops the lot nor hurries it: the throw belongs to fate alone
+    if (busy.current) return;
     const ch = def.choices[i]; if (!ch || !E.choiceAvailable(g, ch, E.relaxed(g, def)).ok) return; busy.current = true;
     const luck = ch.risk ? E.resolveEvent(g, i).lastResult?.luck : undefined, q = ch.risk ? E.riskP(g, ch) : 0;
-    if (luck === undefined || q <= 0.01 || matchMedia('(prefers-reduced-motion: reduce)').matches) { audio.sfx('choice'); settle(i); return; }
+    if (luck === undefined || q <= 0.01 || useStore.getState().settings.noLot || matchMedia('(prefers-reduced-motion: reduce)').matches) { audio.sfx('choice'); settle(i); return; }
     // the left part of the line is luck, the right one is trouble; the lot never stops on the very border
     const w = 1 - q, r = 0.18 + 0.64 * Math.random(); setLot({ i, p: q, ok: luck, at: luck ? w * r : w + q * r }); audio.sfx('dare');
-    timer.current = window.setTimeout(() => { audio.sfx(luck ? 'good' : 'bad'); timer.current = window.setTimeout(() => settle(i), 850); }, 1750);
+    timer.current = window.setTimeout(() => shown(i, luck, 850), 1750);
   };
+  const told = useRef(false), shown = (i: number, luck: boolean, ms: number) => { told.current = true; audio.sfx(luck ? 'good' : 'bad'); timer.current = window.setTimeout(() => settle(i), ms); };
+  // any press hurries the lot: the pin slides at once to the place fate has already chosen, and one more press closes the card
+  const [quick, setQuick] = useState(false);
+  useEffect(() => {
+    if (!lot) return; const hurry = (e: Event) => { if ((e as KeyboardEvent).repeat) return; clearTimeout(timer.current); if (told.current) { settle(lot.i); return; } setQuick(true); shown(lot.i, lot.ok, 650); };
+    window.addEventListener('pointerdown', hurry); window.addEventListener('keydown', hurry); return () => { window.removeEventListener('pointerdown', hurry); window.removeEventListener('keydown', hurry); };
+  }, [lot]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className={'modal event-modal' + (def.crisis ? ' crisis' : '') + (lot ? ' drawing' : '')} role="dialog" aria-label={def.title}>
       <YearsLine g={g} />
@@ -78,13 +86,12 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
           const av = E.choiceAvailable(g, ch, E.relaxed(g, def));
           return (
             <button key={i} className={'choice' + (lot ? (lot.i === i ? ' picked' : ' passed') : '')} disabled={!av.ok} style={{ animationDelay: `${0.12 + i * 0.06}s` }} onPointerEnter={() => show(ch)} onPointerLeave={() => show(null)} onFocus={() => show(ch)} onBlur={() => show(null)} onClick={() => choose(i)}>
-              <i className="choice-n">{i + 1}</i>
               <span className="choice-label">{E.fillText(g, ch.label, p.actorId, p.heirloom)}</span>
               <span className="hints">
                 {!av.ok && <em className="hint bad">{av.why}</em>}
                 {E.effectHints(ch, g).map((h, j) => <em key={j} className={'hint ' + (h.good ? 'good' : 'bad')}>{h.text}</em>)}
               </span>
-              {lot?.i === i && <Lot p={lot.p} at={lot.at} ok={lot.ok} />}
+              {lot?.i === i && <Lot p={lot.p} at={lot.at} ok={lot.ok} quick={quick} />}
             </button>
           );
         })}

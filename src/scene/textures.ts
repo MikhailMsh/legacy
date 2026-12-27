@@ -241,6 +241,9 @@ export function loadImage(name: string): Promise<HTMLImageElement> {
   return p;
 }
 
+/** Every painted picture, read and unpacked: a later age must find them ready, for copies of materials are made at once. */
+export const preloadPainted = () => Promise.all(Object.keys(PAINTED).map((n) => loadImage(n).catch(() => null)));
+
 const cache = new Map<string, THREE.Texture>();
 const sources = new Map<string, THREE.Texture>();
 function setup(t: THREE.Texture, aniso: number) { t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = aniso; }
