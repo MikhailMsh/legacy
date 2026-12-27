@@ -40,7 +40,7 @@ const DIST = 30;
 
 function CameraRig({ interactive, place }: { interactive: boolean; place: boolean }) {
   const POLAR_NOW = place ? PLACE_POLAR : POLAR;
-  const zk = place ? 0.92 : 1;
+  const out = useStore((s) => s.outside); const zk = place ? 0.92 : out ? 0.76 : 1;
   const { camera, size } = useThree();
   const controls = useRef<OrbitImpl>(null);
   const base = useRef(0);
@@ -54,11 +54,11 @@ function CameraRig({ interactive, place }: { interactive: boolean; place: boolea
     if (controls.current) { controls.current.minZoom = z * 0.75; controls.current.maxZoom = z * 3; }
   }, [size, camera, zk]);
   useEffect(() => {
-    const y = place ? 2.1 : 1;
+    const y = place ? 2.1 : out ? 1.1 : 1;
     camera.position.set(Math.sin(POLAR_NOW) * Math.sin(AZ0) * DIST, Math.cos(POLAR_NOW) * DIST + y, Math.sin(POLAR_NOW) * Math.cos(AZ0) * DIST);
     controls.current?.target.set(0, y, 0);
     camera.lookAt(0, y, 0);
-  }, [camera, POLAR_NOW, place]);
+  }, [camera, POLAR_NOW, place, out]);
   const keys = useRef(new Set<string>());
   useEffect(() => {
     const d = (e: KeyboardEvent) => { if ((e.target as HTMLElement)?.tagName !== 'INPUT') keys.current.add(e.code); };
@@ -134,7 +134,7 @@ function PlaceLights({ era, land, weather, level }: { era: number; land: number;
 /** The colour of the distance in every age; the page behind the picture has it too. */
 const MIST = ['#aab39d', '#bcc39a', '#d6c9a2', '#aebfae', '#aaa69f', '#b4c6cf', '#9fb4c9'];
 function Lights({ era, level, dark }: { era: number; level: Level; dark: boolean }) {
-  const L0 = ERA_LIGHT[era];
+  const south = useStore((s) => era < 2 && !!s.game?.flags.south), L0 = south ? { ...ERA_LIGHT[era], sun: '#ffd08a', sunI: 3.1, ground: '#8a6a40', h: 12 } : ERA_LIGHT[era];
   const L1 = dark ? { ...L0, hemi: 0.6, amb: 0.18, sunI: 0.8 } : L0;
   // without bloom and shadows the scene reads darker: lift the fill light so walls and floors keep their colour
   const sun = useRef<THREE.DirectionalLight>(null);
@@ -145,7 +145,7 @@ function Lights({ era, level, dark }: { era: number; level: Level; dark: boolean
   });
   // mist stands in a ring at the edges of the land, so the world has no visible end
   const scene = useThree((s) => s.scene);
-  useEffect(() => { const c = new THREE.Color(MIST[era]); if (dark) c.multiplyScalar(0.55); const f = new THREE.Fog(c, -14, 25); scene.fog = f; return () => { if (scene.fog === f) scene.fog = null; }; }, [scene, era, dark]);
+  useEffect(() => { const c = new THREE.Color(south ? '#d9c796' : MIST[era]); if (dark) c.multiplyScalar(0.55); const f = new THREE.Fog(c, -14, 25); scene.fog = f; return () => { if (scene.fog === f) scene.fog = null; }; }, [scene, era, dark, south]);
   const L = level.shadows ? L1 : { ...L1, hemi: L1.hemi * 1.25, amb: L1.amb + (dark ? 0.06 : 0.3), sunI: L1.sunI * 0.85 };
   // a soft studio stands round the world unseen: metal, glass and polish have something to reflect
   const gl = useThree((s) => s.gl), shine = level.shadows;
@@ -237,6 +237,7 @@ function Diorama({ interactive }: { interactive: boolean }) {
     },
   }), [hovered, interactive, game, setFocus, showToast]);
 
+  const out = useStore((s) => s.outside);
   const shelfItems = useMemo(() => (game ? relics(game) : []), [game]);
   const chars = game ? Object.values(game.characters).filter((c) => c.status === 'alive') : [];
   useEffect(() => () => { for (const c of chars) releaseSpots(c.id); }, [shown]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -245,7 +246,7 @@ function Diorama({ interactive }: { interactive: boolean }) {
     <StationCtx.Provider value={api}>
       <group ref={roomRef}>
         {place && <PlaceScene key={shown} />}
-        {!place && <EraRoom key={shown} era={shown} pr={{
+        {!place && <EraRoom key={shown} era={shown} out={out} pr={{
           fire: game ? hasFire(game) : true,
           grown: game ? (game.inventions ?? []).filter((x) => x.era === game.era).length + (game.house?.[game.era] ?? 0) + Math.floor(game.turnsInEra / 4) : 99,
           turn: game?.turn ?? 9,
@@ -253,14 +254,14 @@ function Diorama({ interactive }: { interactive: boolean }) {
           kids: game ? livingBlood(game).length > 1 : true,
           did: game && game.era === 0 && game.phase !== 'setup' ? { craft: !!game.flags.did_craft, lore: !!game.flags.lore, community: !!game.flags.community } : { craft: true, lore: true, community: true },
         }} />}
-        {game && !place && <FamilyShelf key={'h' + shown} items={shelfItems} onPick={(it) => interactive && setRelic({ kind: it.kind, id: it.id })} />}
+        {game && !place && !out && <FamilyShelf key={'h' + shown} items={shelfItems} onPick={(it) => interactive && setRelic({ kind: it.kind, id: it.id })} />}
       </group>
-      {game && !leaving && !place && chars.slice(0, 18).map((c) => (
+      {game && !leaving && !place && !out && chars.slice(0, 18).map((c) => (
         <CharacterModel key={c.id} c={c} age={ageOf(game, c)} era={roomEra} focus={game.focus} isHead={c.id === game.headId}
           selected={c.id === selectedId} onPick={(id) => interactive && select(id)} />
       ))}
-      {game && !place && !leaving && <DeedScene />}
-      {game && !place && interactive && !leaving && <StationLabel era={shown} focus={game.focus} hovered={hovered} />}
+      {game && !place && !leaving && !out && <DeedScene />}
+      {game && !place && interactive && !leaving && !out && <StationLabel era={shown} focus={game.focus} hovered={hovered} />}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -2.7, 0]} onClick={() => interactive && select(null)} visible={false}><planeGeometry args={[80, 80]} /></mesh>
     </StationCtx.Provider>
   );

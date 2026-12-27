@@ -5,6 +5,7 @@ import { softRoad } from './look';
 import { Smoke } from './Flame';
 import { mat } from './textures';
 import { loadProp } from './models';
+import { useStore } from '../store';
 import { Wear, wornBox, wornMat } from './worn';
 import { Copies, mulberry, reach, SIZE, type Copy } from './instanced';
 
@@ -64,12 +65,18 @@ export const AROUND: Around[] = [
   { ground: '#86a860', road: 'asphalt', trees: [T('tree_1_b', 3.8, 2), T('tree_1_a', 3.8, 2), T('tree_1_b', 3.6)], low: [T('bush_1_a', 0.7, 3), T('bush', 0.7, 2), T('v_flowers', 0.45, 2)], count: 22, town: [['building_C_withoutBase', 6.4], ['building_G_withoutBase', 7.4], ['building_A_withoutBase', 5.8], ['building_E_withoutBase', 7], ['building_H_withoutBase', 7], ['building_F_withoutBase', 5.8]], yard: [['streetlight', 3.2, 6.1, 3.0, -1.57], ['car_sedan', 1.2, 8.25, -2.2], ['v_bicycle', 1.05, 6.0, -1.6, 1.57], ['firehydrant', 0.65, 6.1, -4.4], ['v_busstop', 2.3, 10.7, -5.4, -1.57]] },
   { ground: '#b4c8d4', trees: [T('tree_1_b', 3.6, 3), T('tree_1_a', 3.8, 2)], low: [T('v_planter', 0.6, 2), T('bush_1_a', 0.7, 2), T('lights', 1.2)], count: 16, town: [['basemodule_E', 3.2], ['windturbine_tall', 7.5], ['basemodule_B', 2.8], ['v_telescope', 3.6], ['structure_tall', 3.6], ['basemodule_garage', 2.8], ['windturbine_low', 5]], yard: [['solarpanel', 1.2, 10.5, -4.4, -0.8], ['spacetruck', 1.5, 8.4, -2.0], ['v_rocket', 5.5, 11.2, 1.8], ['landingpad_large', 0.4, 11.2, 1.8]] },
 ];
+/** The family went south: dry sand, thin trees and bones instead of the cold wood. */
+export const SOUTH: Partial<Around> = {
+  ground: '#c6b07a', trees: [T('tree_3_a', 3.6, 2), T('tree_3_c', 3.4, 2), T('tree_single_B', 3.2, 2)], low: [T('bush_3_a', 0.6, 2), T('grass_1_c', 0.45, 3), T('rock_1_a', 0.45, 2), T('rock_3_c', 0.8), T('bone_B', 0.3)], count: 30,
+};
+const CAMEL: Around['yard'][0] = ['v_camel', 2.1, 9.5, -7.5, -0.8];
 const ROAD_X = ROAD_AT, ROAD_W = 2.3;
 /** Ground tiles, a straight road past the door, woods that never reach into the house, a town on the horizon. */
 const WHEAT = new THREE.MeshStandardMaterial({ color: '#e2b04a', roughness: 0.9, side: THREE.DoubleSide });
 export function Forest({ era, home }: { era: number; home: Home }) {
   const river = home === 'river';
-  const A = AROUND[era];
+  const south = useStore((s) => era < 2 && !!s.game?.flags.south);
+  const A = useMemo(() => (south ? { ...AROUND[era], ...SOUTH, yard: era === 0 ? [CAMEL] : AROUND[era].yard } : AROUND[era]), [era, south]);
   const ground = useMemo(() => houseLand(era, home), [era, home]);
   const set = useMemo(() => {
     const rnd = mulberry(1000 + era);
@@ -124,7 +131,7 @@ export function Forest({ era, home }: { era: number; home: Home }) {
   const bank = RIVER.z(ROAD_X);
   return (
     <group>
-      <Land color={A.ground} height={ground} sky={era === 6 ? '#bfe4ff' : '#a9cdf0'} snow={era === 0 || era === 6} dry={era === 2} water={river} />
+      <Land color={A.ground} height={ground} sky={era === 6 ? '#bfe4ff' : '#a9cdf0'} snow={(era === 0 && !south) || era === 6} dry={era === 2 || south} water={river} />
       <Copies name="grass_2_d" at={set.grass} />
       <Copies name="grass_2_d" at={set.wheat} skin={WHEAT} />
       {A.road && river && <group position={[ROAD_X, 0, bank]}>

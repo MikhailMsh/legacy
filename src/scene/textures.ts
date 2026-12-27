@@ -229,12 +229,17 @@ const P: Record<string, Painter> = {
 const images = new Map<string, Promise<HTMLImageElement>>();
 const ready = new Map<string, HTMLImageElement>();
 const imgLoader = new THREE.ImageLoader();
+let onWay = 0;
+/** How many pictures are still on their way. */
+export const picturesOnWay = () => onWay;
 export function loadImage(name: string): Promise<HTMLImageElement> {
-  if (!images.has(name)) images.set(name, (PAINTED[name] ? Promise.resolve(PAINTED[name]) : texUrl(name)).then((u) => imgLoader.loadAsync(u)).then((i) => { ready.set(name, i); return i; }));
-  return images.get(name)!;
+  let p = images.get(name);
+  if (!p) {
+    onWay++; p = (PAINTED[name] ? Promise.resolve(PAINTED[name]) : texUrl(name)).then((u) => imgLoader.loadAsync(u)).then((i) => { ready.set(name, i); return i; });
+    images.set(name, p); p.then(() => { onWay--; }, () => { onWay--; images.delete(name); }); // a lost picture is asked for again
+  }
+  return p;
 }
-/** Every wall, floor and ground picture, loaded before the menu opens. */
-export function preloadPainted() { return Promise.all(Object.keys(PAINTED).map((n) => loadImage(n).catch(() => null))); }
 
 const cache = new Map<string, THREE.Texture>();
 const sources = new Map<string, THREE.Texture>();

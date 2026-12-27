@@ -109,6 +109,11 @@ interface Store {
   /** how much of the loading is really done, 0..1 */
   veilP: number;
   veilHome: boolean;
+  /** the family is moving to another land: 1 — setting out, 2 — the land has changed */
+  veilMove: 0 | 1 | 2;
+  /** the player looks at the house from the street; `hush` — the soft cover while the scenes change */
+  outside: boolean; hush: boolean;
+  lookOutside: (on: boolean) => void;
   dive: number;
   goHome: () => void;
   setSpot: (id: string | null) => void;
@@ -229,6 +234,14 @@ export const useStore = create<Store>((set, get) => ({
   },
   veil: false,
   veilHome: false,
+  veilMove: 0,
+  outside: false,
+  hush: false,
+  lookOutside: (on) => {
+    const s = get(); if (s.hush || s.outside === on || !s.game || (on && (s.game.visit || s.trip || s.passing || s.overlay || s.story))) return;
+    audio.sfx(on ? 'depart' : 'home'); set({ hush: true, inv: false, shop: false, shelf: false, relic: null, selectedId: null, chat: null });
+    setTimeout(() => { set({ outside: on }); setTimeout(() => set({ hush: false }), 550); }, 420);
+  },
   veilP: 0,
   dive: 0,
   goHome: () => {
@@ -261,14 +274,20 @@ export const useStore = create<Store>((set, get) => ({
     set({ game: g, draft: null, screen: 'game', overlay: null, selectedId: null, hasSave: true });
   },
   continueGame: () => {
+    set({ outside: false, hush: false });
     const g = loadGame(); if (!g) return;
     audio.sfx('chime');
     set({ game: g, screen: 'game', overlay: null, selectedId: null, losses: [] });
   },
   apply: (fn, sound) => {
-    const g = get().game; if (!g || get().passing) return;
+    const g = get().game; if (!g || get().passing || get().veilMove === 1) return;
     const next = fn(g);
     if (next === g) return;
+    // the family moves south: the land changes behind the veil, and the story waits until it lifts
+    if (next.flags.south && !g.flags.south && !get().veilMove) {
+      set({ veil: true, veilMove: 1, veilP: 1 }); audio.sfx('depart');
+      setTimeout(() => { set({ veilMove: 2 }); get().apply(() => next, sound); setTimeout(() => set({ veil: false, veilMove: 0 }), 2600); }, 700); return;
+    }
     if (sound) audio.sfx(sound);
     if (next.phase === 'ending' && g.phase !== 'ending') audio.sfx(next.ending?.kind === 'extinct' ? 'death' : 'era');
     saveGame(next);
@@ -304,7 +323,7 @@ export const useStore = create<Store>((set, get) => ({
       audio.sfx('depart');
       // the era's moving models arrive while the party walks to the door; without them the journey does without them
       const key = Date.now(); const ready = () => { const p = get().passing; if (p?.key === key) set({ passing: { ...p, ready: true } }); };
-      void Promise.race([loadPack(g.era).catch(() => null), wait(8000)]).then(ready);
+      void Promise.race([loadPack(g.era).catch(() => null), wait(45000)]).then(ready);
       set({ passing: { key, from: g.year, years: E.stepOf(g), ms: 2600, ready: false, say: DEED_SAY.explore[g.era], marks: [], then: () => {
         const now = get().game; if (!now) return;
         if (!!now.flags.nolive === hasPack(g.era)) set({ game: { ...now, flags: { ...now.flags, nolive: !hasPack(g.era) } } });
@@ -340,7 +359,7 @@ export const useStore = create<Store>((set, get) => ({
     set({ passing: { key, from: g.year, years: E.stepOf(g), ms: PASS_MS[E.stepOf(g)] + (deed ? 1700 : 0), ready: false, deed, say: deed ? DEED_SAY[deed.kind][g.era] : undefined, marks: marksOf(g, next), next } });
     // while the years run: what the house will gain, the moving models of the age, and the save
     const need = [...newlyEarned(g, next).map((d) => d.n), ...(deed ? deedProps(g.era, deed.kind, deed.level) : [])];
-    void Promise.race([Promise.all([preloadProps(need), loadPack(next.era).catch(() => null), loadPropPack(next.era).catch(() => null)]), wait(5000)]).then(() => { const p = get().passing; if (p?.key === key) set({ passing: { ...p, ready: true } }); });
+    void Promise.race([Promise.all([preloadProps(need), loadPack(next.era).catch(() => null), loadPropPack(next.era).catch(() => null)]), wait(45000)]).then(() => { const p = get().passing; if (p?.key === key) set({ passing: { ...p, ready: true } }); });
   },
   advanceNow: (focus) => {
     const g = get().game; if (!g || !E.canAdvance(g)) return;
@@ -407,10 +426,10 @@ addLosses = (g, next, skip) => { const l = lossesBetween(g, next, skip); if (l.l
 
 export function newGameFromScratch() { clearSave(); }
 
-// the models of the age being played come at once, those of the next one from the middle of this age on
+// the models of the age being played come at once, those of the next one right after the first years, so the new age never waits
 useStore.subscribe((st, was) => {
   const g = st.game; if (!g || (g.era === was.game?.era && g.turnsInEra === was.game?.turnsInEra && g.visit?.era === was.game?.visit?.era)) return;
   playEra(g.visit?.era ?? g.era);
   void loadPropPack(g.era).catch(() => {});
-  if (g.turnsInEra * 2 >= E.eraStatus(g).minTurns) void loadPropPack(g.era + 1).catch(() => {});
+  if (g.turnsInEra >= 1) void loadPropPack(g.era + 1).catch(() => {});
 });

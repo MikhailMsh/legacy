@@ -1,5 +1,5 @@
 import { Footsteps } from './Footsteps';
-import { HOME_SAY, TRIP_SAY } from '../game/data/waiting';
+import { HOME_SAY, SOUTH_SAY, TRIP_SAY } from '../game/data/waiting';
 import { DARE, farewell, HOME } from '../game/data/heroes';
 import { useEffect, useRef, useState } from 'react';
 import { audio } from '../audio/audio';
@@ -52,14 +52,14 @@ function EventCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'event'
   useEffect(() => () => { clearTimeout(timer.current); useStore.setState({ statHint: null }); }, [p.eventId]);
   const settle = (i: number) => { clearTimeout(timer.current); useStore.setState({ homePreview: null, statHint: null }); apply((s) => E.resolveEvent(s, i)); };
   const choose = (i: number) => {
-    if (busy.current) { if (lot) settle(lot.i); return; } const ch = def.choices[i]; if (!ch || !E.choiceAvailable(g, ch, E.relaxed(g, def)).ok) return; busy.current = true;
+    if (busy.current) return; // a second press neither stops the lot nor hurries it: the throw belongs to fate alone
+    const ch = def.choices[i]; if (!ch || !E.choiceAvailable(g, ch, E.relaxed(g, def)).ok) return; busy.current = true;
     const luck = ch.risk ? E.resolveEvent(g, i).lastResult?.luck : undefined, q = ch.risk ? E.riskP(g, ch) : 0;
     if (luck === undefined || q <= 0.01 || matchMedia('(prefers-reduced-motion: reduce)').matches) { audio.sfx('choice'); settle(i); return; }
     // the left part of the line is luck, the right one is trouble; the lot never stops on the very border
     const w = 1 - q, r = 0.18 + 0.64 * Math.random(); setLot({ i, p: q, ok: luck, at: luck ? w * r : w + q * r }); audio.sfx('dare');
     timer.current = window.setTimeout(() => { audio.sfx(luck ? 'good' : 'bad'); timer.current = window.setTimeout(() => settle(i), 850); }, 1750);
   };
-  useEffect(() => { const on = (e: KeyboardEvent) => { const n = +e.key; if (n >= 1 && n <= def.choices.length && !(e.target instanceof HTMLInputElement)) { e.preventDefault(); choose(n - 1); } }; window.addEventListener('keydown', on); return () => window.removeEventListener('keydown', on); });
   return (
     <div className={'modal event-modal' + (def.crisis ? ' crisis' : '') + (lot ? ' drawing' : '')} role="dialog" aria-label={def.title}>
       <YearsLine g={g} />
@@ -427,17 +427,6 @@ export function PlaceHud() {
   }, [v, trip]);
   const here = trip?.phase === 'place' && !!v;
   useEffect(() => { document.body.classList.toggle('in-place', here); return () => document.body.classList.remove('in-place'); }, [here]);
-  useEffect(() => {
-    if (!here) return;
-    const key = (e: KeyboardEvent) => {
-      const S = useStore.getState();
-      if (S.outcome >= 0) { if (e.key === 'Enter' || e.code === 'Space') { e.preventDefault(); S.closeOutcome(); } return; }
-      if (S.spot === '~river') { const w = ['1', '2', '3'].includes(e.key) && S.game ? E.fordWays(S.game)[+e.key - 1] : undefined; if (w?.ok) S.ford(w.id); if (e.key === 'Escape') S.setSpot(null); return; }
-      if (S.spot && ['1', '2', '3'].includes(e.key)) S.decide(S.spot, E.choiceOrder(S.game!.visit!, S.spot)[+e.key - 1]);
-      if (e.key === 'Escape' && S.spot) S.setSpot(null);
-    };
-    window.addEventListener('keydown', key); return () => window.removeEventListener('keydown', key);
-  }, [here]);
   if (!g || !v || !here) return null;
   const land = E.LANDS[v.era][v.land]; const w = E.WEATHER[v.weather];
   const f = spot ? E.findOf(v, spot) : undefined;
@@ -524,7 +513,7 @@ export function Veil() {
   const veil = useStore((s) => s.veil);
   const era = useStore((s) => s.game?.era ?? 0);
   const to = useStore((s) => s.veilP);
-  const [pct, setPct] = useState(0), back = useStore((s) => s.veilHome); const say = useWaiting((back ? HOME_SAY : TRIP_SAY)[era <= 1 ? 0 : era <= 3 ? 1 : 2], veil);
+  const [pct, setPct] = useState(0), back = useStore((s) => s.veilHome), move = useStore((s) => s.veilMove); const say = useWaiting(move ? SOUTH_SAY : (back ? HOME_SAY : TRIP_SAY)[era <= 1 ? 0 : era <= 3 ? 1 : 2], veil);
   useEffect(() => { if (!veil) { setPct(0); return; } const id = setInterval(() => setPct((p) => (p < Math.round(to * 100) ? Math.min(Math.round(to * 100), p + 4) : p)), 30); return () => clearInterval(id); }, [veil, to]);
   if (!veil) return null;
   return (

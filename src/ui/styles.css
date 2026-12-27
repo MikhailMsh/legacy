@@ -963,3 +963,22 @@ body:has(.gifts-screen) .hud { visibility: hidden; }
 .fam-actions { gap: 12px; margin-top: 16px; } .fam-actions > .muted { flex-basis: 100%; } .menu-buttons { gap: 12px; } .seg { margin: 16px 0; gap: 10px; } .check { display: block; margin: 20px 0 0; }
 .inv-item { padding: 14px; margin: 12px 0; } .inv-item p { margin: 6px 0; } .inv-bar { margin: 10px 0; }
 .small-modal { width: min(420px, 94vw); box-sizing: border-box; } .seg { flex-wrap: wrap; gap: 8px; } .seg > span:first-child { flex: 0 0 82px; margin: 0; } .seg button { padding-left: 11px; padding-right: 11px; }
+/* keys: a small number on whatever a digit would press; only where there is a keyboard */
+@media (hover: hover) and (pointer: fine) {
+  [data-key]:not(.choice):not(.find-tag) { position: relative; }
+  [data-key]:not(.choice)::before { content: attr(data-key); position: absolute; left: 5px; top: 5px; min-width: 16px; height: 16px; box-sizing: border-box; border-radius: 5px; background: rgba(0, 0, 0, .38); color: var(--gold-2); font: 600 10.5px/16px system-ui, sans-serif; text-align: center; z-index: 1; pointer-events: none; text-shadow: none; }
+  .menu-links [data-key]::before, .seg [data-key]::before { display: none; } .find-tag[data-key]::before { left: -7px; top: -7px; background: #2a1c10; }
+}
+.walked, .walked:focus { outline: 2px solid var(--gold-2); outline-offset: 2px; }
+.newgame-card { padding-bottom: 0; } .newgame-card > .row-end { margin-top: 16px; margin-bottom: 0; padding: 14px 0 18px; }
+@media (max-height: 760px) and (min-width: 641px) { .newgame-card { max-height: 97vh; } .newgame-card .founder { padding-top: 10px; padding-bottom: 10px; } .newgame-card .pace { padding: 8px 10px; } }
+/* digits on small gold buttons stand on the corner, not over the word */
+@media (hover: hover) and (pointer: fine) { .btn[data-key]::before { left: -6px; top: -7px; background: #2a1c10; box-shadow: 0 0 0 1px var(--gold-dim); } }
+/* the house from the street */
+.look-out { position: absolute; left: 14px; bottom: 16px; z-index: 5; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 50%; background: rgba(20, 13, 8, .28); color: #f6e6c4; opacity: .5; cursor: pointer; transition: opacity .25s, background .25s; }
+.look-out:hover, .look-out:focus-visible { opacity: 1; background: rgba(20, 13, 8, .72); }
+.hush { position: absolute; inset: 0; z-index: 7; background: #55513f; opacity: 0; pointer-events: none; transition: opacity .4s ease; } .hush.on { opacity: 1; pointer-events: auto; }
+.outside-bar { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 26px; padding: 14px 16px 14px 24px; border-radius: 16px; border: 1px solid var(--gold-dim); background: rgba(28, 19, 12, .86); max-width: 92vw; box-sizing: border-box; animation: card-in .4s ease-out; }
+.outside-bar b { display: block; font: 600 22px var(--serif); color: var(--gold-2); } .outside-bar span { font-size: 14px; color: var(--ink-dim); } .outside-bar .btn { white-space: nowrap; }
+@media (max-width: 760px) { .look-out { left: auto; right: 10px; top: 66px; bottom: auto; } .outside-bar { gap: 14px; padding: 12px 12px 12px 16px; } .outside-bar b { font-size: 18px; } }
+@media (max-width: 760px) { .look-out { top: 112px; opacity: .65; background: rgba(20, 13, 8, .42); } .outside-bar { width: 92vw; justify-content: space-between; bottom: 18px; } }

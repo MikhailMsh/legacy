@@ -39,7 +39,11 @@ for (const f of fs.readdirSync('src', { recursive: true })) {
     // one line of AROUND per age
     const a = src.indexOf('export const AROUND'), b = src.indexOf('\n];', a); const lines = src.slice(a, b).split('\n').slice(1).filter((l) => l.trim().startsWith('{'));
     if (lines.length !== 7) throw new Error('AROUND: ожидались 7 строк');
-    lines.forEach(mark); src = src.slice(0, a) + src.slice(b + 3);
+    lines.forEach(mark); for (const e of [0, 1]) for (const h of ['export const SOUTH', 'const CAMEL']) mark(src.slice(src.indexOf(h), src.indexOf(';\n', src.indexOf(h))), e);
+    src = src.slice(0, a) + src.slice(b + 3); src = cut(src, 'export const SOUTH', '\n};', null); src = cut(src, 'const CAMEL', ';', null);
+  }
+  if (file === 'scene/Outside.tsx') {
+    const a = src.indexOf('export const YARDS'), b = src.indexOf('\n];', a); src.slice(a, b).split('\n').slice(1).forEach(mark); src = src.slice(0, a) + src.slice(b + 3);
   }
   rest.push(src);
 }

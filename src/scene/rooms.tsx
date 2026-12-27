@@ -1,3 +1,4 @@
+import { Outside } from './Outside';
 import { useStore } from '../store';
 import { WEAR_OF, Wear, wornBox, wornMat } from './worn';
 import { BUILD, EARNED } from './earned';
@@ -86,11 +87,15 @@ export function Totem() {
 }
 
 // ───────── 0: Cave ─────────
+/** The rooms are also called as plain functions to measure the furniture, so what listens to the game is a component of its own. */
+function CaveShell() {
+  const south = useStore((s) => !!s.game?.flags.south);
+  return <><Floor map="dirt" rep={[2, 2]} c={south ? '#ffcf7a' : '#fff4e2'} /><CaveRock south={south} /></>;
+}
 function Cave({ pr }: { pr: Progress }) {
   return (
     <group>
-      <Floor map="dirt" rep={[2, 2]} c="#fff4e2" />
-      <CaveRock />
+      <CaveShell />
       <St k="hearth">
         <Set3 of={[...Array.from({ length: 8 }, (_, i): Item => ['rock_1_a', 0.24, Math.cos(i * 0.785) * 0.66, 0.4 + Math.sin(i * 0.785) * 0.66, i * 1.3]), ['resource_lumber', 0.22, 0, 0.4, 0.5], ['v_stump', 0.4, -1.5, 1.5, 0.75]]} />
         {pr.fire && <><Fire p={[0, 0.14, 0.4]} s={1.05} intensity={11} dist={16} /><Smoke p={[0, 1.9, 0.4]} s={0.6} n={12} rise={2.0} color="#c2bbb2" alpha={0.2} /></>}
@@ -300,13 +305,13 @@ function EarnedDecor({ era }: { era: number }) {
 }
 
 export const ROOMS = [Cave, Village, Ancient, Medieval, Industrial, Modern, Future];
-export function EraRoom({ era, pr }: { era: number; pr: Progress }) {
+export function EraRoom({ era, pr, out = false }: { era: number; pr: Progress; /** seen from the street: the land stays, the room goes */ out?: boolean }) {
   const R = ROOMS[era] ?? Cave; const home = useStore((s) => s.homePreview ?? s.game?.home);
   return (
     <group>
-      {era === 0 ? <Cave pr={pr} /> : <Wear.Provider value={WEAR_OF[era] ?? 1}><R pr={pr} /></Wear.Provider>}
+      {out ? <Outside era={era} /> : era === 0 ? <Cave pr={pr} /> : <Wear.Provider value={WEAR_OF[era] ?? 1}><R pr={pr} /></Wear.Provider>}
       <Forest era={era} home={era === 0 ? undefined : home} />
-      <EarnedDecor era={era} />
+      {!out && <EarnedDecor era={era} />}
     </group>
   );
 }

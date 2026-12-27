@@ -78,11 +78,14 @@ function artMaterial(): THREE.Material {
 }
 
 /** Calm grey stone: the painted rock, bleached, so the big facets read first and the cracks second. */
-let stone: THREE.Material | null = null;
-function stoneMaterial(): THREE.Material {
+let stone: THREE.MeshStandardMaterial | null = null, stoneHere: Promise<void> | null = null, tone = '#ffffff';
+const SAND = '#ffd9a0';
+/** Resolves when the stone has its picture. */
+export const preloadStone = () => { stoneMaterial(); return stoneHere!; };
+function stoneMaterial(): THREE.MeshStandardMaterial {
   if (stone) return stone;
   const m = new THREE.MeshStandardMaterial({ color: '#a39c9c', roughness: 0.95, flatShading: true }); stone = m;
-  loadImage('rock').then((img) => {
+  stoneHere = loadImage('rock').then((img) => {
     const S = 1024; const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d')!; g.imageSmoothingQuality = 'high'; g.drawImage(img, 0, 0, S, S);
     const d = g.getImageData(0, 0, S, S), a = d.data;
     for (let i = 0; i < a.length; i += 4) {
@@ -90,14 +93,15 @@ function stoneMaterial(): THREE.Material {
       a[i] = v * 1.02 - moss * 0.9; a[i + 1] = v * 0.98 + moss * 0.15; a[i + 2] = v * 1.0 - moss * 1.5;
     }
     g.putImageData(d, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
-    m.map = t; m.bumpMap = t; m.bumpScale = 1.4; m.color.set('#ffffff'); m.needsUpdate = true;
-  }).catch(() => {});
+    m.map = t; m.bumpMap = t; m.bumpScale = 1.4; m.color.set(tone); m.needsUpdate = true;
+  }).catch(() => { stone = null; });
   return m;
 }
-export function CaveRock() {
+export function CaveRock({ south = false }: { south?: boolean }) {
   const [geo, setGeo] = useState(done);
   useEffect(() => { let alive = true; if (!geo) preloadCave().then((g) => { if (alive) setGeo(g); }).catch(() => {}); return () => { alive = false; }; }, [geo]);
   const m = useMemo(stoneMaterial, []);
+  useEffect(() => { tone = south ? SAND : '#ffffff'; if (m.map) m.color.set(tone); }, [south, m]);
   return geo ? <mesh geometry={geo} material={m} castShadow receiveShadow /> : null;
 }
 export function CaveArt({ shown }: { shown: boolean }) {

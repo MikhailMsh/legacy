@@ -2,6 +2,7 @@
 import { useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { create } from 'zustand';
+import { picturesOnWay } from './textures';
 
 /** `seen` counts scenes that have come up; whoever holds the curtain waits for the next one. */
 export const useSceneReady = create<{ seen: number }>(() => ({ seen: 0 }));
@@ -10,7 +11,8 @@ export function Ready() {
   useFrame(({ gl }) => {
     if (done.current) return; const now = performance.now(), { geometries, textures } = gl.info.memory, k = `${geometries}:${textures}:${gl.info.programs?.length}`;
     if (k !== last.current) { last.current = k; since.current = now; frames.current = 0; } else frames.current++;
-    if ((geometries > 5 && frames.current >= 3 && now - since.current > 180) || now - born.current > 4500) { done.current = true; useSceneReady.setState((s) => ({ seen: s.seen + 1 })); }
+    const late = now - born.current;
+    if ((geometries > 5 && frames.current >= 3 && now - since.current > 250 && !picturesOnWay()) || late > (picturesOnWay() ? 30000 : 6000)) { done.current = true; useSceneReady.setState((s) => ({ seen: s.seen + 1 })); }
   });
   return null;
 }

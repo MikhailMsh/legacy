@@ -32,6 +32,7 @@
 | Экран, свет, туман | `src/scene/World.tsx` (`ERA_LIGHT`, `MIST`) |
 | Шейдеры земли, воды, тумана | `src/scene/look.ts`; отражения `Mirror.tsx`; огонь `Flame.tsx` |
 | Комнаты и мебель | `rooms.tsx`, занятость `room-boxes.ts`, полка `Heirlooms.tsx` |
+| Дом снаружи; клавиши | `src/scene/Outside.tsx`; `src/ui/Keys.tsx` |
 | Местность, лес, дома вокруг | `Terrain.tsx`, `kit.tsx`, повторы `instanced.tsx` |
 | Люди и анимации | `Character.tsx`, `models.ts`; сцены стройки и учёбы `DeedScene.tsx` |
 | Панель, окна, меню | `src/ui/Hud.tsx`, `Modals.tsx`, `Screens.tsx`, стили `styles.css` |

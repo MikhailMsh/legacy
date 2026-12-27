@@ -846,6 +846,7 @@ export function effectHints(ch: Choice, s?: GameState): { text: string; good: bo
   for (const e of ch.effects) {
     if (e.t === 'stat') out.push({ text: `${arrow(e.v)} ${STAT_NAMES[e.k]}`, good: e.v > 0 });
     else if (e.t === 'home') out.push(...modHints(HOMES[e.id].mod));
+    else if (e.t === 'flag' && e.id === 'south') out.push({ text: 'Новое место', good: true });
     else if (e.t === 'law') out.push(...modHints(LAW[e.id].mod));
     else if (e.t === 'vow') { const v = s ? makeVow(s, e.id) : null; out.push({ text: v ? `Надо ${VOW_GOAL[e.id](v.need)}, срок ${yearsText((v.due - s!.turn) * stepOf(s!))}` : 'Клятва', good: true }, { text: 'Исполнить: +Единство, Слава, Достаток', good: true }, { text: 'Нарушить: −Единство, Слава', good: false }); }
     else if (e.t === 'stake') out.push(e.mult > 1 ? { text: `Весь достаток +${Math.round((e.mult - 1) * 100)}%`, good: true } : { text: e.mult === 0 ? 'Сгорит всё' : `Уйдёт ${Math.round((1 - e.mult) * 100)}% достатка`, good: false });
