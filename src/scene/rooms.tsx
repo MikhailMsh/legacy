@@ -44,7 +44,7 @@ function Floor({ map, rep, c = '#ffffff', gloss = 0 }: { map: string; rep: [numb
   const ref = useRef<THREE.Mesh>(null), wear = useContext(Wear);
   return (
     <>
-      <mesh ref={ref} position={[0.1, 0.02, 0.1]} receiveShadow material={wornMat(mat(c, { map, rep }))} geometry={wornBox([10.2, 0.08, 10.2], 'floor', wear)} />
+      <mesh ref={ref} position={[0.1, 0.02, 0.1]} receiveShadow material={wornMat(mat(c, { map, rep }))} geometry={wornBox([10.2, 0.08, 10.2], map === 'dirt' ? 'earth' : 'floor', wear)} />
       {gloss > 0 && <Gloss y={0.06} size={10.1} k={gloss} floor={ref} />}
     </>
   );
@@ -89,7 +89,7 @@ export function Totem() {
 function Cave({ pr }: { pr: Progress }) {
   return (
     <group>
-      <Floor map="dirt" rep={[3, 3]} />
+      <Floor map="dirt" rep={[2, 2]} c="#fff4e2" />
       <CaveRock />
       <St k="hearth">
         <Set3 of={[...Array.from({ length: 8 }, (_, i): Item => ['rock_1_a', 0.24, Math.cos(i * 0.785) * 0.66, 0.4 + Math.sin(i * 0.785) * 0.66, i * 1.3]), ['resource_lumber', 0.22, 0, 0.4, 0.5], ['v_stump', 0.4, -1.5, 1.5, 0.75]]} />

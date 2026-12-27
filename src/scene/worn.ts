@@ -15,10 +15,11 @@ const noise = (x: number, y: number, z: number) => {
 };
 const smooth = THREE.MathUtils.smoothstep;
 /** How dark a place is, by its position in the slab's own axes: corners, the foot of a wall. */
-export type Shade = 'wallX' | 'wallZ' | 'floor' | undefined;
+export type Shade = 'wallX' | 'wallZ' | 'floor' | 'earth' | undefined;
 const shadeAt = (k: Shade, x: number, y: number, z: number, h: number) => {
   if (!k) return 1; const n = noise(x * 1.3 + 5, y * 1.3, z * 1.3) * 0.35;
   if (k === 'floor') { const d = Math.min(x, z) + 4.95; return 0.62 + 0.38 * smooth(d - n, 0, 1.25); }
+  if (k === 'earth') { const d = Math.min(x, z) + 4.95, patch = noise(x * 0.55 + 9, 3, z * 0.55); return (0.7 + 0.3 * smooth(d - n, 0, 1.1)) * (1.25 + 0.75 * patch); } // trodden earth: light patches break the pattern
   const along = (k === 'wallX' ? x : z) + 5; // from the corner of the room
   return (0.7 + 0.3 * smooth(along - n, 0, 1.2)) * (0.72 + 0.28 * smooth(y + h - n, 0, 0.95));
 };
@@ -39,10 +40,15 @@ export function wornBox(s: [number, number, number], shade: Shade, wear: number)
     const [x, y, z] = q, rim = [0, 1, 2].filter((a) => Math.abs(q[a]) > half[a] - 1e-4), low = noise(x * 1.9 + 11, y * 1.9, z * 1.9), fine = noise(x * 6.1, y * 6.1 + 3, z * 6.1); let c = shadeAt(shade, x, y, z, half[1]);
     if (rim.length > 1) {
       const chip = smooth(low * 0.55 + fine * 0.45, 0.56, 0.7), d = 0.14 + (0.3 * fine + 0.5 * chip) * wear;
-      const hid = shade === 'floor' ? x < -half[0] + 1e-3 || z < -half[2] + 1e-3 : !!shade && y < -half[1] + 1e-3; // where wall and floor meet there must be no gap
+      const hid = shade === 'floor' || shade === 'earth' ? x < -half[0] + 1e-3 || z < -half[2] + 1e-3 : !!shade && y < -half[1] + 1e-3; // where wall and floor meet there must be no gap
       if (!hid) for (const a of rim) q[a] -= Math.sign(q[a]) * b[a] * d;
       if (!hid) c *= 1.1 + (0.32 * low - 0.42 * chip) * wear; // rubbed edges are light, fresh chips are dark
     } else if ([0, 1, 2].some((a) => a !== face && Math.abs(Math.abs(q[a]) - (half[a] - b[a])) < 1e-4 && n[a] > 2)) c *= 1.0 + 0.1 * low;
+    if (shade === 'earth') { // the open sides run out into the grass in a ragged line, not along a ruler
+      const rx = half[0] - q[0], rz = half[2] - q[2], bite = (t: number) => 0.12 + 1.05 * noise(t * 0.75 + 20, 1, 7) * noise(t * 2.3, 5, 2) + 0.35 * noise(t * 0.8, 9, 4);
+      if (rx < 1.6) q[0] -= bite(q[2]) * (1 - rx / 1.6); if (rz < 1.6) q[2] -= bite(q[0] + 40) * (1 - rz / 1.6);
+      if (q[1] > 0) q[1] -= 0.075 * (1 - smooth(Math.min(rx, rz), 0, 0.5)); // and sink to the level of the ground
+    }
     p.setXYZ(i, q[0], q[1], q[2]); col.set([c, c, c], i * 3);
   }
   g.setAttribute('color', new THREE.BufferAttribute(col, 3));
@@ -54,4 +60,4 @@ export function wornBox(s: [number, number, number], shade: Shade, wear: number)
 }
 const mats = new WeakMap<THREE.Material, THREE.Material>();
 /** The same material that listens to the wear. */
-export function wornMat(m: THREE.Material) { let w = mats.get(m); if (!w) { w = m.clone(); w.vertexColors = true; w.onBeforeCompile = m.onBeforeCompile; w.customProgramCacheKey = m.customProgramCacheKey; mats.set(m, w); } return w; }
+export function wornMat(m: THREE.Material) { let w = mats.get(m); if (!w) { w = m.clone(); m.userData.twin = w; w.userData = {}; w.vertexColors = true; w.onBeforeCompile = m.onBeforeCompile; w.customProgramCacheKey = m.customProgramCacheKey; mats.set(m, w); } return w; }

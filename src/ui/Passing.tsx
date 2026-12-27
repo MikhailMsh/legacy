@@ -2,9 +2,9 @@
 // Meanwhile everything the next scene needs is being fetched; the line waits just before its end until that is done.
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '../store';
+import { YEARS_SAY } from '../game/data/waiting';
 import { yearsText } from '../game/engine';
 
-const SAY = ['Луны идти. Много лун.', 'Зерно, жатва, зима. Снова зерно.', 'И текли годы, как река к морю.', 'О, сколь быстротечны лета земные!', 'Календарь на стене худеет.', 'Время летит. Опять понедельник.', 'Перемотка хронологии.'];
 const SEASONS = ['Весна', 'Лето', 'Осень', 'Зима'];
 const BITS = Array.from({ length: 20 }, (_, i) => ({ x: (i * 37) % 100, d: (i * 0.618) % 1, s: 0.7 + ((i * 0.37) % 1) * 0.7 }));
 
@@ -34,7 +34,7 @@ export function Passing() {
       <div className="season-bits" aria-hidden>{BITS.map((b, i) => <i key={i} style={{ left: `${b.x}%`, animationDelay: `${-b.d * 5}s`, transform: `scale(${b.s})` }} />)}</div>
       <div className="passing-card">
         <div className="passing-year"><span>год</span><b>{year}</b></div>
-        <div className="passing-say">{p.say ?? (p.years === 1 ? SEASONS[season] : SAY[era])}</div>
+        <div className="passing-say">{p.say ?? (p.years === 1 ? SEASONS[season] : YEARS_SAY[era][p.from % 3])}</div>
         <div className="passing-line"><i style={{ width: `${at * 100}%` }} />
           {Array.from({ length: ticks + 1 }, (_, i) => <u key={i} className={at >= i / ticks - 0.001 ? 'on' : ''} style={{ left: `${(i / ticks) * 100}%` }} />)}
           {p.marks.map((m, i) => <s key={i} className={`${m.kind}${m.at <= at ? ' on' : ''}`} style={{ left: `${m.at * 100}%` }} />)}

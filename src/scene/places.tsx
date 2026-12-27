@@ -168,7 +168,7 @@ function FindModel({ f, i, seed, open, near, onPick, ford, far }: { ford: boolea
       </mesh>
       <Html position={[0, Math.min(h, i === 0 || i === 4 ? 2.3 : 3.4) + 0.45, 0]} center zIndexRange={[4, 0]}>
         <button className={'find-tag' + (open ? '' : ' done') + (hover ? ' on' : '')} disabled={!open} onClick={(e) => { e.stopPropagation(); onPick(); }}
-          onPointerEnter={() => open && setHover(true)} onPointerLeave={() => setHover(false)}>{f.name}{far && <small>за рекой · добыча ×1,5</small>}</button>
+          onPointerEnter={() => open && setHover(true)} onPointerLeave={() => setHover(false)}>{f.name}{far && <small>за рекой, добыча больше</small>}</button>
       </Html>
     </group>
   );
@@ -255,7 +255,7 @@ export function PlaceScene() {
   const people = [...new Set([...party.current])].filter((id) => v.party.includes(id) || id === gone).map((id) => g.characters[id]).filter(Boolean);
   const ford = !!v.ford, wait = ford && !v.ford!.done && v.picks > 0;
   const bank = () => { const [x, z] = toWorld(FORD_A, FORD_U - 2.1), [fx, fz] = toWorld(FORD_A, FORD_U); useStore.getState().march({ x, z, fx, fz, spot: '~river' }); };
-  const go = (id: string, i: number) => { if (beyond(v, id)) { bank(); return; } const [x, z] = standAt(i, v.seed, ford); const [fx, fz] = slotOf(i, v.seed, ford); useStore.getState().march({ x, z, fx, fz, spot: id }); };
+  const go = (id: string, i: number) => { const [x, z] = standAt(i, v.seed, ford), [fx, fz] = slotOf(i, v.seed, ford), to = { x, z, fx, fz, spot: id }; if (beyond(v, id)) { bank(); useStore.setState({ aim: to }); return; } useStore.setState({ aim: null }); useStore.getState().march(to); };
   const ground = (e: ThreeEvent<MouseEvent>) => {
     if (e.delta > 6) return; e.stopPropagation();
     const d = Math.hypot(e.point.x, e.point.z), k = d > 5.4 ? 5.4 / d : 1;
@@ -265,7 +265,7 @@ export function PlaceScene() {
     <group>
       <Landscape era={v.era} land={v.land} seed={v.seed} ford={ford} />
       {ford && v.ford!.done && v.ford!.way !== 'wade' && (v.ford!.way === 'raft' ? [-0.75, 0, 0.75] : [-0.36, 0.36]).map((a) => { const [x, z] = toWorld(a + FORD_A, FORD_U); return <GltfProp key={a} name="v_log" p={[x, -0.44, z]} h={0.68} r={[0, TURN, 0]} />; })}
-      {wait && <Html position={[toWorld(FORD_A, FORD_U)[0], 0.5, toWorld(FORD_A, FORD_U)[1]]} center zIndexRange={[5, 0]}><button className="find-tag river" onClick={(e) => { e.stopPropagation(); bank(); }}>Перейти реку</button></Html>}
+      {wait && <Html position={[toWorld(FORD_A, FORD_U)[0], 0.5, toWorld(FORD_A, FORD_U)[1]]} center zIndexRange={[5, 0]}><button className="find-tag river" onClick={(e) => { e.stopPropagation(); useStore.setState({ aim: null }); bank(); }}>Перейти реку</button></Html>}
       <mesh visible={false} rotation={[-Math.PI / 2, 0, 0]} onClick={ground}><planeGeometry args={[60, 60]} /></mesh>
       {v.finds.map((id, i) => { const f = FIND.get(`${v.era}:${id}`); return f ? <FindModel key={id} f={f} i={i} seed={v.seed} ford={ford} far={!!v.ford?.far.includes(id)} open={spotOpen(g, id) || (beyond(v, id) && v.picks > 0)} near={spot === id} onPick={() => go(id, i)} /> : null; })}
       {people.map((c, i) => <Traveller key={c.id} c={c} i={i} age={ageOf(g, c)} era={v.era} lead={c.id === (gone ?? v.lead)} onPick={() => useStore.getState().leadBy(c.id)} />)}

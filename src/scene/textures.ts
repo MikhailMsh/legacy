@@ -266,7 +266,7 @@ function applyMap(m: THREE.MeshStandardMaterial | THREE.SpriteMaterial, name: st
   if (t) { m.map = t; return; }
   const fallback = '#' + m.color.getHexString();
   if (AVERAGE[name]) m.color.set(AVERAGE[name]);
-  loadImage(name).then(() => { m.color.set(fallback); m.map = texNow(name, repeat); m.needsUpdate = true; }).catch(() => {});
+  loadImage(name).then(() => { m.color.set(fallback); m.map = texNow(name, repeat); m.needsUpdate = true; const w = m.userData.twin as THREE.MeshStandardMaterial | undefined; if (w) { w.map = m.map; w.color.copy(m.color); w.needsUpdate = true; } }).catch(() => {});
 }
 const AVERAGE: Record<string, string> = { dirt: '#6d4b33', rock: '#7b6c62', planks: '#7a4e2c', flagstone: '#8a7d70', bricks: '#8c4a32', plaster: '#d9c9a8', adobe: '#b07a4c', mosaic: '#b8a888', grass: '#4d6b2c', earthside: '#5b4030', thatch: '#a3823f', parquet: '#7a5030', lightwood: '#c49a6c', panel: '#d7e1e6', floorfuture: '#2a3440', wallpaper: '#3e5a48' };
 

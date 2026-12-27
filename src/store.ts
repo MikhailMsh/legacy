@@ -85,6 +85,8 @@ interface Store {
   /** A traveller busy with a find: the deed first, then how it turned out. */
   acting: { id: string; act: string; ok: boolean; died: boolean; turn: number } | null;
   outcome: number; // index in the visit log whose result is on screen, -1 = none
+  /** The find beyond the river the party was sent to: it goes there by itself after the crossing. */
+  aim: { x: number; z: number; fx: number; fz: number; spot: string } | null;
   march: (w: { x: number; z: number; fx?: number; fz?: number; spot?: string }) => void;
   leadBy: (id: string) => void;
   decide: (find: string, i: number) => void;
@@ -106,6 +108,7 @@ interface Store {
   veil: boolean;
   /** how much of the loading is really done, 0..1 */
   veilP: number;
+  veilHome: boolean;
   dive: number;
   goHome: () => void;
   setSpot: (id: string | null) => void;
@@ -180,7 +183,11 @@ export const useStore = create<Store>((set, get) => ({
   walk: null,
   acting: null,
   outcome: -1,
-  march: (w) => { if (get().acting || get().outcome >= 0) return; audio.sfx('step'); set({ walk: { ...w, key: performance.now() }, spot: null }); },
+  aim: null,
+  march: (w) => {
+    // a click on the next find also puts the finished story away; only an open bet waits for its answer
+    if (get().outcome >= 0) { if (get().rolling || get().game?.visit?.bet) return; set({ outcome: -1, acting: null }); }
+    if (get().acting) return; audio.sfx('step'); set({ walk: { ...w, key: performance.now() }, spot: null }); },
   leadBy: (id) => { if (get().acting || get().outcome >= 0) return; get().apply((g) => E.setLead(g, id), 'click'); const w = get().walk; set({ walk: w ? { ...w, key: performance.now() } : null }); },
   decide: (find, i) => {
     const g = get().game; if (!g?.visit || get().acting) return;
@@ -203,7 +210,12 @@ export const useStore = create<Store>((set, get) => ({
     setTimeout(() => audio.sfx(l.ok ? 'good' : 'splash'), 1300); if (!l.ok) setTimeout(() => audio.sfx('hurt'), 1700);
     setTimeout(() => { saveGame(next); set({ game: next, outcome: n }); }, 2200);
   },
-  closeOutcome: () => { audio.sfx('click'); set({ outcome: -1, acting: null, walk: null }); },
+  closeOutcome: () => {
+    const { outcome, game, aim } = get(), v = game?.visit, river = v?.log[outcome]?.spot === 'Река'; audio.sfx('click');
+    // after the river the party goes on to where it was going; if the river threw it back, the choice of the way is asked again
+    if (v && river && v.picks > 0 && v.party.length) { set({ outcome: -1, acting: null }); if (!v.ford!.done) set({ spot: '~river' }); else { set({ aim: null, spot: null }); if (aim) get().march({ ...aim }); } return; }
+    set({ outcome: -1, acting: null, aim: null });
+  },
   dare: () => { const g = get().game; if (!g?.visit?.bet || get().rolling) return; const next = E.dare(g); const l = next.visit!.log[next.visit!.log.length - 1]; audio.sfx('dare'); set({ rolling: true }); setTimeout(() => { audio.sfx(l.ok ? 'jackpot' : 'bad'); saveGame(next); set({ game: next, rolling: false }); }, 850); },
   depart: () => { set({ overlay: null }); get().advance(undefined, true); },
   newborn: [],
@@ -216,13 +228,14 @@ export const useStore = create<Store>((set, get) => ({
     const g = get().game; if (p.next && g) get().settle(g, p.next); p.then?.();
   },
   veil: false,
+  veilHome: false,
   veilP: 0,
   dive: 0,
   goHome: () => {
     // blurred road with footsteps, then the house comes back with a dive of the camera
-    audio.sfx('home'); set({ veil: true, veilP: 0.3, spot: null, outcome: -1, acting: null, walk: null });
+    audio.sfx('home'); set({ veil: true, veilHome: true, aim: null, veilP: 0.3, spot: null, outcome: -1, acting: null, walk: null });
     setTimeout(() => { get().endTrip(); set({ veilP: 1 }); }, 500);
-    setTimeout(() => set({ veil: false, dive: performance.now() }), 1700);
+    setTimeout(() => set({ veil: false, veilHome: false, dive: performance.now() }), 1700);
   },
   setSpot: (id) => set({ spot: id }),
   loading: 0,

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import * as E from './game/engine';
+import { BOOT_SAY, HOUSE_SAY } from './game/data/waiting';
 import { TALK } from './game/data/chatter';
 import { gameReady } from './load';
 import { useSceneReady } from './scene/Ready';
@@ -74,6 +75,7 @@ export default function App() {
   const wait = useRef(0), [shut, setShut] = useState(true);
   useEffect(() => {
     if (screen === shown) return; if (group(screen) === group(shown)) { setShown(screen); return; }
+    { const e = useStore.getState().game?.era ?? 0; (window as unknown as { __say?: (l: string[]) => void }).__say?.(group(screen) === 'game' ? HOUSE_SAY[e <= 1 ? 0 : e <= 3 ? 1 : 2] : BOOT_SAY); }
     setShut(true); const b = document.getElementById('boot'), t0 = performance.now(); let id = 0, off = false;
     // a busy machine may be late with the picture, so the scenes change only when it truly covers everything
     const look = () => { if (b && +getComputedStyle(b).opacity < 0.99 && performance.now() - t0 < 4000) { id = requestAnimationFrame(look); return; } id = requestAnimationFrame(() => { void (group(screen) === 'game' ? gameReady() : Promise.resolve()).then(() => { if (off) return; wait.current = useSceneReady.getState().seen; setShown(screen); }); }); };

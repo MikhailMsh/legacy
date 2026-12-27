@@ -1,4 +1,5 @@
 import { Footsteps } from './Footsteps';
+import { HOME_SAY, TRIP_SAY } from '../game/data/waiting';
 import { DARE, farewell, HOME } from '../game/data/heroes';
 import { useEffect, useRef, useState } from 'react';
 import { audio } from '../audio/audio';
@@ -161,14 +162,14 @@ function SuccessionCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 's
           </button>
         ))}
       </div>
-      <button className="btn primary big" disabled={!heir} onClick={() => heir && apply((s) => E.resolveSuccession(s, heir, test), 'chime')}>Утвердить наследника</button>
+      <div className="row-end"><button className="btn primary big" disabled={!heir} onClick={() => heir && apply((s) => E.resolveSuccession(s, heir, test), 'chime')}>Утвердить наследника</button></div>
     </div>
   );
 }
 
 function EraCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'era' }> }) {
   const apply = useStore((s) => s.apply);
-  const e = ERAS[p.to], offer = E.oathOffer(g, p.to), now = E.oathView(g); const [oath, setOath] = useState<string | undefined>();
+  const e = ERAS[p.to], offer = E.oathOffer(g, p.to), now = E.oathView(g); const [oath, setOath] = useState<string | undefined>(), [more, setMore] = useState(false);
   const newInv = INVENTIONS.filter((d) => d.era === p.to && !d.branch).slice(0, 3).map((d) => d.name);
   return (
     <div className="era-overlay" role="dialog" aria-label="Новая эпоха открыта">
@@ -176,14 +177,13 @@ function EraCard({ g, p }: { g: GameState; p: Extract<Pending, { kind: 'era' }> 
         <div className="modal-kicker">Новая эпоха открыта</div>
         <h1 className="era-font">{e.name}</h1>
         <p className="era-epoch">{e.epoch}</p>
-        <p>{e.intro}</p>
-        <div className="era-new">
-          <div><span>Впереди</span><b>{newInv.join(' · ')}</b></div>
-        </div>
+        <p className="era-intro">{e.intro}</p>
+        <div className="era-ahead"><span>Впереди</span>{newInv.map((x) => <b key={x}>{x}</b>)}</div>
         {now && <p className="oath-done">Испытание «{now.name}» пройдено. Награда ждёт за порогом.</p>}
-        {offer.length > 0 && <fieldset className="oaths"><legend>Испытание на всю эпоху, если хотите</legend>
-          <div>{offer.map((o) => <button key={o.id} aria-pressed={oath === o.id} className={'oath' + (oath === o.id ? ' on' : '')} onClick={() => setOath(oath === o.id ? undefined : o.id)}><b>{o.name}</b><small>{o.text}</small></button>)}</div>
-          <p>{oath ? 'Снять его до конца эпохи нельзя. ' : ''}Награда в конце эпохи: реликвия и Слава +{E.OATH_HONOR}</p>
+        {offer.length > 0 && !more && <button className="era-more" onClick={() => { audio.sfx('click'); setMore(true); }}><b>Усложнить себе эпоху</b><small>за реликвию и Славу +{E.OATH_HONOR}</small></button>}
+        {offer.length > 0 && more && <fieldset className="oaths"><legend>Выберите одно испытание или ни одного</legend>
+          <div>{offer.map((o) => <button key={o.id} aria-pressed={oath === o.id} className={'oath' + (oath === o.id ? ' on' : '')} onClick={() => { audio.sfx('click'); setOath(oath === o.id ? undefined : o.id); }}><b>{o.name}</b><small>{o.text}</small></button>)}</div>
+          <p>Держится до конца эпохи. Награда: реликвия и Слава +{E.OATH_HONOR}</p>
         </fieldset>}
         <div className="row-center">
           <button className="btn ghost big" onClick={() => apply((s) => E.declineEra(s), 'click')}>Пока остаться</button>
@@ -417,7 +417,7 @@ export function PlaceHud() {
   const outcome = useStore((s) => s.outcome);
   const closeOutcome = useStore((s) => s.closeOutcome);
   const dare = useStore((s) => s.dare);
-  const ford = useStore((s) => s.ford);
+  const ford = useStore((s) => s.ford), aim = useStore((s) => s.aim);
   const rolling = useStore((s) => s.rolling);
   const veil = useStore((s) => s.veil);
   const v = g?.visit;
@@ -432,6 +432,7 @@ export function PlaceHud() {
     const key = (e: KeyboardEvent) => {
       const S = useStore.getState();
       if (S.outcome >= 0) { if (e.key === 'Enter' || e.code === 'Space') { e.preventDefault(); S.closeOutcome(); } return; }
+      if (S.spot === '~river') { const w = ['1', '2', '3'].includes(e.key) && S.game ? E.fordWays(S.game)[+e.key - 1] : undefined; if (w?.ok) S.ford(w.id); if (e.key === 'Escape') S.setSpot(null); return; }
       if (S.spot && ['1', '2', '3'].includes(e.key)) S.decide(S.spot, E.choiceOrder(S.game!.visit!, S.spot)[+e.key - 1]);
       if (e.key === 'Escape' && S.spot) S.setSpot(null);
     };
@@ -458,7 +459,7 @@ export function PlaceHud() {
         {spot === '~river' && v.ford && !v.ford.done && !last && !acting && (
           <div className="panel find-card">
             <button className="x" onClick={() => setSpot(null)} aria-label="Отойти"><Icon name="close" size={16} /></button>
-            <div className="find-top"><div><b className="find-name">Река на пути</b><p>За ней ещё две находки, и добыча там в полтора раза больше. Как перейти?</p></div></div>
+            <div className="find-top"><div><b className="find-name">Река на пути</b><p>{aim && E.findOf(v, aim.spot) ? `${E.findOf(v, aim.spot)!.name} на том берегу. Перейдёте, и отряд сам дойдёт.` : 'За ней ещё две находки, и добыча там больше.'} Как перейти?</p></div></div>
             <div className="find-choices">
               {E.fordWays(g).map((q) => <button key={q.id} className="find-choice" disabled={!q.ok} onClick={() => ford(q.id)}>
                 <b>{q.label}</b><span className="gains">{q.ok ? q.desc : q.why}</span>
@@ -513,18 +514,23 @@ export function PlaceHud() {
   );
 }
 
+/** One line after another while something is on its way. */
+function useWaiting(lines: string[], on: boolean) {
+  const [i, setI] = useState(0); useEffect(() => { if (!on) return; setI(Math.floor(Math.random() * lines.length)); const id = setInterval(() => setI((x) => x + 1), 1500); return () => clearInterval(id); }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
+  return lines[i % lines.length];
+}
 /** Between the house and a place: the screen blurs, footsteps cross it, «Загрузка». */
 export function Veil() {
   const veil = useStore((s) => s.veil);
   const era = useStore((s) => s.game?.era ?? 0);
   const to = useStore((s) => s.veilP);
-  const [pct, setPct] = useState(0);
+  const [pct, setPct] = useState(0), back = useStore((s) => s.veilHome); const say = useWaiting((back ? HOME_SAY : TRIP_SAY)[era <= 1 ? 0 : era <= 3 ? 1 : 2], veil);
   useEffect(() => { if (!veil) { setPct(0); return; } const id = setInterval(() => setPct((p) => (p < Math.round(to * 100) ? Math.min(Math.round(to * 100), p + 4) : p)), 30); return () => clearInterval(id); }, [veil, to]);
   if (!veil) return null;
   return (
     <div className="veil">
       <Footsteps era={era} />
-      <div className="veil-text">Загрузка <b>{pct}%</b></div>
+      <div className="veil-text"><span key={say}>{say}</span><b>{pct}%</b></div>
     </div>
   );
 }
