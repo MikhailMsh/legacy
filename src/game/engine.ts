@@ -460,7 +460,7 @@ function bornChild(s: GameState, mother: Character, father: Character | undefine
     fatherId: father?.id, motherId: mother.id, traits, blood, loyalty: 45, look: randomLook(s, sex, parents),
   });
   c.notes.push({ year: c.birthYear, text: 'Родил' + (sex === 'm' ? 'ся' : 'ась') + ` в эпоху «${ERAS[s.era].name}».` });
-  const line = `У ${mother.name}${father ? ' и ' + father.name : ''} ${sex === 'm' ? 'родился сын' : 'родилась дочь'} — ${c.name}.`;
+  const line = `${sex === 'm' ? 'Родился сын' : 'Родилась дочь'} — ${c.name}. ${father ? `Родители: ${mother.name} и ${father.name}` : `Мать: ${mother.name}`}.`;
   lines.push(line);
   log(s, line, 'birth');
   // a married-in spouse's family may raise the child in their own line (decided once, saved with the game)
@@ -1839,7 +1839,7 @@ export function recallFor(s: GameState, eventId: string): string | null {
 export interface Tip { id: string; target?: string; title: string; text: string }
 export const TIPS: Record<string, Tip> = Object.fromEntries(([
   ['focus', 'focus', 'Чем занят род', 'Выберите одно занятие. Число внизу — сколько оно принесёт за эти годы.'],
-  ['advance', 'advance', 'Прожить время', 'Нажмите, и пройдут годы. Прогноз виден, если навести на кнопку.'],
+  ['advance', 'advance', 'Прожить время', 'Нажмите, и пройдут годы. Каждый раз случится что-то новое.'],
   ['goal', 'goal', 'Новая эпоха', 'Сделайте все открытия эпохи и проживите в ней нужное число лет. На полоске видно, что осталось.'],
   ['wealth', 'stat-wealth', 'Достаток', STAT_DESC.wealth], ['knowledge', 'stat-knowledge', 'Знания', STAT_DESC.knowledge], ['honor', 'stat-honor', 'Слава', STAT_DESC.honor], ['unity', 'stat-unity', 'Единство', STAT_DESC.unity],
   ['deeds', 'deeds', 'Поход, стройка, учёба', 'Кроме занятия, можно взять ещё одно дело, а если живёте по году — два разных. Поход — добыча и риск. Стройка — дом крепче. Учёба — новая черта у ребёнка.'],

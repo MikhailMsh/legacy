@@ -981,3 +981,5 @@ body:has(.gifts-screen) .hud { visibility: hidden; }
 
 /* long names of the great works take two lines instead of an ellipsis */
 .slot.deed b { white-space: normal; text-overflow: clip; line-height: 1.12; overflow: visible; } .slot.deed .work-steps { position: absolute; grid-area: 1 / 1; align-self: end; bottom: -3px; top: auto; left: 0; right: 0; } .slot.deed { position: relative; }
+.newgame-card .name-row, .newgame-card .field { min-width: 0; } .newgame-card .name-row input { min-width: 0; flex: 1 1 0; width: 0; }
+@media (max-width: 760px) { .newgame-card { overflow-x: hidden; } .newgame-card .row-end { flex-wrap: nowrap; gap: 8px; } .newgame-card .row-end .btn { padding-left: 14px; padding-right: 14px; white-space: nowrap; } .newgame-card .row-end .primary { flex: 1; } .founders-head { gap: 8px; } }
