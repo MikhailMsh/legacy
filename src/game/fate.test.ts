@@ -61,7 +61,7 @@ describe('bynames', () => {
   });
 });
 describe('испытания эпохи', () => {
-  const gate = (era = 1) => { const s = begin(); return { ...s, era, turnsInEra: 20, eraReady: true, inventions: INVENTIONS.filter((d) => d.era === era).map((d) => ({ id: d.id, year: 0, era, by: 'x', gen: 0 })), queue: [{ kind: 'era', from: era, to: era + 1 }] } as GameState; };
+  const gate = (era = 1) => { const s = begin(); return { ...s, era, turnsInEra: 40, works: { [era]: 3 }, eraReady: true, inventions: INVENTIONS.filter((d) => d.era === era).map((d) => ({ id: d.id, year: 0, era, by: 'x', gen: 0 })), queue: [{ kind: 'era', from: era, to: era + 1 }] } as GameState; };
   it('берут по желанию, несут всю эпоху и получают реликвию', () => {
     const s = gate(), ids = E.oathOffer(s, 2).map((o) => o.id); expect(new Set(ids).size).toBe(3);
     expect(E.resolveEra(s).oath).toBeUndefined(); expect(E.resolveEra(s, 'чужое').oath).toBeUndefined();
@@ -88,4 +88,15 @@ describe('затеи и дары предков', () => {
     expect(E.advanceTurn(s).lastSummary!.lines.join()).toContain('в обиде');
   });
   it('каждый рот стоит одну единицу', () => { const s = { ...home(), era: 0, step: 5 as const }; const t = structuredClone(s); t.characters.x = { ...structuredClone(t.characters.a1), id: 'x' }; expect(E.upkeep(t) - E.upkeep(s)).toBe(1); });
+});
+describe('Великое дело и длинная игра', () => {
+  const rich = () => { let s = begin(5); s = { ...s, queue: [], turn: 30, turnsInEra: 60, era: 2, home: 'river', inventions: INVENTIONS.filter((d) => d.era <= 2).map((d) => ({ id: d.id, year: 0, era: d.era, by: 'x', gen: 0 })), stats: { wealth: 400, knowledge: 50, honor: 30, unity: 70 }, flags: { ...s.flags, lore: true, community: true, hunt: true, did_craft: true } } as GameState; const h = s.characters[s.headId]; s.characters.k = { ...structuredClone(h), id: 'k', name: 'Брат' }; return s; };
+  it('без него новая эпоха не откроется, три шага ведут к трём решениям', () => {
+    let s = rich(); expect(E.eraStatus(s).ready).toBe(false);
+    for (let n = 1; n <= 3; n++) { s = { ...E.advanceTurn(E.chooseDeed({ ...s, queue: [], phase: 'play', stats: { ...s.stats, wealth: 400, unity: 80 } }, 'work'), 'craft') }; expect(E.workDone(s)).toBe(n); expect(s.queue.some((q) => q.kind === 'event' && q.eventId === `work_2_${n}`)).toBe(true); }
+    expect(E.eraStatus({ ...s, queue: [] }).ready).toBe(true); expect(E.deedStatus({ ...s, queue: [] }, 'work').ok).toBe(false);
+  });
+  it('режим проверки проживает много лет и не обрывает род', () => {
+    for (const seed of [1, 2, 3]) { let s: GameState = { ...begin(seed), queue: [], step: 5 }; for (let i = 0; i < 12; i++) { const n = E.leap(s, 'craft', 50); if (n === s) break; s = n; if (s.eraReady) s = E.resolveEra(E.proposeEra({ ...s, queue: [] })); } expect(s.phase).toBe('play'); expect(s.year).toBeGreaterThan(200); expect(s.era).toBeGreaterThan(0); }
+  }, 60000);
 });

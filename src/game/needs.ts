@@ -23,7 +23,7 @@ export function eventNeeds(base: GameEventDef, era = base.eras?.[0] ?? 0): Need[
   if (e.id in OVERRIDE) { n = OVERRIDE[e.id]; cache.set(key, n); }
   if (!n) {
     const t = `${e.title} ${e.text} ${e.choices.map((c) => c.label).join(' ')}`.replace(/\{[^}]*\}/g, ' ');
-    n = (Object.keys(RX) as Need[]).filter((k) => RX[k].test(k === 'crowd' ? `${t} ${e.choices.map((c) => c.result).join(' ')}` : t));
+    n = (Object.keys(RX) as Need[]).filter((k) => RX[k].test(k === 'crowd' || (k === 'kids' && e.id.startsWith('day_')) ? `${t} ${e.choices.map((c) => c.result).join(' ')}` : t));
     cache.set(key, n);
   }
   return n;

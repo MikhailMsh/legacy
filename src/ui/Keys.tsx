@@ -21,7 +21,7 @@ function hud(): Map<string, HTMLElement> {
   const m = new Map<string, HTMLElement>(), put = (k: string, q: string) => { const b = document.querySelector(q); if (b && seen(b)) m.set(k, b as HTMLElement); };
   ['hearth', 'craft', 'lore', 'community'].forEach((f, i) => put(String(i + 1), `[data-focus="${f}"]`));
   document.querySelectorAll('.slot.deed').forEach((b, i) => { if (seen(b)) m.set(String(5 + i), b as HTMLElement); });
-  put('8', '[data-tour="inv"]'); put('9', '[data-tour="shop"]'); return m;
+  put('9', '[data-tour="inv"]'); put('0', '[data-tour="shop"]'); return m;
 }
 const digits = (): Map<string, HTMLElement> => {
   const w = top(); const tags = () => new Map([...document.querySelectorAll('.find-tag')].slice(0, 9).map((b, i) => [String(i + 1), b as HTMLElement]));
@@ -68,7 +68,7 @@ export function Keys() {
       if (e.code === 'Space' || e.code === 'Enter' || e.code === 'NumpadEnter') { eat(); if (!e.repeat) act(); return; }
       if (e.key === 'Escape') { eat(); escape(); return; }
       if (e.repeat && !e.key.startsWith('Arrow')) return;
-      const d = /^(?:Digit|Numpad)([1-9])$/.exec(e.code)?.[1]; if (d) { const b = digits().get(d); if (b && !(b as HTMLButtonElement).disabled) { e.preventDefault(); walking = false; press(b); } return; }
+      const d = /^(?:Digit|Numpad)([0-9])$/.exec(e.code)?.[1]; if (d) { const b = digits().get(d); if (b && !(b as HTMLButtonElement).disabled) { e.preventDefault(); walking = false; press(b); } return; }
       if (e.key.startsWith('Arrow')) { if ((t as HTMLInputElement).type === 'range' && /Left|Right/.test(e.key)) return; const w = top(); if (w && !w.matches('.place-bar')) { e.preventDefault(); go(w, /Down|Right/.test(e.key) ? 1 : -1); } return; }
       if (e.code === 'KeyM') { audio.init(); s.updateSettings({ muted: !s.settings.muted }); return; }
       if (s.screen !== 'game' || !s.game || s.game.phase !== 'play') return;

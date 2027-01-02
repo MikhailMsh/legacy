@@ -71,6 +71,7 @@ export function Hud() {
   const g = useStore((s) => s.game)!;
   const setOverlay = useStore((s) => s.setOverlay);
   const advance = useStore((s) => s.advance);
+  const test = useStore((s) => s.settings.test || 0);
   const setFocus = useStore((s) => s.setFocus);
   const select = useStore((s) => s.select);
   const selectedId = useStore((s) => s.selectedId);
@@ -156,7 +157,7 @@ export function Hud() {
               const open = unl[k]; const on = g.focus === k; const v = open ? E.focusGain(g, k) : null;
               return (
                 <button key={k} data-focus={k} className={'slot' + (on ? ' on' : '') + (!open ? ' locked' : '') + (open && adv.focus === k && !on ? ' hinted' : '')} onClick={() => (open ? setFocus(k) : showToast(E.lockHint(k)))} data-tip={open ? `${era.focusDesc[k]} ${E.gainWhy(g, k)}` : E.lockHint(k)}>
-                  <FocusIcon k={k} size={26} /><kbd>{i + 1}</kbd>
+                  <FocusIcon k={k} size={26} />
                   <b>{open ? era.focusNames[k] : 'Скоро'}</b>
                   <span>{v ? <Amount v={v.amount} k={v.stat} /> : ' '}{open && E.tired(g, k) > 0 ? <i className="tired">−{Math.round(E.tired(g, k) * 100)}%</i> : null}</span>
                 </button>
@@ -172,7 +173,7 @@ export function Hud() {
           </div></div>
           <div className="advance-wrap">
             <button className="fold fold-more" aria-expanded={more} onClick={() => setMore(!more)}><i /><span>{more ? 'Скрыть' : 'Дела'}</span>{!more && canInvent && <u aria-label="Можно изобрести" />}</button>
-            <button className="btn primary advance" data-tour="advance" disabled={blocked} onClick={() => advance()} aria-label={`Прожить ${E.yearsText(E.stepOf(g))}`}><span>Прожить</span><strong>{E.yearsText(E.stepOf(g))}</strong></button>
+            <button className="btn primary advance" data-tour="advance" disabled={blocked} onClick={() => advance()} aria-label={`Прожить ${E.yearsText(test ? E.leapYears(g, test) : E.stepOf(g))}`}><span>Прожить</span><strong>{E.yearsText(test ? E.leapYears(g, test) : E.stepOf(g))}</strong></button>
             <Forecast g={g} />
           </div>
         </div>
@@ -191,7 +192,7 @@ function Fate({ g, folded }: { g: GameState; folded: boolean }) {
   return (
     <>
       {o && (() => {
-        const need = E.omenNeed(g), have = Math.round(g.stats[o.stat]), ok = have >= need, left = Math.max(1, o.at - g.turn), name = OMEN_NAME(o.stat, g.era), stat = STAT_NAMES[o.stat]; const by = g.era >= 0 ? ERAS[g.era].focusNames[({ wealth: 'craft', honor: 'community', unity: 'hearth' } as const)[o.stat]] : '';
+        const need = E.omenNeed(g), have = Math.round(g.stats[o.stat]), ok = have >= need, left = Math.max(1, o.at - g.turn), name = OMEN_NAME(o.stat, g.era, o.n), stat = STAT_NAMES[o.stat]; const by = g.era >= 0 ? ERAS[g.era].focusNames[({ wealth: 'craft', honor: 'community', unity: 'hearth' } as const)[o.stat]] : '';
         return <button data-tour="omen" data-tip={tip(`Беда через ${turns(left)}: ${name}. Нужно: ${stat} ${need}, есть ${have}.`)} className={'fate-chip woe' + (ok ? ' ok' : '')} onClick={() => tell(`Идёт беда: ${name}`, `Она придёт через ${turns(left)}.\n\nЧто делать: к этому сроку нужно ${need} (${stat.toLowerCase()}), сейчас ${have}. Быстрее всего помогает занятие «${by}».\n\nХватит — откупитесь почти без потерь. Не хватит — придётся рискнуть жизнью родича или многое потерять.`, [{ text: `${stat}: ${have} из ${need}`, good: ok }])}>
           <StatIcon k={o.stat} size={18} /><small>Беда через {turns(left)}</small><b>{name}</b><span>{ok ? `Готовы: ${stat} ${have} из ${need}` : `Накопите: ${stat} ${have} из ${need}`}</span><i style={{ width: `${Math.min(100, (have / need) * 100)}%` }} /></button>;
       })()}
@@ -559,7 +560,7 @@ export function MuteButton({ floating = false }: { floating?: boolean }) {
 }
 
 
-const DEED_GLYPH: Record<E.DeedKind, 'walk' | 'house' | 'book'> = { explore: 'walk', build: 'house', teach: 'book' };
+const DEED_GLYPH: Record<E.DeedKind, 'walk' | 'house' | 'book' | 'crown'> = { explore: 'walk', build: 'house', teach: 'book', work: 'crown' };
 /** One optional undertaking for the decade, beside the family's work. */
 /** Side deeds appear when there is somebody to do them. */
 const deedsOpen = (g: GameState) => g.turn >= 3 || (g.turn >= 1 && E.living(g).length >= 2);
@@ -569,7 +570,7 @@ function DeedBar() {
   const setOverlay = useStore((s) => s.setOverlay);
   const showToast = useStore((s) => s.showToast);
   if (!g || !deedsOpen(g)) return null;
-  const kinds: E.DeedKind[] = ['explore', 'build', 'teach'];
+  const kinds: E.DeedKind[] = ['explore', 'build', 'teach', 'work'];
   return (
     <div className="slots" data-tour="deeds">
       {kinds.map((k) => {
@@ -582,7 +583,7 @@ function DeedBar() {
         return (
           <button key={k} className={'slot deed' + (on ? ' on' : '') + (!st.ok ? ' off' : '')} onClick={click} data-tip={`${st.name}. ${E.DEED_DESC[k]}${st.why ? ` ${st.why}.` : ''}`}>
             <Icon name={DEED_GLYPH[k]} size={26} />
-            <b>{k === 'explore' ? 'Поход' : k === 'build' ? 'Стройка' : 'Учёба'}</b><span>{st.ok ? <Cost text={st.cost} /> : k === 'explore' && /взросл/.test(st.why ?? '') ? 'нужны двое' : /^Нужно \d+/.test(st.why ?? '') ? `мало: ещё ${Math.max(1, +st.why!.match(/\d+/)![0] - Math.round(g.stats.wealth))}` : k === 'build' && E.unlockedStats(g).wealth ? 'готово' : 'позже'}</span>
+            <b>{k === 'explore' ? 'Поход' : k === 'build' ? 'Стройка' : k === 'work' ? E.workName(g.era) : 'Учёба'}</b>{k === 'work' && <i className="work-steps">{[0, 1, 2].map((i) => <i key={i} className={i < E.workDone(g) ? 'on' : ''} />)}</i>}<span>{st.ok ? <Cost text={st.cost} /> : k === 'explore' && /взросл/.test(st.why ?? '') ? 'нужны двое' : /^Нужно \d+/.test(st.why ?? '') ? `мало: ещё ${Math.max(1, +st.why!.match(/\d+/)![0] - Math.round(g.stats.wealth))}` : (k === 'build' || (k === 'work' && E.workDone(g) >= 3)) && E.unlockedStats(g).wealth ? 'готово' : 'позже'}</span>
           </button>
         );
       })}

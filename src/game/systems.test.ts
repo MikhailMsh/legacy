@@ -26,6 +26,7 @@ function readyForEra(seed = 11): GameState {
   s = { ...s, flags: { ...s.flags, lore: true }, stats: { ...s.stats, knowledge: 200, wealth: 60 }, world: { known: [KEY_INVENTION(0).id], news: [] } };
   s = { ...s, stats: { ...s.stats, knowledge: 400, wealth: 100 } };
   for (const id of ['knife', 'bow', 'pot', 'needle', 'farming']) s = inv(s, id);
+  s = { ...s, works: { 0: 3 }, turnsInEra: E.minTurnsFor(s) - 6 }; // the years before and the great work are behind
   for (let i = 0; i < 6 && s.phase === 'play'; i++) { s = clear(s); s = { ...s, stats: { ...s.stats, wealth: 80, unity: 70 } }; s = E.advanceTurn(s, 'craft'); }
   s = clear(s); return s.phase === 'play' && s.eraReady ? s : readyForEra(seed + 1); // a line that died out is no use here
 }
@@ -230,11 +231,11 @@ describe('соперники и ядерный удар', () => {
 describe('имя рода', () => {
   it('склоняемое имя становится фамилией, иначе — прозвище по делу рода', () => {
     let s = begin(31);
-    s = { ...s, familyName: 'Огня', era: 3, eraReady: false, queue: [{ kind: 'era', from: 3, to: 4 }] } as GameState;
-    const a = E.resolveEra({ ...s, turnsInEra: 9, eraReady: true, inventions: [{ id: 'clock', year: 0, era: 3, by: 'x', gen: 1 }, { id: 'mill', year: 0, era: 3, by: 'x', gen: 1 }, { id: 'glasses', year: 0, era: 3, by: 'x', gen: 1 }] });
+    s = { ...s, familyName: 'Огня', era: 3, works: { 3: 3 }, eraReady: false, queue: [{ kind: 'era', from: 3, to: 4 }] } as GameState;
+    const a = E.resolveEra({ ...s, turnsInEra: 40, eraReady: true, inventions: [{ id: 'clock', year: 0, era: 3, by: 'x', gen: 1 }, { id: 'mill', year: 0, era: 3, by: 'x', gen: 1 }, { id: 'glasses', year: 0, era: 3, by: 'x', gen: 1 }] });
     expect(a.surname).toBe('Огнёвы');
     expect(E.familyTitle(a)).toMatch(/Огнёвых$/);
-    const b = E.resolveEra({ ...s, familyName: 'Звезды', focusTurns: { craft: 9, lore: 2 }, turnsInEra: 9, eraReady: true, inventions: a.inventions });
+    const b = E.resolveEra({ ...s, familyName: 'Звезды', focusTurns: { craft: 9, lore: 2 }, turnsInEra: 40, eraReady: true, inventions: a.inventions });
     expect(b.surname).toBe('Кузнецовы');
   });
   it('титул растёт со Славой', () => {

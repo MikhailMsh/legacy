@@ -121,16 +121,20 @@ export interface GameState {
   ending?: { kind: 'complete' | 'extinct' | 'scattered' | 'ashes' | 'rogue'; choice?: 'ai' | 'stars' | 'earth' | 'memory' | 'immortal' | 'upload' | 'refuse'; tone?: 'bright' | 'bitter' | 'hollow'; era: number; year: number };
   memo?: Record<string, { year: number; who: string; label: string; title: string }>; // decisions remembered by their consequences
   lowUnityTurns?: number;
-  deed?: 'explore' | 'build' | 'teach';
+  deed?: 'explore' | 'build' | 'teach' | 'work';
   /** The second deed of a year lived one at a time; a journey is always kept in `deed`. */
-  deed2?: 'explore' | 'build' | 'teach';
-  lastDeed?: { kind: 'explore' | 'build' | 'teach'; name: string; text: string; ok: boolean; ids: string[]; year: number };
+  deed2?: 'explore' | 'build' | 'teach' | 'work';
+  lastDeed?: { kind: 'explore' | 'build' | 'teach' | 'work'; name: string; text: string; ok: boolean; ids: string[]; year: number };
+  /** how many times an opening story of the stone age was told; the last turn a dying head asked for a promise */
+  askedBeats?: Record<string, number>; willLast?: number;
   house?: Record<number, number>;
+  /** steps done of the great work of each age, 0–3 */
+  works?: Record<number, number>;
   deedPlan?: { party: string[]; food: boolean; arms: boolean; gifts: boolean };
   visit?: { sign?: string; /** two finds behind a river */ ford?: { far: string[]; done: boolean; way?: 'wade' | 'raft' | 'bridge' }; /** fresh gains that may be staked again */ bet?: { n: number; gain: Partial<Record<StatKey, number>>; who: string }; era: number; land: number; weather: 'clear' | 'fog' | 'storm' | 'fair'; finds: string[]; done: string[]; party: string[]; lead: string; supplies?: { food: boolean; arms: boolean; gifts: boolean }; picks: number; max: number; why: string; pushed: boolean; seed: number;
     log: { spot: string; label: string; text: string; ok: boolean; who: string; hurt?: string; died?: boolean; d: Partial<Record<StatKey, number>>; act?: string }[] };
   /** A threat announced ahead: which stat it will ask for and on which turn it comes. */
-  omen?: { stat: 'wealth' | 'honor' | 'unity'; at: number };
+  omen?: { stat: 'wealth' | 'honor' | 'unity'; at: number; /** which of the three troubles of this kind */ n?: number };
   omenLast?: number;
   /** Laws the family has taken, one in an age: «era:id». */
   laws?: string[];

@@ -23,6 +23,7 @@
 | Эпохи, черты, подписи запасов | `src/game/data/core.ts` |
 | События и их голос | `src/game/data/events.ts`, `casus.ts`, `voice*.ts` |
 | Беды; законы, знамения, клятвы | `omens.ts`; `fate.ts` |
+| Великие дела; истории; бот для замеров | `data/works.ts`; `data/tales-a..d.ts`, `tale-kit.ts`; `bot.ts`, `scripts/audit.ts` |
 | Походы | `places*.ts`, сцена `src/scene/places.tsx` |
 | Река, равнина, лес | `homes.ts` |
 | Короткие подсказки | `TIPS` в `engine.ts` |

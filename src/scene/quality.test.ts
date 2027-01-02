@@ -7,8 +7,8 @@ const stored = (raw: string) => vi.stubGlobal('localStorage', { getItem: () => r
 
 describe('уровни качества', () => {
   it('таблица: три уровня, каждый не тяжелее предыдущего', () => {
-    expect(QUALITY.high).toMatchObject({ dpr: 2, shadows: true, shadowSize: 2048, mirrors: true, wind: true });
-    expect(QUALITY.mid).toMatchObject({ dpr: 1.25, shadows: true, shadowSize: 1024, mirrors: false });
+    expect(QUALITY.high).toMatchObject({ dpr: 2, shadows: true, shadowSize: 4096, mirrors: true, wind: true });
+    expect(QUALITY.mid).toMatchObject({ dpr: 1.25, shadows: true, shadowSize: 1536, mirrors: false });
     expect(QUALITY.low).toMatchObject({ dpr: 1, shadows: false, mirrors: false, wind: false });
     expect(Object.values(QUALITY_NAMES)).toEqual(['Красивая', 'Средняя', 'Быстрая']);
   });

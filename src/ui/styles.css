@@ -973,5 +973,11 @@ body:has(.gifts-screen) .hud { visibility: hidden; }
 .outside-bar { position: absolute; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 26px; padding: 14px 16px 14px 24px; border-radius: 16px; border: 1px solid var(--gold-dim); background: rgba(28, 19, 12, .86); max-width: 92vw; box-sizing: border-box; animation: card-in .4s ease-out; }
 .outside-bar b { display: block; font: 600 22px var(--serif); color: var(--gold-2); } .outside-bar span { font-size: 14px; color: var(--ink-dim); } .outside-bar .btn { white-space: nowrap; }
 @media (max-width: 760px) { .look-out { left: auto; right: 10px; top: 66px; bottom: auto; } .outside-bar { gap: 14px; padding: 12px 12px 12px 16px; } .outside-bar b { font-size: 18px; } }
-@media (max-width: 760px) { .look-out { top: 112px; opacity: .65; background: rgba(20, 13, 8, .42); } .outside-bar { width: 92vw; justify-content: space-between; bottom: 18px; } }
+@media (max-width: 760px) { .look-out { top: 168px; opacity: .65; background: rgba(20, 13, 8, .42); } .outside-bar { width: 92vw; justify-content: space-between; bottom: 18px; } }
 .event-modal .choice { padding-left: 16px; }
+
+.test-pace small { flex-basis: 100%; color: var(--ink-dim); font-size: 13px; } .newgame-card .test-pace { margin: 14px 0 0; }
+.work-steps { display: flex; gap: 4px; justify-content: center; } .work-steps i { width: 12px; height: 4px; border-radius: 2px; background: rgba(255, 236, 200, .22); } .work-steps i.on { background: var(--gold); }
+
+/* long names of the great works take two lines instead of an ellipsis */
+.slot.deed b { white-space: normal; text-overflow: clip; line-height: 1.12; overflow: visible; } .slot.deed .work-steps { position: absolute; grid-area: 1 / 1; align-self: end; bottom: -3px; top: auto; left: 0; right: 0; } .slot.deed { position: relative; }

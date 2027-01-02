@@ -350,14 +350,15 @@ export const useStore = create<Store>((set, get) => ({
       } } });
       return;
     }
-    const next = E.advanceTurn(g, focus); if (next === g) return;
+    const test = get().settings.test || 0, years = test ? E.leapYears(g, test) : E.stepOf(g);
+    const next = test ? E.leap(g, focus, test) : E.advanceTurn(g, focus); if (next === g) return;
     const key = Date.now(); audio.sfx('turn');
     const ld = next.lastDeed; const kind = ld?.kind === 'build' || ld?.kind === 'teach' ? ld.kind : undefined;
     const grown = E.living(g).filter((c) => E.ageOf(g, c) >= 15 && !ld?.ids.includes(c.id)).sort((a, b) => (a.id === g.headId ? -1 : b.id === g.headId ? 1 : E.ageOf(g, a) - E.ageOf(g, b))).map((c) => c.id);
-    const deed = kind ? { kind, level: E.houseLevel(next), ids: kind === 'build' ? grown.slice(0, 3) : [...ld!.ids, ...grown.slice(0, 1)] } : undefined;
-    if (deed) audio.sfx(deed.kind === 'build' ? 'hammer' : 'page');
+    const deed = kind && !test ? { kind: kind as 'build' | 'teach', level: E.houseLevel(next), ids: kind === 'build' ? grown.slice(0, 3) : [...ld!.ids, ...grown.slice(0, 1)] } : undefined;
+    if (deed) audio.sfx(deed.kind === 'build' ? 'hammer' : 'page'); else if (ld?.kind === 'work') audio.sfx('hammer');
     // a scene deserves a little more time than a plain turn
-    set({ passing: { key, from: g.year, years: E.stepOf(g), ms: PASS_MS[E.stepOf(g)] + (deed ? 1700 : 0), ready: false, deed, say: deed ? DEED_SAY[deed.kind][g.era] : undefined, marks: marksOf(g, next), next } });
+    set({ passing: { key, from: g.year, years, ms: PASS_MS[E.stepOf(g)] + (deed ? 1700 : 0), ready: false, deed, say: deed ? DEED_SAY[deed.kind][g.era] : ld?.kind === 'work' ? ld.text : undefined, marks: marksOf(g, next), next } });
     // while the years run: what the house will gain, the moving models of the age, and the save
     const need = [...newlyEarned(g, next).map((d) => d.n), ...(deed ? deedProps(g.era, deed.kind, deed.level) : [])];
     void Promise.race([Promise.all([preloadProps(need), loadPropPack(next.era).catch(() => null), ...(next.era ? [preloadPainted()] : [])]), wait(45000)]).then(() => { const p = get().passing; if (p?.key === key) set({ passing: { ...p, ready: true } }); });
@@ -367,7 +368,7 @@ export const useStore = create<Store>((set, get) => ({
     get().settle(g, E.advanceTurn(g, focus));
   },
   settle: (g, next) => {
-    if (next.lastDeed && next.lastDeed.kind !== 'explore') { set({ fx: { ids: next.lastDeed.ids, kind: next.lastDeed.kind, until: performance.now() + 4500 } }); setTimeout(() => set({ fx: null }), 4600); }
+    if (next.lastDeed && next.lastDeed.kind !== 'explore' && next.lastDeed.kind !== 'work') { set({ fx: { ids: next.lastDeed.ids, kind: next.lastDeed.kind, until: performance.now() + 4500 } }); setTimeout(() => set({ fx: null }), 4600); }
     const died = Object.values(next.characters).some((c) => c.status === 'dead' && g.characters[c.id]?.status === 'alive');
     const born = Object.keys(next.characters).length > Object.keys(g.characters).length;
     if (died || born) audio.sfx(died ? 'death' : 'birth');

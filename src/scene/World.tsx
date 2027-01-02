@@ -154,9 +154,9 @@ function Lights({ era, level, dark }: { era: number; level: Level; dark: boolean
     <>
       <hemisphereLight args={[L.sky, L.ground, L.hemi]} />
       <ambientLight intensity={L.amb} />
-      <directionalLight key={level.shadowSize} ref={sun} position={[-6, L0.h, 9]} intensity={L.sunI} color={L.sun} castShadow={level.shadows}
+      <directionalLight key={level.shadowSize} ref={sun} position={[-12, L0.h * 2, 18]} intensity={L.sunI} color={L.sun} castShadow={level.shadows}
         shadow-mapSize-width={level.shadowSize} shadow-mapSize-height={level.shadowSize} shadow-bias={-0.0005} shadow-normalBias={0.03}
-        shadow-camera-left={-10} shadow-camera-right={10} shadow-camera-top={10} shadow-camera-bottom={-10} shadow-camera-near={1} shadow-camera-far={40} />
+        shadow-camera-left={-level.shadowReach} shadow-camera-right={level.shadowReach} shadow-camera-top={level.shadowReach} shadow-camera-bottom={-level.shadowReach} shadow-camera-near={1} shadow-camera-far={80} />
       <directionalLight position={[10, 6, 12]} intensity={0.35} color={era === 6 ? '#7fdfff' : '#ffd8b0'} />
     </>
   );

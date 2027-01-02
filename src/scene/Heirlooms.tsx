@@ -21,7 +21,8 @@ export function FamilyShelf({ items, onPick }: { items: ShelfItem[]; onPick: (i:
   const rows = show.length > COLS ? ROWS : [ROWS[1]];
   return (
     <group>
-      {rows.map((y) => [0, 1, 2].map((k) => <GltfProp key={y + '-' + k} name="shelf_A_big" p={[-4.76, y - 0.32, Z0 + STEP * (k * 2 + 0.5)]} h={0.32} r={[0, Math.PI / 2, 0]} />))}
+      {/* the shelf is as long as what stands on it: an empty board on the wall only puzzles */}
+      {rows.map((y, row) => [0, 1, 2].filter((k) => k * 2 < (rows.length > 1 && row === 0 ? COLS : show.length - (rows.length > 1 ? COLS : 0))).map((k) => <GltfProp key={y + '-' + k} name="shelf_A_big" p={[-4.76, y - 0.32, Z0 + STEP * (k * 2 + 0.5)]} h={0.32} r={[0, Math.PI / 2, 0]} />))}
       {show.map((it, i) => {
         const row = rows.length > 1 ? Math.floor(i / COLS) : 0; const col = i % COLS;
         const n = RELIC_PROP[it.id] ?? 'chest';

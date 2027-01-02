@@ -5,6 +5,7 @@ import type { Effect, GameEventDef, StatKey } from '../types';
 export type OmenStat = 'wealth' | 'honor' | 'unity';
 /** How much each age asks for. */
 export const OMEN_NEED: Record<OmenStat, number[]> = { wealth: [24, 32, 42, 54, 66, 80, 96], honor: [18, 26, 34, 42, 48, 54, 60], unity: [45, 50, 52, 55, 58, 60, 62] };
+import { ROWS2 } from './omens2';
 const S = (k: StatKey, v: number): Effect => ({ t: 'stat', k, v });
 /** name, text, pay label, pay result, dare label, dare won, dare lost, how the lost one died, endure label, endure result */
 type Row = [string, string, string, string, string, string, string, string, string, string];
@@ -37,16 +38,21 @@ const ROWS: Record<OmenStat, Row[]> = {
     ['Рассинхронизация', 'Модули семьи голосуют за автономию.', 'Общий сон', 'Синхронизация: 100%. Все видели один костёр.', 'Слить сознания', 'Слияние: успешно. Обиды: удалены.', 'Слияние: сбой. Один не вернулся.', 'оста{a:лся|лась} в общем сознании', 'Разделить модули', 'Связь по расписанию: 1 раз в год.'],
   ],
 };
-export const OMEN_NAME = (stat: OmenStat, era: number) => ROWS[stat][era][0];
-export const OMENS: GameEventDef[] = (['wealth', 'honor', 'unity'] as OmenStat[]).flatMap((k) => ROWS[k].map(([name, text, pay, paid, dareL, won, lost, cause, bear, bore], era): GameEventDef => {
+/** Every age knows three different troubles for each store. */
+const ALL: Record<OmenStat, Row[][]> = { wealth: [], honor: [], unity: [] };
+for (const k of ['wealth', 'honor', 'unity'] as OmenStat[]) ROWS[k].forEach((r, e) => { ALL[k][e] = [r, ...ROWS2[k][e]]; });
+export const OMEN_KINDS = 3;
+export const omenId = (k: OmenStat, era: number, n = 0) => `omen_${k}_${era}${n ? `_${n}` : ''}`;
+export const OMEN_NAME = (stat: OmenStat, era: number, n = 0) => ALL[stat][era][n][0];
+export const OMENS: GameEventDef[] = (['wealth', 'honor', 'unity'] as OmenStat[]).flatMap((k) => ALL[k].flatMap((rows, era) => rows.map(([name, text, pay, paid, dareL, won, lost, cause, bear, bore], n): GameEventDef => {
   const need = OMEN_NEED[k][era]; const m = 1 + era * 0.2; const r = (n: number) => Math.round(n * m);
   const cost = k === 'unity' ? -22 : -Math.round(need * 0.8);
   return {
-    id: `omen_${k}_${era}`, eras: [-1], crisis: true, actor: 'adult', title: name, text,
+    id: omenId(k, era, n), eras: [-1], crisis: true, actor: 'adult', title: name, text,
     choices: [
       { label: pay, result: paid, req: { stat: [k, need] }, effects: [S(k, cost), ...(k === 'unity' ? [S('honor', 6)] : [S('unity', 5)])] },
       { label: dareL, result: won, effects: [S('honor', 10), S(k === 'wealth' ? 'wealth' : 'unity', k === 'wealth' ? r(10) : 6)], risk: { p: 0.5, label: 'может погибнуть', result: lost, effects: [{ t: 'death', who: 'actor', cause }, S('unity', -8), S('wealth', -r(8))] } },
       { label: bear, result: bore, effects: k === 'wealth' ? [S('wealth', -need), S('unity', -18), S('honor', -10)] : k === 'honor' ? [S('honor', -Math.round(need * 0.5)), S('wealth', -r(20)), S('unity', -8)] : [S('unity', -14), S('wealth', -r(14)), S('honor', -10)] },
     ],
   };
-}));
+})));

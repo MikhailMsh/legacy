@@ -2,6 +2,11 @@ import { WISH_EVENTS } from './wishes';
 import { CASUS } from './casus';
 import { DAILY } from './daily';
 import { OMENS } from './omens';
+import { SAGAS_A, TALES_A } from './tales-a';
+import { SAGAS_B, TALES_B } from './tales-b';
+import { SAGAS_C, TALES_C } from './tales-c';
+import { SAGAS_D, TALES_D } from './tales-d';
+import { WORK_EVENTS } from './works';
 import type { Effect, GameEventDef, StatKey, TraitId, HeirloomId, TraditionId } from '../types';
 
 // Small helpers for concise data
@@ -1072,6 +1077,7 @@ export const EVENTS: GameEventDef[] = [
   // ───────────── Казусы всех эпох ─────────────
   ...CASUS,
   ...DAILY,
+  ...TALES_A, ...TALES_B, ...TALES_C, ...TALES_D, ...SAGAS_A, ...SAGAS_B, ...SAGAS_C, ...SAGAS_D,
   ...HOME_EVENTS,
 ];
 
@@ -1104,7 +1110,7 @@ for (const e of EVENTS) {
   }
 }
 
-export const EVENT_MAP: Record<string, GameEventDef> = Object.fromEntries([...EVENTS, ...OMENS, SETTLE, ...LAW_EVENTS, ...WILL_EVENTS, ...WISH_EVENTS].map((e) => [e.id, e]));
+export const EVENT_MAP: Record<string, GameEventDef> = Object.fromEntries([...EVENTS, ...OMENS, ...WORK_EVENTS, SETTLE, ...LAW_EVENTS, ...WILL_EVENTS, ...WISH_EVENTS].map((e) => [e.id, e]));
 
 // ── Era variants of event texts (data/voice*.ts); the base short text lives in each event above ──
 import { LAW_EVENTS, WILL_EVENTS } from './fate';

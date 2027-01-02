@@ -70,6 +70,25 @@ export const SOUTH: Partial<Around> = {
   ground: '#c6b07a', trees: [T('tree_3_a', 3.6, 2), T('tree_3_c', 3.4, 2), T('tree_single_B', 3.2, 2)], low: [T('bush_3_a', 0.6, 2), T('grass_1_c', 0.45, 3), T('rock_1_a', 0.45, 2), T('rock_3_c', 0.8), T('bone_B', 0.3)], count: 30,
 };
 const CAMEL: Around['yard'][0] = ['v_camel', 2.1, 9.5, -7.5, -0.8];
+/** The great work of each age on its own ground beside the house: [model, height, dx, dz, turn], and the heaps of the first step. */
+type Bit = [string, number, number, number, number];
+const SITE: { heap: Bit[]; whole: Bit[] }[] = [
+  { heap: [['resource_lumber', 0.5, 1.6, 0.6, 0.4]], whole: Array.from({ length: 7 }, (_, i): Bit => [i % 2 ? 'rock_3_k' : 'rock_3_m', 1.05 - (i % 3) * 0.12, Math.cos(i * 0.898) * 2.3 - 1.5, Math.sin(i * 0.898) * 2.3 + 1.4, i]) },
+  { heap: [['resource_lumber', 0.6, 0, 0.6, 0.4], ['resource_stone', 0.5, 1.2, -0.6, 0]], whole: [['v_barn', 3.6, 0, 0, 0.8]] },
+  { heap: [['resource_stone', 0.7, 0, 0.6, 0.4], ['resource_lumber', 0.6, 1.3, -0.5, 0]], whole: [['v_gate', 3.5, 0, 0, 0.8]] },
+  { heap: [['resource_stone', 0.7, 0, 0.6, 0.4], ['resource_lumber', 0.6, 1.3, -0.5, 0]], whole: [['building_church_blue', 6.2, 0, 0, 0.8]] },
+  { heap: [['resource_stone', 0.7, 0, 0.6, 0.4], ['crates_stacked', 0.9, 1.3, -0.5, 0]], whole: [['watertower', 6.4, 0, 0, 0.8]] },
+  { heap: [['box_large', 0.7, 0, 0.6, 0.4], ['resource_lumber', 0.5, 1.3, -0.5, 0]], whole: [['v_telescope', 4, 0, 0, 0.9]] },
+  { heap: [['cargo_A_stacked', 1.1, 0, 0.6, 0.4], ['box_large', 0.7, 1.4, -0.5, 0]], whole: [['v_rocket', 9.5, 0, 0, 0]] },
+];
+const SITE_AT = { x: -10.6, z: 4.3, r: 2.9 };
+/** What already stands on the site: heaps, then scaffolding, then the work itself. */
+function GreatWork({ era, y }: { era: number; y: number }) {
+  const n = useStore((s) => s.game?.works?.[era] ?? 0); if (!n) return null;
+  const { heap, whole } = SITE[era];
+  const bits: Bit[] = n >= 3 ? whole : era === 0 ? [...heap, ...whole.slice(0, n * 2)] : n === 2 ? [['building_scaffolding', 3, 0, 0, 0.8], ...heap.map(([m, h, dx, dz, r]): Bit => [m, h, dx + 1.6, dz + 1.3, r])] : heap;
+  return <group position={[SITE_AT.x, y, SITE_AT.z]}>{bits.map(([m, h, dx, dz, r], i) => <GltfProp key={m + i} name={m} p={[dx, 0, dz]} h={h} r={[0, r, 0]} />)}</group>;
+}
 const ROAD_X = ROAD_AT, ROAD_W = 2.3;
 /** Ground tiles, a straight road past the door, woods that never reach into the house, a town on the horizon. */
 const WHEAT = new THREE.MeshStandardMaterial({ color: '#e2b04a', roughness: 0.9, side: THREE.DoubleSide });
@@ -81,7 +100,7 @@ export function Forest({ era, home }: { era: number; home: Home }) {
   const set = useMemo(() => {
     const rnd = mulberry(1000 + era);
     const wet = (x: number, z: number, r: number) => river && Math.abs(z - RIVER.z(x)) < RIVER.half + 0.5 + r;
-    const taken: { x: number; z: number; r: number }[] = A.yard.map(([n, h, x, z]) => ({ x, z, r: reach(n, h) + 0.3 }));
+    const taken: { x: number; z: number; r: number }[] = A.yard.map(([n, h, x, z]) => ({ x, z, r: reach(n, h) + 0.3 })); taken.push(SITE_AT);
     const town = new Map<string, Copy[]>();
     const put = (m: Map<string, Copy[]>, n: string, c: Copy) => { const l = m.get(n) ?? []; l.push(c); m.set(n, l); };
     // the town stands in an arc behind the walls, each building on its own ground
@@ -149,6 +168,7 @@ export function Forest({ era, home }: { era: number; home: Home }) {
       {set.wild.map(([n, at]) => <Copies key={'w' + n} name={n} at={at} />)}
       {/* chimneys of the industrial town smoke over three of its houses */}
       {era === 4 && set.town.flatMap(([n, at]) => (n.startsWith('building_') ? at.map((c) => ({ c, n })) : [])).slice(0, 3).map(({ c }, i) => <Smoke key={'s' + i} p={[c.x, (c.y ?? 0) + (c.h ?? 5), c.z]} s={1.1} n={14} rise={2.8} color="#d8d4d0" />)}
+      <GreatWork era={era} y={ground(SITE_AT.x, SITE_AT.z) - 0.04} />
       {A.yard.map(([n, h, x, z, r], i) => <GltfProp key={n + i} name={n} p={[x, ground(x, z) - 0.02, z]} h={h} r={[0, r ?? 0, 0]} />)}
     </group>
   );

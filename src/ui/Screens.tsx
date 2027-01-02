@@ -43,7 +43,7 @@ export function NewGame() {
   const reroll = useStore((s) => s.rerollDraft);
   const confirm = useStore((s) => s.confirmFounder);
   const setScreen = useStore((s) => s.setScreen);
-  const step = useStore((s) => s.settings.step ?? 10);
+  const step = useStore((s) => s.settings.step ?? 5);
   const [name, setName] = useState(draft?.familyName ?? FAMILY_NAMES[0]);
   const founders = draft ? Object.values(draft.characters).filter((c) => c.generation === 1) : [];
   const [pick, setPick] = useState<string | null>(null);
@@ -86,6 +86,7 @@ export function NewGame() {
         <div className="paces" role="radiogroup" aria-label="Темп игры">
           {([1, 5, 10] as const).map((n) => <button key={n} role="radio" aria-checked={step === n} className={'pace' + (step === n ? ' on' : '')} onClick={() => { audio.sfx('click'); useStore.getState().updateSettings({ step: n }); }}><strong>{E.yearsText(n)}</strong><b>{E.PACE[n].name}</b><span>{E.PACE[n].desc}</span><em>{E.PACE[n].turns}</em></button>)}
         </div>
+        <TestPace />
         <div className="row-end">
           <button className="btn ghost" onClick={() => setScreen('menu')}>Назад</button>
           <button className="btn primary big" disabled={!pick || !clean} onClick={start}>Начать историю</button>
@@ -269,6 +270,7 @@ export function Settings() {
         </div>
         <p className="muted small">{{ easy: 'Беды реже, люди живут дольше, ошибки прощаются.', normal: 'Баланс: решения важны, но удача тоже вмешивается.', hard: 'Почти всё решают ваши выборы: удача почти не сглаживает их, жизнь дороже, беды чаще. Дойти до конца можно, но не гарантировано.' }[st.difficulty ?? 'normal']}</p>
         <p className="muted small">«Быстрая» графика отключает тени, отражения и ветер. Подходит для слабых компьютеров.</p>
+        <TestPace />
         <label className="check"><input type="checkbox" checked={!st.noLot} onChange={(e) => s.updateSettings({ noLot: !e.target.checked })} /> Показывать жребий</label>
         <label className="check"><input type="checkbox" checked={!st.autoNames} onChange={(e) => s.updateSettings({ autoNames: !e.target.checked })} /> Спрашивать имена новорождённых</label>
         <div className="row-end"><button className="btn primary" onClick={back}>Готово</button></div>
@@ -448,4 +450,10 @@ export function Ending() {
       </div>
     </div>
   );
+}
+
+/** For trying the game out: a long press lives many years and settles small matters by itself. To be taken out before the release. */
+function TestPace() {
+  const now = useStore((s) => s.settings.test || 0), set = useStore((s) => s.updateSettings);
+  return <div className="seg test-pace"><span>Проверка</span>{([0, 25, 50] as const).map((n) => <button key={n} className={now === n ? 'on' : ''} onClick={() => { audio.sfx('click'); set({ test: n }); }}>{n ? `${n} лет` : 'Выкл.'}</button>)}<small>Много лет за одно нажатие. Мелкие решения игра примет сама.</small></div>;
 }

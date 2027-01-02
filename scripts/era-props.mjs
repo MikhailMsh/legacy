@@ -41,6 +41,7 @@ for (const f of fs.readdirSync('src', { recursive: true })) {
     if (lines.length !== 7) throw new Error('AROUND: ожидались 7 строк');
     lines.forEach(mark); for (const e of [0, 1]) for (const h of ['export const SOUTH', 'const CAMEL']) mark(src.slice(src.indexOf(h), src.indexOf(';\n', src.indexOf(h))), e);
     src = src.slice(0, a) + src.slice(b + 3); src = cut(src, 'export const SOUTH', '\n};', null); src = cut(src, 'const CAMEL', ';', null);
+    { const i = src.indexOf('const SITE:'), j = src.indexOf('\n];', i); src.slice(i, j).split('\n').slice(1).forEach((l, e) => mark(l + (e ? " 'building_scaffolding'" : ''), e)); src = (src.slice(0, i) + src.slice(j + 3)).replaceAll('building_scaffolding', ''); }
   }
   if (file === 'scene/Outside.tsx') {
     const a = src.indexOf('export const YARDS'), b = src.indexOf('\n];', a); src.slice(a, b).split('\n').slice(1).forEach(mark); src = src.slice(0, a) + src.slice(b + 3);

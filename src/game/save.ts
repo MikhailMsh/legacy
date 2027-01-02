@@ -6,7 +6,7 @@ import { asQuality, type Quality } from '../scene/quality';
 const KEY = 'legacy.save.v1';
 const SETTINGS_KEY = 'legacy.settings.v1';
 
-export interface Settings { /** children are named by the family itself */ autoNames?: boolean; /** a risk is settled at once, without the running lot */ noLot?: boolean; music: number; sfx: number; quality: Quality; introSeen: boolean; /** years in a turn, as last chosen */ step?: 1 | 5 | 10; muted: boolean; difficulty: Difficulty }
+export interface Settings { /** children are named by the family itself */ autoNames?: boolean; /** a risk is settled at once, without the running lot */ noLot?: boolean; /** for trying the game out: so many years in one press */ test?: 0 | 25 | 50; music: number; sfx: number; quality: Quality; introSeen: boolean; /** years in a turn, as last chosen */ step?: 1 | 5 | 10; muted: boolean; difficulty: Difficulty }
 export const DEFAULT_SETTINGS: Settings = { music: 0.5, sfx: 0.7, quality: 'high', introSeen: false, muted: false, difficulty: 'normal' };
 
 function storage(): Storage | null {
